@@ -1,11 +1,14 @@
 import { BrowserContext, expect, Page, test } from '@playwright/test';
-import { button, db, logIn, newUser, open, tap, typeInto, userId, waitSynced } from '../helpers';
+import { button, closeContexts, db, logIn, newUser, open, serverDown, serverUp, tap, typeInto, userId, waitSynced } from '../helpers';
 
 async function edit(page: Page, text: string) {
   await tap(button(page, 'Edit note'));
   await typeInto(page, 'Text', text);
   await tap(button(page, 'Save note'));
 }
+
+
+test.afterEach(closeContexts);
 
 test('offline edits in two places keep both versions', async ({ browser }) => {
   const userA = await newUser('Ada');
@@ -22,7 +25,7 @@ test('offline edits in two places keep both versions', async ({ browser }) => {
   await typeInto(a, 'New list', 'Us');
   await tap(button(a, 'Create list'));
   await tap(button(a, 'Share Us'));
-  const code = (await a.getByText(/^[A-Z0-9-]{6,}$/).first().textContent())!.trim();
+  const code = (await a.getByText(/^[A-Z0-9-]{6,}$/).first().textContent({ timeout: 30_000 }))!.trim();
   await tap(button(a, 'Done'));
   await open(b, '/lists');
   await typeInto(b, 'Invite code', code);
@@ -39,17 +42,19 @@ test('offline edits in two places keep both versions', async ({ browser }) => {
   await expect(a.getByText('first version')).toBeVisible({ timeout: 20_000 });
   await expect(b.getByText('first version')).toBeVisible({ timeout: 20_000 });
 
-  await ctxA.setOffline(true);
-  await ctxB.setOffline(true);
+  serverDown();
   await edit(a, 'edit of Ada');
   await edit(b, 'edit of Ben');
-  await ctxA.setOffline(false);
+  await serverUp();
   await waitSynced(a);
-  await ctxB.setOffline(false);
   await waitSynced(b);
 
-  const alert = a.getByText('Edited in 2 places').or(b.getByText('Edited in 2 places'));
-  await expect(alert.first()).toBeVisible({ timeout: 20_000 });
+  // The conflict alert shows for both members, so take the first page that shows it.
+  await expect
+    .poll(async () => (await a.getByText('Edited in 2 places').count()) + (await b.getByText('Edited in 2 places').count()), {
+      timeout: 20_000,
+    })
+    .toBeGreaterThan(0);
   const page = (await a.getByText('Edited in 2 places').count()) > 0 ? a : b;
   await tap(button(page, 'Keep mine'));
   const mine = page === a ? 'edit of Ada' : 'edit of Ben';

@@ -61,6 +61,7 @@ class NoteView extends StatelessWidget {
           switch (s.kind) {
             SegmentKind.text => Text(s.text),
             SegmentKind.link => Semantics(
+              container: true,
               link: true,
               child: GestureDetector(
                 onTap: () => onLink(s.text),
@@ -68,6 +69,7 @@ class NoteView extends StatelessWidget {
               ),
             ),
             SegmentKind.tag => Semantics(
+              container: true,
               link: true,
               child: GestureDetector(
                 onTap: () => onTag(s.text),

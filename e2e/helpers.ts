@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { expect, Locator, Page } from '@playwright/test';
+import { Browser, expect, Locator, Page } from '@playwright/test';
 import * as OTPAuth from 'otpauth';
 
 export const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:28088';
@@ -157,4 +157,55 @@ export async function waitSynced(page: Page) {
 /** The user id of an email. */
 export function userId(email: string): string {
   return db(`SELECT id FROM users WHERE email = '${email}'`)[0][0];
+}
+
+const syncServices = ['api', 'powersync'];
+
+/**
+ * Stops the api and PowerSync. Playwright's offline mode does not reach the
+ * SharedWorker of the PowerSync web SDK, so the tests stop the servers instead.
+ */
+export function serverDown() {
+  execFileSync('docker', ['compose', '-p', composeProject, 'stop', ...syncServices], { stdio: 'ignore' });
+}
+
+const powersyncURL = process.env.E2E_POWERSYNC_URL ?? 'http://localhost:28081';
+
+async function status(url: string, method = 'GET'): Promise<number> {
+  try {
+    return (await fetch(url, { method })).status;
+  } catch {
+    return 0;
+  }
+}
+
+/** Starts the api and PowerSync again and waits until both answer. */
+export async function serverUp() {
+  execFileSync('docker', ['compose', '-p', composeProject, 'start', ...syncServices], { stdio: 'ignore' });
+  // The api answers 401 to a call with no token. The web proxy answers 502 while the api is down.
+  await expect.poll(() => status(`${baseURL}/api/lists/join`, 'POST'), { timeout: 60_000 }).toBe(401);
+  await expect.poll(() => status(`${powersyncURL}/probes/liveness`), { timeout: 60_000 }).toBe(200);
+}
+
+/** Opens the task sheet of a row. A tap during a rebuild of the list after a sync is lost, so it tries again. */
+export async function openTask(page: Page, title: string) {
+  const sheet = button(page, 'Save task');
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    await tap(button(page, new RegExp(`^Open ${title} `)));
+    try {
+      await expect(sheet).toBeVisible({ timeout: 5_000 });
+      return;
+    } catch (e) {
+      if (attempt === 3) throw e;
+    }
+  }
+}
+
+/**
+ * Closes the extra browser contexts of a test. Each open app holds a sync
+ * stream, and Chromium has 6 connections per host, so open contexts stall
+ * the sync of later tests.
+ */
+export async function closeContexts({ browser }: { browser: Browser }) {
+  await Promise.all(browser.contexts().map((c) => c.close()));
 }

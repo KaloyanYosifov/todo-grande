@@ -52,6 +52,17 @@ void main() {
     expect(copied, ['ABCD-1234']);
   });
 
+  testWidgets('Share right after create waits for the list upload', (tester) async {
+    final h = await Harness.create();
+    h.listsApi.inviteNotFound = 2;
+    await h.pump(tester, height: 1600, location: '/lists');
+    await tester.tap(find.bySemanticsLabel('Share Us'));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(h.listsApi.calls, ['invite us', 'invite us', 'invite us']);
+    expect(find.text('ABCD-1234'), findsOneWidget);
+  });
+
   for (final (code, message) in [
     ('invite_used', 'This code was already used.'),
     ('invite_expired', 'This code expired. Ask for a new one.'),

@@ -913,12 +913,14 @@ const UploadOpTableCalendars UploadOpTable = "calendars"
 const UploadOpTableLists UploadOpTable = "lists"
 const UploadOpTableNotes UploadOpTable = "notes"
 const UploadOpTableTasks UploadOpTable = "tasks"
+const UploadOpTableUserSettings UploadOpTable = "user_settings"
 
 var enumValues_UploadOpTable = []interface{}{
 	"lists",
 	"tasks",
 	"notes",
 	"calendars",
+	"user_settings",
 }
 
 // UnmarshalJSON implements json.Unmarshaler.

@@ -374,9 +374,13 @@ class FakeListsApi extends Fake implements ListsApi {
   final calls = <String>[];
   String? joinError;
 
+  /// The first n invite calls get not_found, like a list that is not uploaded yet.
+  int inviteNotFound = 0;
+
   @override
   Future<Invite> createInvite(String listId) async {
     calls.add('invite $listId');
+    if (inviteNotFound-- > 0) throw const ApiException('not_found', 404);
     return Invite(code: 'ABCD-1234', expiresAt: DateTime(2026, 12, 13));
   }
 

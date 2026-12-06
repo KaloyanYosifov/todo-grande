@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:todo_grande/data/db/app_database.dart';
@@ -115,6 +116,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(h.notes.saves.last.baseVersion, 4);
     expect(h.tasks.created, hasLength(1));
+  });
+
+  testWidgets('a synced change during an edit keeps the typed text and the start version', (tester) async {
+    final h = await seeded();
+    await h.pump(tester, location: '/notes/n1');
+    await tester.tap(find.bySemanticsLabel('Edit note'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Note title'), 'Big trip');
+    await tester.enterText(find.byKey(const ValueKey('note-editor')), 'my text');
+
+    h.notes.notes[0] = h.notes.notes[0].copyWith(version: const Value(4), bodyMd: 'their text');
+    h.notes.changed();
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'Big trip'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Save note'));
+    await tester.pumpAndSettle();
+    expect(h.notes.saves.single.baseVersion, 3);
+    expect(h.notes.saves.single.body, 'my text');
   });
 
   testWidgets("Today's note opens the daily note", (tester) async {

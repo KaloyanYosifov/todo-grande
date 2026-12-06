@@ -84,6 +84,8 @@ class NotesRepo {
             listId: listId,
             title: title,
             bodyMd: body,
+            // The first server write of a note makes version 1.
+            version: const Value(1),
             dailyDate: Value(dailyDate),
             createdAt: Value(now),
             updatedAt: Value(now),

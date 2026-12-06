@@ -89,6 +89,23 @@ void main() {
     expect(problems.added, isEmpty);
   });
 
+  test('boolean columns go up as JSON booleans', () async {
+    final c = await connector((_) async => reply({'rejected': []}));
+    await c.uploadTransaction(
+      CrudTransaction(
+        transactionId: 2,
+        complete: ({String? writeCheckpoint}) async => completed++,
+        crud: [
+          CrudEntry(1, UpdateType.put, 'lists', 'l1', 1, {'name': 'Trip', 'is_inbox': 0, 'color': null}),
+          CrudEntry(2, UpdateType.patch, 'calendars', 'c1', 1, {'shown': 1}),
+        ],
+      ),
+    );
+    final ops = (jsonDecode(requests.single.body) as Map)['ops'] as List;
+    expect((ops[0] as Map)['data'], {'name': 'Trip', 'is_inbox': false, 'color': null});
+    expect((ops[1] as Map)['data'], {'shown': true});
+  });
+
   test('rejected ops become upload problems, then complete', () async {
     final c = await connector(
       (_) async => reply({

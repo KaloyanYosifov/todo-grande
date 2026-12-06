@@ -51,6 +51,11 @@ func Registry() syncupload.Registry {
 				Mode:    syncupload.PatchOnly,
 				Scope:   syncupload.OwnerScope("user_id"),
 			},
+			"user_settings": {
+				Columns: syncupload.ColumnsOf(schema.UserSettings{}),
+				Mode:    syncupload.PatchOnly,
+				Scope:   syncupload.OwnerScope("user_id"),
+			},
 		},
 		Rules:     Rules{},
 		Validator: validator{},

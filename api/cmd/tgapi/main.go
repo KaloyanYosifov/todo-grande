@@ -12,6 +12,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	// The api image has no zone files. The Google push needs the user time zones.
+	_ "time/tzdata"
 
 	"github.com/KaloyanYosifov/todo-grande/api/internal/config"
 	"github.com/KaloyanYosifov/todo-grande/api/internal/db"

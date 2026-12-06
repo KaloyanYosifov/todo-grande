@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { button, logIn, newUser, open, quickAdd, tap, typeInto } from '../helpers';
+import { button, closeContexts, logIn, newUser, open, openTask, quickAdd, tap, typeInto } from '../helpers';
+
+
+test.afterEach(closeContexts);
 
 test('share a list, add and assign tasks, and remove the member', async ({ browser }) => {
   const userA = await newUser('Anna');
@@ -14,7 +17,7 @@ test('share a list, add and assign tasks, and remove the member', async ({ brows
   await typeInto(a, 'New list', 'Us');
   await tap(button(a, 'Create list'));
   await tap(button(a, 'Share Us'));
-  const code = (await a.getByText(/^[A-Z0-9-]{6,}$/).first().textContent())!.trim();
+  const code = (await a.getByText(/^[A-Z0-9-]{6,}$/).first().textContent({ timeout: 30_000 }))!.trim();
   await tap(button(a, 'Done'));
   await open(b, '/lists');
   await typeInto(b, 'Invite code', code);
@@ -29,9 +32,15 @@ test('share a list, add and assign tasks, and remove the member', async ({ brows
 
   // B assigns a task to A, and it shows in A's Today.
   await quickAdd(b, 'For Anna #us');
-  await tap(button(b, /^Open For Anna /));
-  await tap(b.getByRole('button', { name: /Nobody/ }));
-  await tap(b.getByRole('menuitem', { name: 'Anna' }).or(b.getByText('Anna', { exact: true })));
+  await openTask(b, 'For Anna');
+  // An open menu keeps its items, so open it again until the members have loaded.
+  const anna = b.getByRole('menuitem', { name: 'Anna' });
+  await expect(async () => {
+    if ((await b.getByRole('menuitem').count()) > 0) await b.keyboard.press('Escape');
+    await tap(b.getByRole('button', { name: /Nobody/ }));
+    await expect(anna).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  await tap(anna);
   await tap(button(b, 'Save task'));
   await expect(button(a, /^Open For Anna .*Anna/)).toBeVisible({ timeout: 20_000 });
 

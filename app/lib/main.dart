@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -27,6 +28,7 @@ import 'data/sync/upload_problems.dart';
 import 'ui/kit/paper/paper_kit.dart';
 import 'ui/kit/paper/paper_theme.dart';
 import 'ui/kit/tg_kit_scope.dart';
+import 'ui/screens/settings_screen.dart' show applyDeviceTimeZone;
 
 Future<void> main() => startApp(platformStore());
 
@@ -93,9 +95,30 @@ Future<void> startApp(SecureStore store, {AppConfig? config, String? dbPath}) as
     openUrl: (url) => launchUrl(url, webOnlyWindowName: '_self'),
     userId: userId,
   );
-  // The device time zone is not written to user_settings yet: the upload
-  // rejects writes to user_settings (Task 9 write rules), so the write would
-  // only make an upload problem. See applyDeviceTimeZone.
+  // The device time zone goes to user_settings once, when the row of the
+  // user first syncs after a login.
+  StreamSubscription<UserSettingsRow?>? timeZoneSub;
+  void followTimeZone() {
+    unawaited(timeZoneSub?.cancel());
+    timeZoneSub = null;
+    if (auth.status.value != AuthStatus.loggedIn) return;
+    timeZoneSub = services.settings
+        .watchSettings()
+        .where((row) => row != null)
+        .take(1)
+        .listen(
+          (_) => unawaited(
+            applyDeviceTimeZone(
+              services.settings,
+              () async => (await FlutterTimezone.getLocalTimezone()).identifier,
+              store,
+            ),
+          ),
+        );
+  }
+
+  auth.status.addListener(followTimeZone);
+  followTimeZone();
   runApp(appRoot(services, buildRouter(services)));
 }
 

@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { logIn, newUser, quickAdd, syncLabel, waitSynced } from '../helpers';
+import { closeContexts, logIn, newUser, quickAdd, serverDown, serverUp, syncLabel, waitSynced } from '../helpers';
+
+
+test.afterEach(closeContexts);
 
 test('a task added offline reaches a second session', async ({ browser }) => {
   const user = await newUser('Offline');
@@ -9,11 +12,11 @@ test('a task added offline reaches a second session', async ({ browser }) => {
   await waitSynced(pageA);
 
   // Offline only after the page is open. A reload offline cannot open the app.
-  await a.setOffline(true);
+  serverDown();
   await expect(syncLabel(pageA, /^Offline · 0 pending$/)).toBeVisible({ timeout: 30_000 });
   await quickAdd(pageA, 'Offline task');
   await expect(syncLabel(pageA, 'Offline · 1 pending')).toBeVisible();
-  await a.setOffline(false);
+  await serverUp();
   await waitSynced(pageA);
 
   const b = await browser.newContext();

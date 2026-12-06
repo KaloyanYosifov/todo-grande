@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { button, db, fakeGoogle, logIn, newUser, open, quickAdd, tap, typeInto, userId } from '../helpers';
+import { button, closeContexts, db, enableSemantics, fakeGoogle, logIn, newUser, open, quickAdd, tap, typeInto, userId } from '../helpers';
 
 type FakeEvent = { id: string; summary: string; start?: { dateTime?: string; date?: string } };
 
@@ -7,8 +7,11 @@ async function connectGoogle(page: Page) {
   await open(page, '/settings');
   // The fake signs in at once and sends the browser back to the settings.
   await tap(button(page, 'Connect Google'));
-  await expect(page.getByText('Google connected')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText('Google: connected')).toBeVisible({ timeout: 30_000 });
+  // The OAuth redirect loads the page again, so the semantics tree is off.
+  await page.waitForURL(/google=/, { timeout: 30_000 });
+  await enableSemantics(page);
+  await expect(page.getByText('Google connected', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByLabel(/Google: connected/).first()).toBeVisible({ timeout: 30_000 });
 }
 
 function appCalendar(email: string): string {
@@ -18,6 +21,9 @@ function appCalendar(email: string): string {
 async function events(calendarId: string): Promise<FakeEvent[]> {
   return ((await fakeGoogle('GET', `/events/${encodeURIComponent(calendarId)}`)) as { items: FakeEvent[] }).items;
 }
+
+
+test.afterEach(closeContexts);
 
 test('Google round trip for a shared dated task', async ({ browser }) => {
   const userA = await newUser('Gina');
@@ -36,7 +42,7 @@ test('Google round trip for a shared dated task', async ({ browser }) => {
   await typeInto(a, 'New list', 'Us');
   await tap(button(a, 'Create list'));
   await tap(button(a, 'Share Us'));
-  const code = (await a.getByText(/^[A-Z0-9-]{6,}$/).first().textContent())!.trim();
+  const code = (await a.getByText(/^[A-Z0-9-]{6,}$/).first().textContent({ timeout: 30_000 }))!.trim();
   await tap(button(a, 'Done'));
   await open(b, '/lists');
   await typeInto(b, 'Invite code', code);
@@ -59,18 +65,20 @@ test('Google round trip for a shared dated task', async ({ browser }) => {
     start: { dateTime: at(16) },
     end: { dateTime: at(17) },
   });
-  await expect(a.getByText('16:00').first()).toBeVisible({ timeout: 30_000 });
-  await expect(b.getByText('16:00').first()).toBeVisible({ timeout: 30_000 });
+  // The time is part of the label of the task row.
+  await expect(button(a, /^Open Concert .*16:00/)).toBeVisible({ timeout: 30_000 });
+  await open(b, '/today');
+  await expect(button(b, /^Open Concert .*16:00/)).toBeVisible({ timeout: 30_000 });
   await expect
-    .poll(async () => (await events(calB)).find((e) => e.summary === 'Concert')?.start?.dateTime ?? '', {
+    .poll(async () => Date.parse((await events(calB)).find((e) => e.summary === 'Concert')?.start?.dateTime ?? ''), {
       timeout: 30_000,
     })
-    .toBe(at(16).replace('.000', ''));
+    .toBe(Date.parse(at(16)));
 
   // A Google delete clears the date and keeps the task.
   await fakeGoogle('DELETE', `/events/${encodeURIComponent(calA)}/${eventA.id}`);
   await expect
-    .poll(() => db(`SELECT coalesce(date::text, 'none') FROM tasks WHERE title = 'Concert'`)[0]?.[0], { timeout: 30_000 })
+    .poll(() => db(`SELECT coalesce(date::text, 'none') FROM tasks WHERE title = 'Concert' AND created_by = '${userId(userA.email)}'`)[0]?.[0], { timeout: 30_000 })
     .toBe('none');
 
   // When Google drops the app access, the settings ask for a new connection.

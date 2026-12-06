@@ -63,6 +63,12 @@ func TestValidateUpload(t *testing.T) {
 	if err := v.ValidateUpload(decode(t, ok)); err != nil {
 		t.Errorf("valid upload rejected: %v", err)
 	}
+	for _, table := range []string{"lists", "tasks", "notes", "calendars", "user_settings"} {
+		patch := `{"schema_version":1,"ops":[{"op":"PATCH","table":"` + table + `","id":"` + recID + `","data":{}}]}`
+		if err := v.ValidateUpload(decode(t, patch)); err != nil {
+			t.Errorf("PATCH of %s rejected: %v", table, err)
+		}
+	}
 	if err := v.ValidateUpload(decode(t, `{"schema_version":1}`)); err == nil {
 		t.Error("upload without ops accepted")
 	}

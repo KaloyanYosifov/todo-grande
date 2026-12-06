@@ -141,6 +141,14 @@ function generateDart() {
   }
   out.push(']);', '');
 
+  // SQLite keeps a boolean as 0 or 1, so the upload turns these columns back into JSON booleans.
+  out.push('/// The boolean columns of each synced table.', 'const Map<String, Set<String>> kBooleanColumns = {');
+  for (const t of tables) {
+    const bools = t.columns.filter((c) => c.type === 'boolean').map((c) => `'${c.name}'`);
+    if (bools.length > 0) out.push(`  '${t.name}': {${bools.join(', ')}},`);
+  }
+  out.push('};', '');
+
   for (const t of tables) {
     out.push(
       `/// The drift view of the PowerSync table \`${t.name}\`. PowerSync creates the table.`,

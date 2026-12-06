@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../app/app_scope.dart';
 import '../../data/api/google_api.dart' show ApiException;
+import '../../data/api/lists_api.dart';
 import '../../data/db/app_database.dart';
 import '../../data/repos/lists_repo.dart';
 import '../components/components.dart';
@@ -63,8 +64,21 @@ class _ListsScreenState extends State<ListsScreen> {
     if (name != null && name.isNotEmpty && mounted) await AppScope.of(context).lists.rename(list.id, name);
   }
 
+  /// A new list reaches the server only after its upload, so a share right
+  /// after the create gets not_found for a short time.
+  static Future<Invite> _createInvite(ListsApi api, String listId) async {
+    for (var wait = const Duration(milliseconds: 500); ; wait *= 2) {
+      try {
+        return await api.createInvite(listId);
+      } on ApiException catch (e) {
+        if (e.code != 'not_found' || wait > const Duration(seconds: 4)) rethrow;
+      }
+      await Future<void>.delayed(wait);
+    }
+  }
+
   Future<void> _share(ListRow list) => _api(() async {
-    final invite = await AppScope.of(context).listsApi.createInvite(list.id);
+    final invite = await _createInvite(AppScope.of(context).listsApi, list.id);
     if (!mounted) return;
     await showDialog<void>(
       context: context,
@@ -81,7 +95,12 @@ class _ListsScreenState extends State<ListsScreen> {
                 children: [
                   const Text('Give this code to the person who joins. It works once.'),
                   const SizedBox(height: 8),
-                  SelectableText(invite.code, style: const TextStyle(fontFamily: 'DroidSansMono', fontSize: 22)),
+                  // SelectableText has no text node in the web semantics tree, so a screen reader needs the label.
+                  Semantics(
+                    label: invite.code,
+                    excludeSemantics: true,
+                    child: SelectableText(invite.code, style: const TextStyle(fontFamily: 'DroidSansMono', fontSize: 22)),
+                  ),
                 ],
               ),
             ),

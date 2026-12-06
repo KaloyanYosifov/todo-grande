@@ -192,6 +192,26 @@ func TestServerTablesRejected(t *testing.T) {
 	}
 }
 
+func TestUserSettingsTimeZone(t *testing.T) {
+	pool := setup(t)
+	var idA, idB string
+	if err := pool.QueryRow(context.Background(),
+		`INSERT INTO user_settings (user_id, time_zone) VALUES ($1, 'UTC'), ($2, 'UTC') RETURNING id`, userA, userB).Scan(&idA); err != nil {
+		t.Fatalf("seed settings: %v", err)
+	}
+	if err := pool.QueryRow(context.Background(), `SELECT id FROM user_settings WHERE user_id = $1`, userB).Scan(&idB); err != nil {
+		t.Fatal(err)
+	}
+	applied(t, apply(t, pool, userA, op("PATCH", "user_settings", idA, `{"time_zone":"Europe/Berlin","week_start":1}`)))
+	if n := count(t, pool, `SELECT count(*) FROM user_settings WHERE id = $1 AND time_zone = 'Europe/Berlin'`, idA); n != 1 {
+		t.Errorf("time zone not stored")
+	}
+	rejected(t, apply(t, pool, userA, op("PATCH", "user_settings", idA, `{"time_zone":"Mars/Base"}`)), "invalid_time_zone")
+	rejected(t, apply(t, pool, userA, op("PATCH", "user_settings", idA, `{"user_id":"`+userB+`"}`)), "forbidden")
+	rejected(t, apply(t, pool, userA, op("PATCH", "user_settings", idB, `{"time_zone":"Europe/Berlin"}`)), "forbidden")
+	rejected(t, apply(t, pool, userA, op("PUT", "user_settings", idA, `{"user_id":"`+userA+`","time_zone":"UTC","week_start":1}`)), "not_allowed")
+}
+
 func TestCalendarShownOnly(t *testing.T) {
 	pool := setup(t)
 	applied(t, apply(t, pool, userA, op("PATCH", "calendars", calendarA, `{"shown":true}`)))

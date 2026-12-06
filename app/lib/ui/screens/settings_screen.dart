@@ -12,15 +12,16 @@ import 'task_sheet.dart' show confirm;
 
 const _tzMarker = 'todo_grande.timeZoneSet';
 
-/// Sets the time zone of the user to the device zone once, on the first
-/// start after a login. Later changes are the user's choice.
+/// Sets the time zone of the user to the device zone once per user on this
+/// device. Later changes are the user's choice.
 Future<void> applyDeviceTimeZone(SettingsRepo repo, Future<String> Function() deviceZone, SecureStore store) async {
-  if (await store.read(_tzMarker) != null) return;
   final settings = await repo.settings();
   if (settings == null) return;
+  final marker = '$_tzMarker.${settings.userId}';
+  if (await store.read(marker) != null) return;
   final zone = await deviceZone();
   if (zone.isNotEmpty && zone != settings.timeZone) await repo.setTimeZone(zone);
-  await store.write(_tzMarker, zone);
+  await store.write(marker, zone);
 }
 
 String _googleReason(String? reason) => switch (reason) {

@@ -49,7 +49,7 @@ class ApiConnector extends PowerSyncBackendConnector {
   /// errors throw, so PowerSync retries.
   Future<void> uploadTransaction(CrudTransaction tx) async {
     final ops = [
-      for (final e in tx.crud) {'op': e.op.json, 'table': e.table, 'id': e.id, 'data': ?e.opData},
+      for (final e in tx.crud) {'op': e.op.json, 'table': e.table, 'id': e.id, 'data': ?jsonOpData(e.table, e.opData)},
     ];
     final res = await auth.send('POST', '/api/sync/upload', body: {'schema_version': kSchemaVersion, 'ops': ops});
     final json = _decode(res.body);
@@ -71,6 +71,17 @@ class ApiConnector extends PowerSyncBackendConnector {
         throw UploadRetryException(res.statusCode);
     }
     await tx.complete();
+  }
+
+  /// The op data with the 0 and 1 of SQLite boolean columns as JSON booleans.
+  @visibleForTesting
+  static Map<String, dynamic>? jsonOpData(String table, Map<String, dynamic>? data) {
+    final bools = kBooleanColumns[table];
+    if (data == null || bools == null) return data;
+    return {
+      for (final MapEntry(:key, :value) in data.entries)
+        key: bools.contains(key) && value is num ? value != 0 : value,
+    };
   }
 
   Future<void> _problem(CrudEntry e, String? code, String? message) => problems.add(

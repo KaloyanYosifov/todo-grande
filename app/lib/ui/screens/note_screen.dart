@@ -34,6 +34,10 @@ class NoteScreen extends StatefulWidget {
 class _NoteScreenState extends State<NoteScreen> {
   late bool _editing = widget.edit;
   String? _editBody;
+
+  /// The note as it was when the edit started. The save sends its version, so
+  /// that the server turns an edit over a newer version into a conflict copy.
+  NoteRow? _editStart;
   String? _error;
   Stream<NoteRow?>? _note;
   Stream<List<TaskRow>>? _tasks;
@@ -51,6 +55,7 @@ class _NoteScreenState extends State<NoteScreen> {
     if (old.noteId != widget.noteId) {
       _note = null;
       _editing = widget.edit;
+      _editStart = null;
       _subscribe();
     }
   }
@@ -71,6 +76,7 @@ class _NoteScreenState extends State<NoteScreen> {
     final tasks = await AppScope.of(context).tasks.byNote(note.id);
     setState(() {
       _editBody = refreshTaskLines(note.bodyMd, _noteTasks(tasks));
+      _editStart = note;
       _editing = true;
     });
   }
@@ -102,7 +108,12 @@ class _NoteScreenState extends State<NoteScreen> {
       baseVersion: note.version,
       title: title == note.title ? null : title,
     );
-    if (mounted) setState(() => _editing = false);
+    if (mounted) {
+      setState(() {
+        _editing = false;
+        _editStart = null;
+      });
+    }
   }
 
   Future<void> _openLink(NoteRow from, String title) async {
@@ -232,6 +243,7 @@ class _NoteScreenState extends State<NoteScreen> {
             ),
           );
         }
+        if (_editing) _editStart ??= note;
         return StreamBuilder<List<Member>>(
           stream: s.lists.watchMembers(note.listId),
           builder: (context, membersSnap) {
@@ -267,11 +279,12 @@ class _NoteScreenState extends State<NoteScreen> {
                           ),
                         ),
                         if (_editing)
+                          // A synced change of the note keeps the editor and the typed text.
                           NoteEditor(
-                            key: ValueKey('editor-${note.id}-${note.version}'),
+                            key: ValueKey('editor-${note.id}'),
                             title: note.title,
                             body: _editBody ?? note.bodyMd,
-                            onSave: (title, body) => _save(note, title, body),
+                            onSave: (title, body) => _save(_editStart ?? note, title, body),
                           )
                         else
                           NoteView(

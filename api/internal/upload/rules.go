@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/KaloyanYosifov/go-shares/syncupload"
 	"github.com/jackc/pgx/v5"
@@ -38,6 +39,21 @@ func (Rules) Check(ctx context.Context, tx pgx.Tx, userID string, op syncupload.
 		for k := range op.Data {
 			if k != "shown" {
 				return reject("forbidden_field", fmt.Sprintf("calendars does not accept field %q", k)), nil
+			}
+		}
+	case "user_settings":
+		for k, v := range op.Data {
+			switch k {
+			case "week_start":
+			case "time_zone":
+				// The Google push reads the zone with time.LoadLocation.
+				if zone, _ := v.(string); zone == "" || zone == "Local" {
+					return reject("invalid_time_zone", "time_zone is not an IANA time zone"), nil
+				} else if _, err := time.LoadLocation(zone); err != nil {
+					return reject("invalid_time_zone", "time_zone is not an IANA time zone"), nil
+				}
+			default:
+				return reject("forbidden_field", fmt.Sprintf("user_settings does not accept field %q", k)), nil
 			}
 		}
 	}

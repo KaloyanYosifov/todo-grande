@@ -114,6 +114,13 @@ const ps.Schema powerSyncSchema = ps.Schema([
   ]),
 ]);
 
+/// The boolean columns of each synced table.
+const Map<String, Set<String>> kBooleanColumns = {
+  'calendars': {'shown', 'is_app_calendar'},
+  'calendar_events': {'all_day'},
+  'lists': {'is_inbox'},
+};
+
 /// The drift view of the PowerSync table `calendars`. PowerSync creates the table.
 @DataClassName('CalendarRow')
 class CalendarsTable extends Table {

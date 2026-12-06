@@ -24,7 +24,7 @@
         "op": { "type": "string", "enum": ["PUT", "PATCH", "DELETE"] },
         "table": {
           "type": "string",
-          "enum": ["lists", "tasks", "notes", "calendars"]
+          "enum": ["lists", "tasks", "notes", "calendars", "user_settings"]
         },
         "id": { "type": "string", "format": "uuid" },
         "data": { "type": "object" }
