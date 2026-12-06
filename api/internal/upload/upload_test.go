@@ -150,6 +150,15 @@ func TestAssigneeMustBeMember(t *testing.T) {
 	rejected(t, apply(t, pool, userB, op("PUT", "tasks", taskID, data)), "invalid_assignee")
 }
 
+func TestForeignTaskPatchHidesMembers(t *testing.T) {
+	pool := setup(t)
+	applied(t, apply(t, pool, userA, op("PUT", "tasks", taskID, taskJSON(inboxA, userA))))
+	for _, assignee := range []string{userA, userB} {
+		rejected(t, apply(t, pool, userB, op("PATCH", "tasks", taskID, `{"assignee_id":"`+assignee+`"}`)), "forbidden")
+	}
+	rejected(t, apply(t, pool, userB, op("PATCH", "tasks", taskID, `{"created_by":"`+userB+`"}`)), "forbidden")
+}
+
 func TestCreateList(t *testing.T) {
 	pool := setup(t)
 	data := `{"owner_id":"` + userA + `","name":"Trip","is_inbox":false}`
@@ -268,6 +277,43 @@ func TestNoteVersionConflict(t *testing.T) {
 	}
 	if n != 1 || body != "my edit" || author != userB || list != shared {
 		t.Errorf("conflict = (%d, %q, %s, %s), want (1, my edit, B, S)", n, body, author, list)
+	}
+}
+
+func TestNoteLinkFollowsTarget(t *testing.T) {
+	pool := setup(t)
+	const targetID = "9d0e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a"
+	applied(t, apply(t, pool, userA, op("PUT", "notes", noteID,
+		`{"list_id":"`+shared+`","title":"Trip","body_md":"[[Gift list]]"}`)))
+	target := func() string {
+		t.Helper()
+		var id *string
+		if err := pool.QueryRow(context.Background(),
+			`SELECT to_note_id::text FROM note_links WHERE note_id = $1`, noteID).Scan(&id); err != nil {
+			t.Fatalf("read link: %v", err)
+		}
+		if id == nil {
+			return ""
+		}
+		return *id
+	}
+	if got := target(); got != "" {
+		t.Fatalf("target before the note exists = %q, want none", got)
+	}
+
+	applied(t, apply(t, pool, userB, op("PUT", "notes", targetID,
+		`{"list_id":"`+shared+`","title":"Gift list","body_md":""}`)))
+	if got := target(); got != targetID {
+		t.Errorf("target after create = %q, want %s", got, targetID)
+	}
+	applied(t, apply(t, pool, userB, op("PATCH", "notes", targetID, `{"title":"Gifts"}`)))
+	if got := target(); got != "" {
+		t.Errorf("target after rename = %q, want none", got)
+	}
+	applied(t, apply(t, pool, userB, op("PATCH", "notes", targetID, `{"title":"Gift list"}`)))
+	applied(t, apply(t, pool, userB, op("PATCH", "notes", targetID, `{"deleted_at":"2026-12-06T10:00:00Z"}`)))
+	if got := target(); got != "" {
+		t.Errorf("target after soft delete = %q, want none", got)
 	}
 }
 

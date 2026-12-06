@@ -136,11 +136,19 @@ func checkList(ctx context.Context, tx pgx.Tx, userID string, op syncupload.Op) 
 func checkTask(ctx context.Context, tx pgx.Tx, userID string, op syncupload.Op) (*syncupload.Result, error) {
 	if op.Op != syncupload.OpDelete {
 		var listID, assigneeID, createdBy *string
-		err := tx.QueryRow(ctx, `SELECT list_id::text, assignee_id::text, created_by::text FROM tasks WHERE id = $1`, op.ID).
+		// A task in a list of another user counts as missing, so the answer
+		// does not tell the caller who is a member of that list.
+		err := tx.QueryRow(ctx,
+			`SELECT list_id::text, assignee_id::text, created_by::text FROM tasks
+			 WHERE id = $1 AND list_id IN (SELECT list_id FROM list_members WHERE user_id = $2)`, op.ID, userID).
 			Scan(&listID, &assigneeID, &createdBy)
 		exists := err == nil
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, fmt.Errorf("load task: %w", err)
+		}
+		if !exists && op.Op == syncupload.OpPatch {
+			// The scoped UPDATE rejects the op.
+			return nil, nil
 		}
 		newCreator, hasCreator := op.Data["created_by"]
 		newCreatorID, _ := newCreator.(string)

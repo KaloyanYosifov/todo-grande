@@ -148,6 +148,7 @@ func New(opts Options) *Server {
 	s.mux.HandleFunc("POST /_fake/events/{cid}/{eid}", s.fakePatchEvent)
 	s.mux.HandleFunc("DELETE /_fake/events/{cid}/{eid}", s.fakeDeleteEvent)
 	s.mux.HandleFunc("POST /_fake/revoke/{token}", s.fakeRevoke)
+	s.mux.HandleFunc("POST /_fake/revoke-all", s.fakeRevokeAll)
 	s.mux.HandleFunc("POST /_fake/expire-tokens", s.fakeExpireTokens)
 	s.mux.HandleFunc("POST /_fake/fail/{n}", s.fakeFail)
 	return s
@@ -594,6 +595,18 @@ func (s *Server) fakeRevoke(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.revoked[r.PathValue("token")] = true
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// fakeRevokeAll revokes every refresh token and drops every access token, as
+// when the user removes the app access in the Google account.
+func (s *Server) fakeRevokeAll(w http.ResponseWriter, _ *http.Request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for token := range s.refresh {
+		s.revoked[token] = true
+	}
+	clear(s.access)
 	w.WriteHeader(http.StatusNoContent)
 }
 

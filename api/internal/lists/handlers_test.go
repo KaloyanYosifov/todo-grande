@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"strings"
 	"testing"
 	"time"
 
@@ -254,6 +255,28 @@ func TestMemberCannotRemoveOther(t *testing.T) {
 func TestOwnerCannotLeave(t *testing.T) {
 	e := setup(t)
 	expect(t, e.do(ownerID, http.MethodDelete, "/api/lists/"+sharedID+"/members/"+ownerID, nil), http.StatusBadRequest, "owner_cannot_leave")
+}
+
+func TestJoinTypedCode(t *testing.T) {
+	e := setup(t)
+	code := e.invite(ownerID, sharedID)
+	typed := " " + strings.ToLower(code[:4]) + "-" + code[4:] + "\n"
+	expect(t, e.do(otherID, http.MethodPost, "/api/lists/join", map[string]string{"code": typed}), http.StatusOK, "")
+	if got := e.role(sharedID, otherID); got != "member" {
+		t.Errorf("role = %q, want member", got)
+	}
+}
+
+func TestLeaveDeletedList(t *testing.T) {
+	e := setup(t)
+	if _, err := e.pool.Exec(context.Background(), `UPDATE lists SET deleted_at = now() WHERE id = $1`, sharedID); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, e.do(ownerID, http.MethodDelete, "/api/lists/"+sharedID+"/members/"+memberID, nil), http.StatusNotFound, "")
+	expect(t, e.do(memberID, http.MethodDelete, "/api/lists/"+sharedID+"/members/"+memberID, nil), http.StatusNoContent, "")
+	if got := e.role(sharedID, memberID); got != "" {
+		t.Errorf("role = %q, want no membership", got)
+	}
 }
 
 func TestJoinAsMemberKeepsCode(t *testing.T) {

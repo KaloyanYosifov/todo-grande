@@ -8,6 +8,7 @@ import (
 	"encoding/base32"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -79,6 +80,7 @@ func (s *Store) CreateInvite(ctx context.Context, userID, listID string, now tim
 // Join uses the invite code and makes the user a member of its list. A user
 // who is already a member stays a member, and the code stays unused.
 func (s *Store) Join(ctx context.Context, userID, code string, now time.Time) (string, error) {
+	code = normalizeCode(code)
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return "", err
@@ -146,9 +148,10 @@ func (s *Store) RemoveMember(ctx context.Context, actorID, listID, targetID stri
 	defer func() { _ = tx.Rollback(ctx) }()
 
 	var actorRole string
+	var listDeleted bool
 	err = tx.QueryRow(ctx,
-		`SELECT m.role FROM list_members m JOIN lists l ON l.id = m.list_id AND l.deleted_at IS NULL
-		 WHERE m.list_id = $1 AND m.user_id = $2 FOR UPDATE OF l`, listID, actorID).Scan(&actorRole)
+		`SELECT m.role, l.deleted_at IS NOT NULL FROM list_members m JOIN lists l ON l.id = m.list_id
+		 WHERE m.list_id = $1 AND m.user_id = $2 FOR UPDATE OF l`, listID, actorID).Scan(&actorRole, &listDeleted)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -156,6 +159,9 @@ func (s *Store) RemoveMember(ctx context.Context, actorID, listID, targetID stri
 		return fmt.Errorf("load actor role: %w", err)
 	}
 	switch {
+	case listDeleted && actorID != targetID:
+		// A member can still leave a deleted list. Other changes wait until the owner restores it.
+		return ErrNotFound
 	case actorID == targetID && actorRole == "owner":
 		return ErrOwnerCannotLeave
 	case actorID != targetID && actorRole != "owner":
@@ -180,6 +186,11 @@ func (s *Store) RemoveMember(ctx context.Context, actorID, listID, targetID stri
 		return fmt.Errorf("enqueue outbox: %w", err)
 	}
 	return tx.Commit(ctx)
+}
+
+// normalizeCode accepts a code typed in lower case or with spaces and dashes.
+func normalizeCode(code string) string {
+	return strings.ToUpper(strings.NewReplacer(" ", "", "-", "", "\t", "", "\n", "").Replace(code))
 }
 
 func hashCode(code string) []byte {

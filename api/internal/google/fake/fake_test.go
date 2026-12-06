@@ -128,6 +128,21 @@ func TestAuthAndToken(t *testing.T) {
 	}
 }
 
+func TestRevokeAll(t *testing.T) {
+	c, _ := start(t)
+	rt := c.signIn()
+	if status, _, _ := c.do("POST", "/_fake/revoke-all", nil); status != http.StatusNoContent {
+		t.Fatalf("revoke-all status = %d", status)
+	}
+	status, body := c.tokenGrant(url.Values{"grant_type": {"refresh_token"}, "refresh_token": {rt}})
+	if status != http.StatusBadRequest || body["error"] != "invalid_grant" {
+		t.Fatalf("revoked refresh = %d %v, want 400 invalid_grant", status, body)
+	}
+	if status, _, _ := c.do("GET", "/calendar/v3/users/me/calendarList", nil); status != http.StatusUnauthorized {
+		t.Fatalf("calendar list after revoke-all = %d, want 401", status)
+	}
+}
+
 func TestCalendarList(t *testing.T) {
 	c, _ := start(t)
 	c.signIn()

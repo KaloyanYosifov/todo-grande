@@ -34,6 +34,7 @@ const maxBodyBytes = 1 << 20
 const (
 	uploadPath         = "/api/sync/upload"
 	maxUploadBodyBytes = 16 << 20
+	uploadTimeout      = 2 * time.Minute
 )
 
 // AuthConfig returns the todo-grande names of the go-shares auth code.
@@ -213,6 +214,11 @@ func limitBody(next http.Handler) http.Handler {
 		limit := int64(maxBodyBytes)
 		if r.URL.Path == uploadPath {
 			limit = maxUploadBodyBytes
+			// A 16 MiB batch on a slow phone link needs more than ReadTimeout.
+			rc := http.NewResponseController(w)
+			deadline := time.Now().Add(uploadTimeout)
+			_ = rc.SetReadDeadline(deadline)
+			_ = rc.SetWriteDeadline(deadline.Add(30 * time.Second))
 		}
 		if r.ContentLength > limit {
 			w.Header().Set("Connection", "close")
