@@ -31,7 +31,7 @@ func (Rules) Check(ctx context.Context, tx pgx.Tx, userID string, op syncupload.
 	case "lists":
 		return checkList(ctx, tx, userID, op)
 	case "tasks":
-		return checkTask(ctx, tx, op)
+		return checkTask(ctx, tx, userID, op)
 	case "notes":
 		return checkNote(ctx, tx, userID, op)
 	case "calendars":
@@ -47,12 +47,12 @@ func (Rules) Check(ctx context.Context, tx pgx.Tx, userID string, op syncupload.
 // checkList checks the owner and Inbox rules of a list.
 func checkList(ctx context.Context, tx pgx.Tx, userID string, op syncupload.Op) (*syncupload.Result, error) {
 	var ownerID string
-	var isInbox bool
+	var isInbox, isDeleted bool
 	var role *string
 	err := tx.QueryRow(ctx,
-		`SELECT l.owner_id::text, l.is_inbox, m.role FROM lists l
+		`SELECT l.owner_id::text, l.is_inbox, l.deleted_at IS NOT NULL, m.role FROM lists l
 		 LEFT JOIN list_members m ON m.list_id = l.id AND m.user_id = $2
-		 WHERE l.id = $1 FOR UPDATE OF l`, op.ID, userID).Scan(&ownerID, &isInbox, &role)
+		 WHERE l.id = $1 FOR UPDATE OF l`, op.ID, userID).Scan(&ownerID, &isInbox, &isDeleted, &role)
 	exists := true
 	if errors.Is(err, pgx.ErrNoRows) {
 		exists = false
@@ -60,17 +60,33 @@ func checkList(ctx context.Context, tx pgx.Tx, userID string, op syncupload.Op) 
 		return nil, fmt.Errorf("load list: %w", err)
 	}
 
+	// deleteRule is the rule for a delete, and for a change of deleted_at.
+	deleteRule := func() *syncupload.Result {
+		switch {
+		case role == nil:
+			return reject("forbidden", "the user is not a member of the list")
+		case isInbox:
+			return reject("inbox_protected", "an Inbox list cannot be deleted")
+		case *role != "owner":
+			return reject("forbidden", "only the owner can delete a list")
+		}
+		return nil
+	}
+
 	switch op.Op {
 	case syncupload.OpDelete:
-		switch {
-		case !exists:
+		if !exists {
 			return nil, nil
-		case role == nil:
-			return reject("forbidden", "the user is not a member of the list"), nil
-		case isInbox:
-			return reject("inbox_protected", "an Inbox list cannot be deleted"), nil
-		case *role != "owner":
-			return reject("forbidden", "only the owner can delete a list"), nil
+		}
+		if res := deleteRule(); res != nil {
+			return res, nil
+		}
+		// The tasks of the list go with it (ON DELETE CASCADE). Their outbox
+		// rows let the push worker remove their Google events.
+		if _, err := tx.Exec(ctx,
+			`INSERT INTO calendar_outbox (task_id)
+			 SELECT id FROM tasks WHERE list_id = $1 AND date IS NOT NULL`, op.ID); err != nil {
+			return nil, fmt.Errorf("enqueue outbox: %w", err)
 		}
 		return nil, nil
 
@@ -79,6 +95,9 @@ func checkList(ctx context.Context, tx pgx.Tx, userID string, op syncupload.Op) 
 			if _, ok := op.Data[field]; ok {
 				return reject("forbidden_field", "a list does not accept a change of "+field), nil
 			}
+		}
+		if _, ok := op.Data["deleted_at"]; ok && exists {
+			return deleteRule(), nil
 		}
 		return nil, nil
 	}
@@ -89,6 +108,9 @@ func checkList(ctx context.Context, tx pgx.Tx, userID string, op syncupload.Op) 
 	if exists {
 		if !strings.EqualFold(newOwner, ownerID) || newInbox != isInbox {
 			return reject("forbidden_field", "a list does not accept a change of owner_id or is_inbox"), nil
+		}
+		if v, ok := op.Data["deleted_at"]; ok && (v != nil) != isDeleted {
+			return deleteRule(), nil
 		}
 		return nil, nil
 	}
@@ -106,14 +128,24 @@ func checkList(ctx context.Context, tx pgx.Tx, userID string, op syncupload.Op) 
 	return nil, nil
 }
 
-// checkTask checks the assignee and adds an outbox row for each task op.
-func checkTask(ctx context.Context, tx pgx.Tx, op syncupload.Op) (*syncupload.Result, error) {
+// checkTask checks the creator and the assignee, and adds an outbox row for
+// each task op.
+func checkTask(ctx context.Context, tx pgx.Tx, userID string, op syncupload.Op) (*syncupload.Result, error) {
 	if op.Op != syncupload.OpDelete {
-		var listID, assigneeID *string
-		err := tx.QueryRow(ctx, `SELECT list_id::text, assignee_id::text FROM tasks WHERE id = $1`, op.ID).
-			Scan(&listID, &assigneeID)
+		var listID, assigneeID, createdBy *string
+		err := tx.QueryRow(ctx, `SELECT list_id::text, assignee_id::text, created_by::text FROM tasks WHERE id = $1`, op.ID).
+			Scan(&listID, &assigneeID, &createdBy)
+		exists := err == nil
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, fmt.Errorf("load task: %w", err)
+		}
+		newCreator, hasCreator := op.Data["created_by"]
+		newCreatorID, _ := newCreator.(string)
+		switch {
+		case !exists && op.Op == syncupload.OpPut && !strings.EqualFold(newCreatorID, userID):
+			return reject("forbidden", "created_by does not match the logged in user"), nil
+		case exists && hasCreator && !strings.EqualFold(newCreatorID, *createdBy):
+			return reject("forbidden_field", "a task does not accept a change of created_by"), nil
 		}
 		if v, ok := op.Data["list_id"].(string); ok {
 			listID = &v

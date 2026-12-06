@@ -304,3 +304,66 @@ func TestTaskWriteEnqueuesOutbox(t *testing.T) {
 		t.Fatalf("after DELETE: outbox = %d, want 3", n)
 	}
 }
+
+func TestListSoftDeleteOwnerOnly(t *testing.T) {
+	pool := setup(t)
+	rejected(t, apply(t, pool, userB, op("PATCH", "lists", shared, `{"deleted_at":"2026-12-06T10:00:00Z"}`)), "forbidden")
+	rejected(t, apply(t, pool, userA, op("PATCH", "lists", inboxA, `{"deleted_at":"2026-12-06T10:00:00Z"}`)), "inbox_protected")
+	data := `{"owner_id":"` + userA + `","name":"Us","is_inbox":false,"deleted_at":"2026-12-06T10:00:00Z"}`
+	rejected(t, apply(t, pool, userB, op("PUT", "lists", shared, data)), "forbidden")
+	if n := count(t, pool, `SELECT count(*) FROM lists WHERE deleted_at IS NOT NULL`); n != 0 {
+		t.Errorf("deleted lists = %d, want 0", n)
+	}
+	applied(t, apply(t, pool, userA, op("PATCH", "lists", shared, `{"deleted_at":"2026-12-06T10:00:00Z"}`)))
+}
+
+func TestTaskCreatedByIsUser(t *testing.T) {
+	pool := setup(t)
+	rejected(t, apply(t, pool, userB, op("PUT", "tasks", taskID, taskJSON(shared, userA))), "forbidden")
+	applied(t, apply(t, pool, userB, op("PUT", "tasks", taskID, taskJSON(shared, userB))))
+	rejected(t, apply(t, pool, userB, op("PATCH", "tasks", taskID, `{"created_by":"`+userA+`"}`)), "forbidden_field")
+	rejected(t, apply(t, pool, userA, op("PUT", "tasks", taskID, taskJSON(shared, userA))), "forbidden_field")
+	// A member edits the task of another member.
+	applied(t, apply(t, pool, userA, op("PUT", "tasks", taskID, taskJSON(shared, userB))))
+}
+
+func TestListDeleteEnqueuesOutbox(t *testing.T) {
+	pool := setup(t)
+	applied(t, apply(t, pool, userA, op("PUT", "tasks", taskID,
+		`{"list_id":"`+shared+`","title":"Trip","created_by":"`+userA+`","date":"2026-12-16"}`)))
+	if _, err := pool.Exec(context.Background(), `DELETE FROM calendar_outbox`); err != nil {
+		t.Fatal(err)
+	}
+	applied(t, apply(t, pool, userA, op("DELETE", "lists", shared, "")))
+	if n := count(t, pool, `SELECT count(*) FROM calendar_outbox WHERE task_id = $1`, taskID); n != 1 {
+		t.Errorf("outbox rows = %d, want 1", n)
+	}
+}
+
+func TestNoteConflictKeepsOtherFields(t *testing.T) {
+	pool := setup(t)
+	putNote(t, pool, 2, "version two")
+	applied(t, apply(t, pool, userB, op("PATCH", "notes", noteID, `{"body_md":"my edit","title":"Trip","base_version":1}`)))
+	var title, body string
+	if err := pool.QueryRow(context.Background(), `SELECT title, body_md FROM notes WHERE id = $1`, noteID).Scan(&title, &body); err != nil {
+		t.Fatal(err)
+	}
+	if title != "Trip" || body != "version two" {
+		t.Errorf("note = (%q, %q), want (Trip, version two)", title, body)
+	}
+	if n := count(t, pool, `SELECT count(*) FROM note_conflicts WHERE note_id = $1 AND body_md = 'my edit'`, noteID); n != 1 {
+		t.Errorf("conflicts = %d, want 1", n)
+	}
+}
+
+func TestNoteBodyWithoutBaseIsConflict(t *testing.T) {
+	pool := setup(t)
+	putNote(t, pool, 2, "version two")
+	want(t, apply(t, pool, userB, op("PATCH", "notes", noteID, `{"body_md":"my edit"}`)), syncupload.Ignored, "")
+	if version, got := noteState(t, pool); version != 2 || got != "version two" {
+		t.Errorf("note = (%d, %q), want (2, version two)", version, got)
+	}
+	if n := count(t, pool, `SELECT count(*) FROM note_conflicts WHERE note_id = $1`, noteID); n != 1 {
+		t.Errorf("conflicts = %d, want 1", n)
+	}
+}

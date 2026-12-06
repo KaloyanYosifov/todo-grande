@@ -44,14 +44,22 @@ func checkNote(ctx context.Context, tx pgx.Tx, userID string, op syncupload.Op) 
 	}
 
 	newBody, bodyChanged := op.Data["body_md"].(string)
-	if version > 0 && hasBase && baseVersion != version && bodyChanged {
+	// A body edit of an existing note that does not start from its version,
+	// or that gives no version, becomes a conflict copy.
+	if version > 0 && bodyChanged && (!hasBase || baseVersion != version) {
 		_, err := tx.Exec(ctx,
 			`INSERT INTO note_conflicts (note_id, list_id, body_md, author_id) VALUES ($1, $2, $3, $4)`,
 			op.ID, listID, newBody, userID)
 		if err != nil {
 			return nil, fmt.Errorf("store conflict: %w", err)
 		}
-		return &syncupload.Result{Status: syncupload.Ignored}, nil
+		// A PATCH keeps its other fields. A PUT writes all columns, so it
+		// is ignored as a whole.
+		delete(op.Data, "body_md")
+		if op.Op != syncupload.OpPatch || len(op.Data) == 0 {
+			return &syncupload.Result{Status: syncupload.Ignored}, nil
+		}
+		bodyChanged = false
 	}
 	op.Data["version"] = version + 1
 
