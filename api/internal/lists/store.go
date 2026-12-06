@@ -77,7 +77,7 @@ func (s *Store) CreateInvite(ctx context.Context, userID, listID string, now tim
 }
 
 // Join uses the invite code and makes the user a member of its list. A user
-// who is already a member stays a member.
+// who is already a member stays a member, and the code stays unused.
 func (s *Store) Join(ctx context.Context, userID, code string, now time.Time) (string, error) {
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
@@ -105,10 +105,23 @@ func (s *Store) Join(ctx context.Context, userID, code string, now time.Time) (s
 		return "", ErrInviteExpired
 	}
 
-	if _, err := tx.Exec(ctx,
+	tag, err := tx.Exec(ctx,
 		`INSERT INTO list_members (list_id, user_id, role) VALUES ($1, $2, 'member')
-		 ON CONFLICT (list_id, user_id) DO NOTHING`, listID, userID); err != nil {
+		 ON CONFLICT (list_id, user_id) DO NOTHING`, listID, userID)
+	if err != nil {
 		return "", fmt.Errorf("add member: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		// The user is already a member. The code stays free for the person
+		// it was made for.
+		return listID, nil
+	}
+	// A task with no assignee goes to each member, so the new member needs
+	// the events of the dated tasks of the list.
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO calendar_outbox (task_id)
+		 SELECT id FROM tasks WHERE list_id = $1 AND date IS NOT NULL AND assignee_id IS NULL`, listID); err != nil {
+		return "", fmt.Errorf("enqueue outbox: %w", err)
 	}
 	if _, err := tx.Exec(ctx,
 		`UPDATE list_invites SET used_at = $2 WHERE code_hash = $1`, hashCode(code), now); err != nil {

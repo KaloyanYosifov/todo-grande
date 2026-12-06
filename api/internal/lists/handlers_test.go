@@ -255,3 +255,33 @@ func TestOwnerCannotLeave(t *testing.T) {
 	e := setup(t)
 	expect(t, e.do(ownerID, http.MethodDelete, "/api/lists/"+sharedID+"/members/"+ownerID, nil), http.StatusBadRequest, "owner_cannot_leave")
 }
+
+func TestJoinAsMemberKeepsCode(t *testing.T) {
+	e := setup(t)
+	code := e.invite(ownerID, sharedID)
+	expect(t, e.do(ownerID, http.MethodPost, "/api/lists/join", map[string]string{"code": code}), http.StatusOK, "")
+	expect(t, e.do(otherID, http.MethodPost, "/api/lists/join", map[string]string{"code": code}), http.StatusOK, "")
+	if got := e.role(sharedID, otherID); got != "member" {
+		t.Errorf("role = %q, want member", got)
+	}
+}
+
+func TestJoinEnqueuesDatedTasks(t *testing.T) {
+	e := setup(t)
+	var taskID string
+	err := e.pool.QueryRow(context.Background(),
+		`INSERT INTO tasks (list_id, title, date, created_by) VALUES ($1, 'Trip', '2026-12-16', $2) RETURNING id`,
+		sharedID, ownerID).Scan(&taskID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := e.invite(ownerID, sharedID)
+	expect(t, e.do(otherID, http.MethodPost, "/api/lists/join", map[string]string{"code": code}), http.StatusOK, "")
+	var n int
+	if err := e.pool.QueryRow(context.Background(), `SELECT count(*) FROM calendar_outbox WHERE task_id = $1`, taskID).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Errorf("outbox rows = %d, want 1", n)
+	}
+}
