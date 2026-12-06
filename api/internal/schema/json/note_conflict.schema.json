@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "note_conflict.schema.json",
+  "title": "NoteConflict",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "note_id",
+    "list_id",
+    "body_md",
+    "author_id"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "note_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "list_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "body_md": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 200000
+    },
+    "author_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "readOnly": true,
+      "description": "Set by the server."
+    }
+  }
+}

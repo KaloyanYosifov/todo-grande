@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "note_tag.schema.json",
+  "title": "NoteTag",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "note_id",
+    "list_id",
+    "tag"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "note_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "list_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "tag": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    }
+  }
+}

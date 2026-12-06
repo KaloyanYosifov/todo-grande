@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "note.schema.json",
+  "title": "Note",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "list_id",
+    "title",
+    "body_md"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "list_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 300
+    },
+    "body_md": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 200000
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "readOnly": true,
+      "description": "Set by the server."
+    },
+    "daily_date": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "readOnly": true,
+      "description": "Set by the server."
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "readOnly": true,
+      "description": "Set by the server."
+    },
+    "deleted_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "base_version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Client only. The version that the edit starts from. The server does not store it."
+    }
+  }
+}

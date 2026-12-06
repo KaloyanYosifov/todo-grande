@@ -1,0 +1,9 @@
+{
+  "name": "todo-grande-schema",
+  "private": true,
+  "type": "module",
+  "description": "Generates Go and Dart types from the JSON Schemas in schema/.",
+  "config": {
+    "goJsonschema": "github.com/atombender/go-jsonschema@v0.24.1"
+  }
+}

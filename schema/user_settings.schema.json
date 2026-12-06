@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "user_settings.schema.json",
+  "title": "UserSettings",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "user_id",
+    "time_zone",
+    "week_start"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "user_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "time_zone": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "week_start": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 6,
+      "description": "0 is Sunday, 1 is Monday."
+    }
+  }
+}
