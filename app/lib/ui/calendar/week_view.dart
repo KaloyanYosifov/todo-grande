@@ -60,36 +60,63 @@ class _TimeGridState extends State<TimeGrid> {
   }
 
   Widget _allDay() {
-    final first = widget.days.first;
     final count = widget.days.length;
     final rows = <Widget>[];
-    for (final item in widget.range.allDay) {
-      final span = weekSpan(item, first);
-      if (span == null || span.first > count) continue;
-      final last = span.last > count ? count : span.last;
-      rows.add(
-        Row(
-          children: [
-            if (span.first > 1) Spacer(flex: span.first - 1),
-            Expanded(
-              flex: last - span.first + 1,
+    for (final lane in allDayLanes(
+      widget.range.allDay,
+      widget.days.first,
+      count,
+    )) {
+      var next = 1;
+      final children = <Widget>[];
+      for (final s in lane) {
+        if (s.first > next) children.add(Spacer(flex: s.first - next));
+        children.add(
+          Expanded(
+            flex: s.last - s.first + 1,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 1),
               child: TgEventChip(
                 TgEventChipProps(
-                  title: item.title,
-                  colorKey: item.colorKey,
-                  onTap: () => widget.callbacks.onTap(item),
+                  title: s.item.title,
+                  colorKey: s.item.colorKey,
+                  onTap: () => widget.callbacks.onTap(s.item),
                 ),
               ),
             ),
-            if (last < count) Spacer(flex: count - last),
-          ],
-        ),
-      );
+          ),
+        );
+        next = s.last + 1;
+      }
+      if (next <= count) children.add(Spacer(flex: count - next + 1));
+      rows.add(Row(children: children));
     }
     if (rows.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(left: _labelWidth),
-      child: Column(children: rows),
+    final line = BorderSide(color: Theme.of(context).dividerColor);
+    return DecoratedBox(
+      decoration: BoxDecoration(border: Border(bottom: line)),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(width: _labelWidth),
+                for (var i = 0; i < count; i++)
+                  Expanded(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(border: Border(left: line)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: _labelWidth),
+            child: Column(children: rows),
+          ),
+        ],
+      ),
     );
   }
 
@@ -159,17 +186,20 @@ class _TimeGridState extends State<TimeGrid> {
       key: ValueKey('day-column-${formatDate(day)}'),
       builder: (context, box) {
         final width = box.maxWidth;
+        final line = BorderSide(color: Theme.of(context).dividerColor);
         return Stack(
           children: [
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(border: Border(left: line)),
+              ),
+            ),
             for (var h = 0; h < 24; h++)
               Positioned(
                 top: h * hourHeight,
                 left: 0,
                 right: 0,
-                child: Divider(
-                  height: 1,
-                  color: Theme.of(context).dividerColor,
-                ),
+                child: Divider(height: 1, color: line.color),
               ),
             for (final p in layoutDay(timed))
               Builder(
@@ -211,6 +241,9 @@ class _TimeGridState extends State<TimeGrid> {
                       fontWeight: d == today
                           ? FontWeight.w700
                           : FontWeight.w400,
+                      color: d == today
+                          ? Theme.of(context).colorScheme.primary
+                          : null,
                     ),
                   ),
                 ),

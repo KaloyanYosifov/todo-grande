@@ -6,6 +6,12 @@ import 'paper_tokens.dart';
 Widget paperTextField(BuildContext context, TgTextFieldProps p) {
   // The field itself is the text-field node, with the label as its name. A
   // hidden label stays the name through the hint.
+  final multiLine = !p.obscure && p.maxLines != 1;
+  final c = KColors.of(context);
+  final areaBorder = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(KRadius.md),
+    borderSide: BorderSide(color: c.border),
+  );
   return TextField(
     controller: p.controller,
     focusNode: p.focusNode,
@@ -15,7 +21,11 @@ Widget paperTextField(BuildContext context, TgTextFieldProps p) {
     keyboardType: p.keyboardType,
     autofocus: p.autofocus,
     maxLines: p.obscure ? 1 : p.maxLines,
+    minLines: multiLine ? 6 : null,
     decoration: InputDecoration(
+      border: multiLine ? areaBorder : null,
+      enabledBorder: multiLine ? areaBorder : null,
+      alignLabelWithHint: multiLine,
       labelText: p.showLabel ? p.label : null,
       hintText: p.showLabel ? p.hint : (p.hint ?? p.label),
       errorText: p.errorText,

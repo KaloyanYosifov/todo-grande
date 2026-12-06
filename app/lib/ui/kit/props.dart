@@ -135,6 +135,7 @@ class TgItemRowProps {
     this.onTap,
     this.semanticsLabel,
     this.done = false,
+    this.selected = false,
     this.actions = const [],
   });
 
@@ -144,6 +145,9 @@ class TgItemRowProps {
   final Widget? leading;
   final VoidCallback? onTap;
   final String? semanticsLabel;
+
+  /// A selected row marks the open screen, for example in the side bar.
+  final bool selected;
 
   /// A done row shows its title struck through.
   final bool done;
@@ -218,11 +222,15 @@ class TgSideBarProps {
     required this.items,
     this.sections = const [],
     this.actions = const [],
+    this.footerItems = const [],
     this.footer = const [],
   });
 
   final String title;
   final List<TgNavItem> items;
+
+  /// Nav items at the bottom, above the footer.
+  final List<TgNavItem> footerItems;
 
   /// Extra blocks under the items, for example the lists or the calendars.
   final List<Widget> sections;

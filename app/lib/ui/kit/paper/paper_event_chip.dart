@@ -13,21 +13,24 @@ Widget paperEventChip(BuildContext context, TgEventChipProps p) {
     excludeSemantics: true,
     child: GestureDetector(
       onTap: p.onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 2),
-        padding: const EdgeInsets.symmetric(horizontal: KSpace.s1),
-        decoration: BoxDecoration(
-          color: Color.alphaBlend(
-            color.withValues(alpha: 0.14),
-            c.surfaceRaised,
+      child: MouseRegion(
+        cursor: p.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 2),
+          padding: const EdgeInsets.symmetric(horizontal: KSpace.s1),
+          decoration: BoxDecoration(
+            color: Color.alphaBlend(
+              color.withValues(alpha: 0.14),
+              c.surfaceRaised,
+            ),
+            border: Border(left: BorderSide(color: color, width: 3)),
           ),
-          border: Border(left: BorderSide(color: color, width: 3)),
-        ),
-        child: Text(
-          p.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: KTextSize.xs, color: c.text),
+          child: Text(
+            p.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: KTextSize.xs, color: c.text),
+          ),
         ),
       ),
     ),

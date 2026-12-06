@@ -59,6 +59,31 @@ void main() {
     expect((span!.first, span.last), (3, 7));
   });
 
+  test(
+    'all-day items on different days share a row, overlapping ones do not',
+    () {
+      DateTime d(int day) => DateTime(2026, 12, day);
+      final lanes = allDayLanes(
+        [
+          item('fri', d(11), d(12), allDay: true),
+          item('sat', d(12), d(13), allDay: true),
+          item('trip', d(10), d(13), allDay: true),
+        ],
+        d(7),
+        7,
+      );
+      expect(
+        [
+          for (final l in lanes) [for (final s in l) s.item.id],
+        ],
+        [
+          ['fri', 'sat'],
+          ['trip'],
+        ],
+      );
+    },
+  );
+
   test('the month grid of December 2026 with Monday first has 5 rows from Nov 30 to Jan 3', () {
     final grid = monthGrid(2026, 12, DateTime.monday);
     expect(grid, hasLength(5));

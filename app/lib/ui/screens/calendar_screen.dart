@@ -188,6 +188,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
             TgGroupProps(
               title: 'Calendars',
               children: [
+                if (snap.data?.isEmpty ?? true)
+                  TgItemRow(
+                    TgItemRowProps(
+                      title: 'No Google calendars',
+                      subtitle: 'Connect Google in Settings',
+                      semanticsLabel: 'Connect Google in Settings',
+                      onTap: () => context.go(Routes.settings),
+                    ),
+                  ),
                 for (final c in snap.data ?? const <CalendarRow>[])
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),

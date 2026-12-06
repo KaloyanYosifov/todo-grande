@@ -176,7 +176,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   title: 'Dated tasks can go to your Google calendar.',
                 ),
               ),
-              Padding(padding: const EdgeInsets.all(14), child: connectButton),
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: connectButton,
+                ),
+              ),
             ],
           ),
         );

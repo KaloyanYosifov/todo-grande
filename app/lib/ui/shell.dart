@@ -54,21 +54,25 @@ class Shell extends StatelessWidget {
   final String location;
   final Widget child;
 
-  List<TgNavItem> _items(BuildContext context, {required bool phone}) {
-    TgNavItem item(String label, IconData icon, String path) => TgNavItem(
-      label: label,
-      icon: icon,
-      selected: location.startsWith(path),
-      onTap: () => context.go(path),
-    );
-    return [
-      item('Today', Icons.today, Routes.today),
-      item('Calendar', Icons.calendar_month, Routes.calendar),
-      item('Notes', Icons.notes, Routes.notes),
-      if (phone) item('Lists', Icons.list, Routes.lists),
-      if (phone) item('Settings', Icons.settings, Routes.settings),
-    ];
-  }
+  TgNavItem _item(
+    BuildContext context,
+    String label,
+    IconData icon,
+    String path,
+  ) => TgNavItem(
+    label: label,
+    icon: icon,
+    selected: location.startsWith(path),
+    onTap: () => context.go(path),
+  );
+
+  List<TgNavItem> _items(BuildContext context, {required bool phone}) => [
+    _item(context, 'Today', Icons.today, Routes.today),
+    _item(context, 'Calendar', Icons.calendar_month, Routes.calendar),
+    _item(context, 'Notes', Icons.notes, Routes.notes),
+    if (phone) _item(context, 'Lists', Icons.list, Routes.lists),
+    if (phone) _item(context, 'Settings', Icons.settings, Routes.settings),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -104,6 +108,7 @@ class Shell extends StatelessWidget {
                             TgItemRowProps(
                               title: l.name,
                               semanticsLabel: l.name,
+                              selected: location.startsWith(Routes.lists),
                               onTap: () => context.go(Routes.lists),
                             ),
                           ),
@@ -129,14 +134,10 @@ class Shell extends StatelessWidget {
                     ),
                   ),
                 ],
+                footerItems: [
+                  _item(context, 'Settings', Icons.settings, Routes.settings),
+                ],
                 footer: [
-                  TgItemRow(
-                    TgItemRowProps(
-                      title: 'Settings',
-                      semanticsLabel: 'Settings',
-                      onTap: () => context.go(Routes.settings),
-                    ),
-                  ),
                   const Padding(
                     padding: EdgeInsets.all(12),
                     child: SyncLabel(),

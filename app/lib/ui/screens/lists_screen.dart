@@ -18,6 +18,9 @@ String joinErrorText(String code) => switch (code) {
   _ => 'The code did not work. Try again.',
 };
 
+/// The Create and Join buttons have one width, so their fields line up.
+const _actionWidth = 96.0;
+
 /// The lists: create, rename, delete, share, join, and the members.
 class ListsScreen extends StatefulWidget {
   const ListsScreen({super.key});
@@ -273,23 +276,26 @@ class _ListsScreenState extends State<ListsScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    TgButton(
-                      TgButtonProps(
-                        label: 'Create',
-                        semanticsLabel: 'Create list',
-                        onPressed: () async {
-                          final name = _name.text.trim();
-                          if (name.isEmpty) return;
-                          await s.lists.create(name);
-                          _name.clear();
-                        },
+                    SizedBox(
+                      width: _actionWidth,
+                      child: TgButton(
+                        TgButtonProps(
+                          label: 'Create',
+                          semanticsLabel: 'Create list',
+                          onPressed: () async {
+                            final name = _name.text.trim();
+                            if (name.isEmpty) return;
+                            await s.lists.create(name);
+                            _name.clear();
+                          },
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
                 child: Row(
                   children: [
                     Expanded(
@@ -301,15 +307,18 @@ class _ListsScreenState extends State<ListsScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    TgButton(
-                      TgButtonProps(
-                        label: 'Join',
-                        semanticsLabel: 'Join a list',
-                        variant: TgButtonVariant.secondary,
-                        onPressed: () => _api(() async {
-                          await s.listsApi.join(_code.text.trim());
-                          _code.clear();
-                        }, message: joinErrorText),
+                    SizedBox(
+                      width: _actionWidth,
+                      child: TgButton(
+                        TgButtonProps(
+                          label: 'Join',
+                          semanticsLabel: 'Join a list',
+                          variant: TgButtonVariant.secondary,
+                          onPressed: () => _api(() async {
+                            await s.listsApi.join(_code.text.trim());
+                            _code.clear();
+                          }, message: joinErrorText),
+                        ),
                       ),
                     ),
                   ],

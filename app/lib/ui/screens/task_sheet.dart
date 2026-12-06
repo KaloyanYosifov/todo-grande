@@ -242,37 +242,47 @@ class _TaskSheetState extends State<TaskSheet> {
         builder: (context, snap) {
           final events = snap.data ?? const <TaskEventRow>[];
           if (events.isEmpty) return const SizedBox.shrink();
-          final errors = events.where((e) => e.status == 'error').toList();
-          if (errors.isNotEmpty) {
-            return TgAlert(
-              TgAlertProps(
-                message:
-                    'Not in Google: ${errors.first.error ?? 'unknown error'}',
-                tone: TgTone.danger,
-                actions: [
-                  TgButton(
-                    TgButtonProps(
-                      label: 'Retry',
-                      semanticsLabel: 'Retry Google',
-                      variant: TgButtonVariant.secondary,
-                      onPressed: () => s.google.retryTask(taskId),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }
-          String name(String userId) =>
-              _members.where((m) => m.userId == userId).firstOrNull?.name ??
-              'Someone';
-          final ok = events
-              .where((e) => e.status == 'ok')
-              .map((e) => "${name(e.userId)}'s calendar");
-          if (ok.isEmpty)
-            return const TgBadge(TgBadgeProps(text: 'Sending to Google'));
-          return Text('In Google · ${ok.join(', ')}');
+          return Padding(
+            padding: const EdgeInsets.all(14),
+            child: _googleStatus(s, taskId, events),
+          );
         },
       );
+
+  Widget _googleStatus(
+    AppServices s,
+    String taskId,
+    List<TaskEventRow> events,
+  ) {
+    final errors = events.where((e) => e.status == 'error').toList();
+    if (errors.isNotEmpty) {
+      return TgAlert(
+        TgAlertProps(
+          message: 'Not in Google: ${errors.first.error ?? 'unknown error'}',
+          tone: TgTone.danger,
+          actions: [
+            TgButton(
+              TgButtonProps(
+                label: 'Retry',
+                semanticsLabel: 'Retry Google',
+                variant: TgButtonVariant.secondary,
+                onPressed: () => s.google.retryTask(taskId),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    String name(String userId) =>
+        _members.where((m) => m.userId == userId).firstOrNull?.name ??
+        'Someone';
+    final ok = events
+        .where((e) => e.status == 'ok')
+        .map((e) => "${name(e.userId)}'s calendar");
+    if (ok.isEmpty)
+      return const TgBadge(TgBadgeProps(text: 'Sending to Google'));
+    return Text('In Google · ${ok.join(', ')}');
+  }
 
   static const _durations = {
     15: '15 min',
@@ -376,16 +386,36 @@ class _TaskSheetState extends State<TaskSheet> {
             TgFormRow(
               TgFormRowProps(
                 label: 'When',
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: TgButton(
-                    TgButtonProps(
-                      label: describeWhen(_date, _time, s.now()),
-                      semanticsLabel:
-                          'When: ${describeWhen(_date, _time, s.now())}',
-                      icon: Icons.event,
-                      variant: TgButtonVariant.text,
-                      onPressed: _pickWhen,
+                // Looks like the dropdowns of the other rows.
+                child: Semantics(
+                  container: true,
+                  button: true,
+                  label: 'When: ${describeWhen(_date, _time, s.now())}',
+                  excludeSemantics: true,
+                  child: InkWell(
+                    onTap: _pickWhen,
+                    child: Container(
+                      height: kMinInteractiveDimension,
+                      decoration: const BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: Color(0xFFBDBDBD),
+                            width: 0,
+                          ),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              describeWhen(_date, _time, s.now()),
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                          ),
+                          const Icon(Icons.event, size: 20),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -431,11 +461,7 @@ class _TaskSheetState extends State<TaskSheet> {
                   ),
                 ),
               ),
-            if (id != null)
-              Padding(
-                padding: const EdgeInsets.all(14),
-                child: _googleLine(s, id),
-              ),
+            if (id != null) _googleLine(s, id),
           ],
         ),
         actions: [

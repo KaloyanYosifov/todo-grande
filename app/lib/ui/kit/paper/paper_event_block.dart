@@ -22,33 +22,56 @@ Widget paperEventBlock(BuildContext context, TgEventBlockProps p) {
               horizontal: KSpace.s1,
               vertical: 2,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Flexible(
-                  child: Text(
-                    p.title,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: KTextSize.xs,
-                      color: c.text,
-                      fontWeight: KWeight.medium,
-                      decoration: p.done ? TextDecoration.lineThrough : null,
+            // A block too short for two lines puts the subtitle after the title.
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final titleStyle = TextStyle(
+                  fontSize: KTextSize.xs,
+                  color: c.text,
+                  fontWeight: KWeight.medium,
+                  decoration: p.done ? TextDecoration.lineThrough : null,
+                );
+                final subtitleStyle = TextStyle(
+                  fontSize: KTextSize.xs,
+                  color: c.textMuted,
+                );
+                if (box.maxHeight < 30) {
+                  return Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(text: p.title, style: titleStyle),
+                        if (p.subtitle != null)
+                          TextSpan(
+                            text: '  ${p.subtitle}',
+                            style: subtitleStyle,
+                          ),
+                      ],
                     ),
-                  ),
-                ),
-                if (p.subtitle != null)
-                  Flexible(
-                    child: Text(
-                      p.subtitle!,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: KTextSize.xs,
-                        color: c.textMuted,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        p.title,
+                        overflow: TextOverflow.ellipsis,
+                        style: titleStyle,
                       ),
                     ),
-                  ),
-              ],
+                    if (p.subtitle != null)
+                      Flexible(
+                        child: Text(
+                          p.subtitle!,
+                          overflow: TextOverflow.ellipsis,
+                          style: subtitleStyle,
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -63,7 +86,13 @@ Widget paperEventBlock(BuildContext context, TgEventBlockProps p) {
     label: p.subtitle == null ? p.title : '${p.title}, ${p.subtitle}',
     button: p.onTap != null,
     excludeSemantics: true,
-    child: GestureDetector(onTap: p.onTap, child: framed),
+    child: GestureDetector(
+      onTap: p.onTap,
+      child: MouseRegion(
+        cursor: p.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+        child: framed,
+      ),
+    ),
   );
 }
 

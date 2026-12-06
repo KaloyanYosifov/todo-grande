@@ -101,6 +101,39 @@ VerticalBox verticalBox(
   return (first: column(start), last: column(end));
 }
 
+typedef SpannedItem = ({CalendarItem item, int first, int last});
+
+/// Puts the all-day items of a week of [days] days into rows. Items whose
+/// columns do not overlap share a row.
+List<List<SpannedItem>> allDayLanes(
+  List<CalendarItem> allDay,
+  DateTime weekStart,
+  int days,
+) {
+  final lanes = <List<SpannedItem>>[];
+  for (final item in allDay) {
+    final span = weekSpan(item, weekStart);
+    if (span == null || span.first > days) continue;
+    final placed = (
+      item: item,
+      first: span.first,
+      last: span.last > days ? days : span.last,
+    );
+    final lane = lanes.where(
+      (l) => l.every((o) => o.last < placed.first || o.first > placed.last),
+    );
+    if (lane.isEmpty) {
+      lanes.add([placed]);
+    } else {
+      lane.first.add(placed);
+    }
+  }
+  for (final l in lanes) {
+    l.sort((a, b) => a.first.compareTo(b.first));
+  }
+  return lanes;
+}
+
 /// The weeks of the month grid. Each row has 7 days, from the week start
 /// before the first of the month to the end of the week of the last day.
 List<List<DateTime>> monthGrid(int year, int month, int weekStart) {

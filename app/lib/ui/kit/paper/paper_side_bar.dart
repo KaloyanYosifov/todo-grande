@@ -51,6 +51,7 @@ Widget paperSideBar(BuildContext context, TgSideBarProps p) {
                 ],
               ),
             ),
+            for (final item in p.footerItems) _PaperNavTile(item: item),
             ...p.footer,
           ],
         ),

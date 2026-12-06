@@ -7,6 +7,7 @@ Widget paperItemRow(BuildContext context, TgItemRowProps p) {
   final c = KColors.of(context);
   final row = Container(
     decoration: BoxDecoration(
+      color: p.selected ? c.hover : null,
       border: Border(bottom: BorderSide(color: c.border)),
     ),
     padding: const EdgeInsets.symmetric(
@@ -62,6 +63,7 @@ Widget paperItemRow(BuildContext context, TgItemRowProps p) {
     container: true,
     label: p.semanticsLabel ?? p.title,
     button: true,
+    selected: p.selected,
     excludeSemantics: p.actions.isEmpty && p.leading == null,
     child: InkWell(onTap: p.onTap, child: row),
   );
