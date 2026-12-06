@@ -31,6 +31,7 @@ Widget paperSyncLabel(BuildContext context, TgSyncLabelProps p) {
     ],
   );
   return Semantics(
+    container: true,
     label: p.text,
     button: p.onTap != null,
     liveRegion: true,

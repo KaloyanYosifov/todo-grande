@@ -6,6 +6,7 @@ import 'paper_tokens.dart';
 Widget paperCheckbox(BuildContext context, TgCheckboxProps p) {
   final c = KColors.of(context);
   return Semantics(
+    container: true,
     label: p.label,
     checked: p.value,
     excludeSemantics: true,

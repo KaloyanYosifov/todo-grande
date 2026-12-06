@@ -7,6 +7,7 @@ Widget paperEventChip(BuildContext context, TgEventChipProps p) {
   final c = KColors.of(context);
   final color = paperCalendarColor(c, p.colorKey);
   return Semantics(
+    container: true,
     label: p.title,
     button: p.onTap != null,
     excludeSemantics: true,

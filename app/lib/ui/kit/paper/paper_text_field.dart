@@ -5,6 +5,7 @@ import 'paper_tokens.dart';
 
 Widget paperTextField(BuildContext context, TgTextFieldProps p) {
   return Semantics(
+    container: true,
     label: p.label,
     textField: true,
     child: TextField(

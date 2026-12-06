@@ -40,6 +40,36 @@ class TodayTasks {
 
 String nowIso(DateTime now) => now.toUtc().toIso8601String();
 
+/// Splits tasks into overdue, today and done today.
+TodayTasks splitToday(Iterable<TaskRow> rows, DateTime now) {
+  final today = formatDate(now);
+  final dayStart = DateTime(now.year, now.month, now.day);
+  final dayEnd = dayStart.add(const Duration(days: 1));
+  bool doneToday(TaskRow r) {
+    final at = DateTime.tryParse(r.doneAt ?? '')?.toLocal();
+    return at != null && !at.isBefore(dayStart) && at.isBefore(dayEnd);
+  }
+
+  final live = [
+    for (final r in rows)
+      if (r.deletedAt == null) r,
+  ];
+  return TodayTasks(
+    overdue: [
+      for (final r in live)
+        if (r.doneAt == null && r.date != null && r.date!.compareTo(today) < 0) r,
+    ],
+    today: [
+      for (final r in live)
+        if (r.doneAt == null && r.date == today) r,
+    ],
+    done: [
+      for (final r in live)
+        if (doneToday(r)) r,
+    ],
+  );
+}
+
 class TasksRepo {
   TasksRepo(this.db, {required this.userId, DateTime Function()? now}) : _now = now ?? DateTime.now;
 
@@ -62,29 +92,7 @@ class TasksRepo {
         (t) => OrderingTerm(expression: t.time),
         (t) => OrderingTerm(expression: t.sortKey),
       ]);
-    return query.watch().map((rows) {
-      final dayStart = DateTime(now.year, now.month, now.day);
-      final dayEnd = dayStart.add(const Duration(days: 1));
-      bool doneToday(TaskRow r) {
-        final at = DateTime.tryParse(r.doneAt ?? '')?.toLocal();
-        return at != null && !at.isBefore(dayStart) && at.isBefore(dayEnd);
-      }
-
-      return TodayTasks(
-        overdue: [
-          for (final r in rows)
-            if (r.doneAt == null && r.date != null && r.date!.compareTo(today) < 0) r,
-        ],
-        today: [
-          for (final r in rows)
-            if (r.doneAt == null && r.date == today) r,
-        ],
-        done: [
-          for (final r in rows)
-            if (doneToday(r)) r,
-        ],
-      );
-    });
+    return query.watch().map((rows) => splitToday(rows, now));
   }
 
   Stream<TaskRow?> watchTask(String id) => (db.select(_t)..where((t) => t.id.equals(id))).watchSingleOrNull();

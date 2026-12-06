@@ -1,18 +1,98 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'app/app_scope.dart';
 import 'app/config.dart';
 import 'app/router.dart';
+import 'data/api/google_api.dart';
+import 'data/auth/auth_client.dart';
+import 'data/auth/platform_store.dart';
+import 'data/auth/session.dart';
+import 'data/db/app_database.dart';
+import 'data/repos/calendar_repo.dart';
+import 'data/repos/lists_repo.dart';
+import 'data/repos/notes_repo.dart';
+import 'data/repos/settings_repo.dart';
+import 'data/repos/tasks_repo.dart';
+import 'data/sync/connector.dart';
+import 'data/sync/database.dart';
+import 'data/sync/sync_state.dart';
+import 'data/sync/upload_problems.dart';
+import 'ui/kit/paper/paper_kit.dart';
+import 'ui/kit/paper/paper_theme.dart';
+import 'ui/kit/tg_kit_scope.dart';
 
-Future<void> main() => startApp();
+Future<void> main() => startApp(platformStore());
 
-/// Builds the services and runs the app. The integration test calls it too.
-Future<void> startApp() async {
+/// Builds the services and runs the app. The integration test passes a
+/// memory store, because a new debug build of the macOS app has a new
+/// signature and the keychain then asks for a password.
+Future<void> startApp(SecureStore store) async {
   WidgetsFlutterBinding.ensureInitialized();
   final config = await loadConfig();
-  runApp(AppScope(config: config, child: TodoGrandeApp(router: buildRouter())));
+  final session = Session(store);
+  await session.load();
+  final auth = AuthClient(
+    client: platformHttpClient(),
+    config: config,
+    session: session,
+    isWeb: kIsWeb,
+    deviceName: 'Todo Grande ${kIsWeb ? 'web' : defaultTargetPlatform.name}',
+  );
+  final ps = await openDatabase();
+  final db = AppDatabase(ps);
+  final problems = UploadProblems(ps);
+  final updateRequired = ValueNotifier(false);
+  final connector = ApiConnector(auth: auth, config: config, problems: problems, updateRequired: updateRequired);
+  final sync = SyncStateService(db: ps, problems: problems, auth: auth, updateRequired: updateRequired);
+
+  // The sync runs while a user is logged in. A logout or a revoked session
+  // deletes the local data.
+  Future<void> follow() async {
+    switch (auth.status.value) {
+      case AuthStatus.loggedIn:
+        await connectSync(ps, connector);
+      case AuthStatus.loggedOut:
+        await disconnectSync(ps);
+      case AuthStatus.failed:
+        await ps.disconnect();
+    }
+  }
+
+  auth.status.addListener(() => unawaited(follow()));
+  if (session.hasUser) {
+    // Offline the refresh fails and the app opens with the local data.
+    unawaited(auth.refresh().then((_) {}, onError: (_) {}));
+    unawaited(follow());
+  }
+
+  String? userId() => session.userId;
+  final services = AppServices(
+    config: config,
+    auth: auth,
+    tasks: TasksRepo(db, userId: userId),
+    lists: ListsRepo(db, userId: userId),
+    notes: NotesRepo(db),
+    calendar: CalendarRepo(db),
+    settings: SettingsRepo(db, userId: userId),
+    syncState: sync.state,
+    google: GoogleApi(auth),
+    userId: userId,
+  );
+  runApp(appRoot(services, buildRouter(services)));
 }
+
+/// The root widget: the services, the theme kit and the router.
+Widget appRoot(AppServices services, GoRouter router) => AppScope(
+  services: services,
+  child: TgKitScope(
+    kit: const PaperKit(),
+    child: TodoGrandeApp(router: router),
+  ),
+);
 
 class TodoGrandeApp extends StatelessWidget {
   const TodoGrandeApp({super.key, required this.router});
@@ -20,6 +100,11 @@ class TodoGrandeApp extends StatelessWidget {
   final GoRouter router;
 
   @override
-  Widget build(BuildContext context) =>
-      MaterialApp.router(title: 'Todo Grande', routerConfig: router, debugShowCheckedModeBanner: false);
+  Widget build(BuildContext context) => MaterialApp.router(
+    title: 'Todo Grande',
+    theme: paperLightTheme(),
+    darkTheme: paperDarkTheme(),
+    routerConfig: router,
+    debugShowCheckedModeBanner: false,
+  );
 }

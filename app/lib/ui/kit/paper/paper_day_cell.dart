@@ -6,6 +6,7 @@ import 'paper_tokens.dart';
 Widget paperDayCell(BuildContext context, TgDayCellProps p) {
   final c = KColors.of(context);
   return Semantics(
+    container: true,
     label: p.semanticsLabel,
     button: p.onTap != null,
     child: InkWell(

@@ -1,6 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../data/auth/auth_client.dart';
+import '../ui/components/components.dart';
+import '../ui/screens/invite_screen.dart';
+import '../ui/screens/login_screen.dart';
+import '../ui/screens/today_screen.dart';
+import '../ui/shell.dart';
+import 'app_scope.dart';
+
 /// The paths of the app. The web build uses hash URLs (the Flutter default),
 /// so `/#/today` opens Today.
 abstract final class Routes {
@@ -18,35 +26,60 @@ abstract final class Routes {
 
 /// A screen that a later task replaces.
 class _Pending extends StatelessWidget {
-  const _Pending(this.title);
+  const _Pending(this.title, this.name);
 
   final String title;
+  final String name;
 
   @override
-  Widget build(BuildContext context) => Center(child: Text(title));
+  Widget build(BuildContext context) => KeyedSubtree(
+    key: ValueKey('page-$name'),
+    child: TgPage(TgPageProps(title: title, header: const PhoneSyncLabel(), body: const SizedBox.shrink())),
+  );
 }
 
-GoRouter buildRouter() => GoRouter(
-  initialLocation: Routes.today,
+GoRouter buildRouter(AppServices s, {String initialLocation = Routes.today}) => GoRouter(
+  initialLocation: initialLocation,
+  refreshListenable: s.auth.status,
+  redirect: (context, state) {
+    final open = state.matchedLocation == Routes.login || state.matchedLocation == Routes.invite;
+    final loggedOut = s.auth.status.value == AuthStatus.loggedOut;
+    if (loggedOut && !open) return Routes.login;
+    if (!loggedOut && state.matchedLocation == Routes.login) return Routes.today;
+    return null;
+  },
   routes: [
-    GoRoute(path: Routes.login, builder: (_, _) => const _Pending('Log in')),
-    GoRoute(path: Routes.invite, builder: (_, _) => const _Pending('Invite')),
+    GoRoute(
+      path: Routes.login,
+      builder: (context, _) => LoginScreen(auth: s.auth, onLoggedIn: () => context.go(Routes.today)),
+    ),
+    GoRoute(
+      path: Routes.invite,
+      builder: (context, state) => InviteScreen(
+        auth: s.auth,
+        token: state.uri.queryParameters['token'] ?? '',
+        onDone: () => context.go(Routes.today),
+      ),
+    ),
     ShellRoute(
-      builder: (_, _, child) => child,
+      builder: (_, state, child) => Shell(location: state.matchedLocation, child: child),
       routes: [
-        GoRoute(path: Routes.today, builder: (_, _) => const _Pending('Today')),
+        GoRoute(path: Routes.today, builder: (_, _) => const TodayScreen()),
         // ?view=day|week|month&date=YYYY-MM-DD
-        GoRoute(path: Routes.calendar, builder: (_, _) => const _Pending('Calendar')),
+        GoRoute(path: Routes.calendar, builder: (_, _) => const _Pending('Calendar', 'calendar')),
         GoRoute(
           path: Routes.notes,
-          builder: (_, _) => const _Pending('Notes'),
-          routes: [GoRoute(path: ':id', builder: (_, s) => _Pending('Note ${s.pathParameters['id']}'))],
+          builder: (_, _) => const _Pending('Notes', 'notes'),
+          routes: [GoRoute(path: ':id', builder: (_, s) => _Pending('Note', 'note-${s.pathParameters['id']}'))],
         ),
-        GoRoute(path: Routes.lists, builder: (_, _) => const _Pending('Lists')),
-        GoRoute(path: Routes.settings, builder: (_, _) => const _Pending('Settings')),
-        GoRoute(path: Routes.syncProblems, builder: (_, _) => const _Pending('Sync problems')),
-        // The task sheet opens over the shell.
-        GoRoute(path: '/task/:id', builder: (_, s) => _Pending('Task ${s.pathParameters['id']}')),
+        GoRoute(path: Routes.lists, builder: (_, _) => const _Pending('Lists', 'lists')),
+        GoRoute(path: Routes.settings, builder: (_, _) => const _Pending('Settings', 'settings')),
+        GoRoute(path: Routes.syncProblems, builder: (_, _) => const _Pending('Sync problems', 'sync-problems')),
+        // The task sheet opens over Today.
+        GoRoute(
+          path: '/task/:id',
+          builder: (_, state) => TodayScreen(openTaskId: state.pathParameters['id']),
+        ),
       ],
     ),
   ],

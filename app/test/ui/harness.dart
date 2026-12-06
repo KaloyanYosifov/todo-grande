@@ -1,0 +1,432 @@
+import 'dart:async';
+
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:todo_grande/app/app_scope.dart';
+import 'package:todo_grande/app/config.dart';
+import 'package:todo_grande/app/router.dart';
+import 'package:todo_grande/data/api/google_api.dart';
+import 'package:todo_grande/data/auth/auth_client.dart';
+import 'package:todo_grande/data/auth/session.dart';
+import 'package:todo_grande/data/db/app_database.dart';
+import 'package:todo_grande/data/repos/calendar_repo.dart';
+import 'package:todo_grande/data/repos/lists_repo.dart';
+import 'package:todo_grande/data/repos/notes_repo.dart';
+import 'package:todo_grande/data/repos/settings_repo.dart';
+import 'package:todo_grande/data/repos/tasks_repo.dart';
+import 'package:todo_grande/data/sync/sync_state.dart';
+import 'package:todo_grande/main.dart';
+import 'package:todo_grande/ui/kit/props.dart';
+
+import '../data/auth/fakes.dart';
+
+const me = 'u1';
+const partner = 'u2';
+
+/// Sunday 2026-12-06 10:00.
+final testNow = DateTime(2026, 12, 6, 10);
+
+/// A stream of [read] now and after each change.
+class _Changes {
+  final _c = StreamController<void>.broadcast();
+
+  void changed() => _c.add(null);
+
+  Stream<T> watch<T>(T Function() read) async* {
+    yield read();
+    await for (final _ in _c.stream) {
+      yield read();
+    }
+  }
+}
+
+TaskRow task(
+  String id,
+  String title, {
+  String list = 'inbox',
+  String? date,
+  String? time,
+  String? doneAt,
+  String? noteId,
+  String? assignee,
+}) => TaskRow(
+  id: id,
+  listId: list,
+  title: title,
+  date: date,
+  time: time,
+  doneAt: doneAt,
+  createdBy: me,
+  noteId: noteId,
+  assigneeId: assignee,
+);
+
+class FakeTasksRepo extends Fake implements TasksRepo {
+  final rows = <TaskRow>[];
+  final events = <TaskEventRow>[];
+  final created = <TaskDraft>[];
+  final updates = <(String, TasksTableCompanion)>[];
+  final deleted = <String>[];
+  final _changes = _Changes();
+  var _next = 0;
+
+  void changed() => _changes.changed();
+
+  @override
+  Stream<TodayTasks> watchToday() => _changes.watch(() => splitToday(rows, testNow));
+
+  @override
+  Stream<TaskRow?> watchTask(String id) => _changes.watch(() => rows.where((r) => r.id == id).firstOrNull);
+
+  @override
+  Stream<List<TaskRow>> watchByNote(String noteId) => _changes.watch(
+    () => [
+      for (final r in rows)
+        if (r.noteId == noteId) r,
+    ],
+  );
+
+  @override
+  Future<List<TaskRow>> byNote(String noteId) async => [
+    for (final r in rows)
+      if (r.noteId == noteId) r,
+  ];
+
+  @override
+  Stream<List<TaskEventRow>> watchEvents(String taskId) => _changes.watch(
+    () => [
+      for (final e in events)
+        if (e.taskId == taskId) e,
+    ],
+  );
+
+  @override
+  Future<String> create(TaskDraft d, {String? id}) async {
+    created.add(d);
+    final newId = id ?? 'new${_next++}';
+    rows.add(
+      TaskRow(
+        id: newId,
+        listId: d.listId,
+        title: d.title,
+        date: d.date,
+        time: d.time,
+        durationMin: d.durationMin,
+        reminderMin: d.reminderMin,
+        assigneeId: d.assigneeId,
+        noteId: d.noteId,
+        createdBy: me,
+      ),
+    );
+    changed();
+    return newId;
+  }
+
+  @override
+  Future<void> update(String id, TasksTableCompanion changes) async {
+    updates.add((id, changes));
+    final i = rows.indexWhere((r) => r.id == id);
+    if (i >= 0) {
+      final r = rows[i];
+      rows[i] = r.copyWithCompanion(changes);
+    }
+    changed();
+  }
+
+  @override
+  Future<void> setDone(String id, bool done) =>
+      update(id, TasksTableCompanion(doneAt: Value(done ? nowIso(testNow) : null)));
+
+  @override
+  Future<void> toggleDone(String id) => setDone(id, rows.firstWhere((r) => r.id == id).doneAt == null);
+
+  @override
+  Future<void> delete(String id) async {
+    deleted.add(id);
+    rows.removeWhere((r) => r.id == id);
+    changed();
+  }
+}
+
+class FakeListsRepo extends Fake implements ListsRepo {
+  final lists = <ListRow>[
+    const ListRow(id: 'inbox', ownerId: me, name: 'Inbox', isInbox: true),
+    const ListRow(id: 'us', ownerId: me, name: 'Us', isInbox: false),
+  ];
+  final members = <String, List<Member>>{
+    'inbox': const [Member(userId: me, role: 'owner', name: 'Kaloyan')],
+    'us': const [
+      Member(userId: me, role: 'owner', name: 'Kaloyan'),
+      Member(userId: partner, role: 'member', name: 'Maria'),
+    ],
+  };
+  final _changes = _Changes();
+
+  void changed() => _changes.changed();
+
+  @override
+  Stream<List<ListRow>> watchLists() => _changes.watch(() => List.of(lists));
+
+  @override
+  Stream<List<Member>> watchMembers(String listId) => _changes.watch(() => members[listId] ?? const []);
+
+  @override
+  Future<String> create(String name) async {
+    final id = 'list${lists.length}';
+    lists.add(ListRow(id: id, ownerId: me, name: name, isInbox: false));
+    members[id] = const [Member(userId: me, role: 'owner', name: 'Kaloyan')];
+    changed();
+    return id;
+  }
+
+  @override
+  Future<void> rename(String id, String name) async {
+    final i = lists.indexWhere((l) => l.id == id);
+    lists[i] = lists[i].copyWith(name: name);
+    changed();
+  }
+
+  @override
+  Future<void> delete(String id) async {
+    lists.removeWhere((l) => l.id == id);
+    changed();
+  }
+}
+
+class FakeNotesRepo extends Fake implements NotesRepo {
+  final notes = <NoteRow>[];
+  final conflicts = <NoteConflictRow>[];
+  final links = <NoteLinkRow>[];
+  final tags = <NoteTagRow>[];
+  final saves = <({String id, String body, int? baseVersion})>[];
+  final _changes = _Changes();
+
+  void changed() => _changes.changed();
+
+  @override
+  Stream<List<NoteRow>> watchNotes() => _changes.watch(() => List.of(notes));
+
+  @override
+  Stream<NoteRow?> watchNote(String id) => _changes.watch(() => notes.where((n) => n.id == id).firstOrNull);
+
+  @override
+  Future<NoteRow?> byTitle(String title) async => notes.where((n) => n.title == title).firstOrNull;
+
+  @override
+  Stream<List<NoteRow>> watchTag(String tag) => _changes.watch(() {
+    final ids = {
+      for (final t in tags)
+        if (t.tag == tag) t.noteId,
+    };
+    return [
+      for (final n in notes)
+        if (ids.contains(n.id)) n,
+    ];
+  });
+
+  @override
+  Stream<List<NoteConflictRow>> watchConflicts(String noteId) => _changes.watch(
+    () => [
+      for (final c in conflicts)
+        if (c.noteId == noteId) c,
+    ],
+  );
+
+  @override
+  Stream<List<Backlink>> watchBacklinks(NoteRow note) => _changes.watch(() {
+    final from = {
+      for (final l in links)
+        if (l.toNoteId == note.id || l.toTitle == note.title) l.noteId,
+    };
+    return [
+      for (final n in notes)
+        if (from.contains(n.id) && n.id != note.id)
+          Backlink(
+            noteId: n.id,
+            title: n.title,
+            quote: n.bodyMd.split('\n').firstWhere((l) => l.contains('[[${note.title}]]'), orElse: () => '').trim(),
+          ),
+    ];
+  });
+
+  @override
+  Future<String> create({required String listId, required String title, String body = '', String? dailyDate}) async {
+    final id = 'note${notes.length}';
+    notes.add(NoteRow(id: id, listId: listId, title: title, bodyMd: body, version: 1, dailyDate: dailyDate));
+    changed();
+    return id;
+  }
+
+  @override
+  Future<void> save(String id, {required String body, required int? baseVersion, String? title}) async {
+    saves.add((id: id, body: body, baseVersion: baseVersion));
+    final i = notes.indexWhere((n) => n.id == id);
+    notes[i] = notes[i].copyWith(
+      bodyMd: body,
+      title: title ?? notes[i].title,
+      version: Value((notes[i].version ?? 0) + 1),
+    );
+    changed();
+  }
+
+  @override
+  Future<String> dailyNote(String date, String inboxId) async {
+    final existing = notes.where((n) => n.dailyDate == date).firstOrNull;
+    return existing?.id ?? create(listId: inboxId, title: 'Daily: $date', dailyDate: date);
+  }
+}
+
+class FakeCalendarRepo extends Fake implements CalendarRepo {
+  final calendars = <CalendarRow>[];
+  final items = <CalendarItem>[];
+  final shown = <(String, bool)>[];
+  final _changes = _Changes();
+
+  void changed() => _changes.changed();
+
+  @override
+  Stream<List<CalendarRow>> watchCalendars() => _changes.watch(() => List.of(calendars));
+
+  @override
+  Future<void> setShown(String id, bool value) async {
+    shown.add((id, value));
+    final i = calendars.indexWhere((c) => c.id == id);
+    calendars[i] = calendars[i].copyWith(shown: value);
+    changed();
+  }
+
+  @override
+  Stream<CalendarRange> watchRange(DateTime start, DateTime end) => _changes.watch(() {
+    final hidden = {
+      for (final c in calendars)
+        if (!c.shown) c.name,
+    };
+    final inRange = [
+      for (final i in items)
+        if (i.end.isAfter(start) && i.start.isBefore(end) && !hidden.contains(i.calendarName)) i,
+    ]..sort((a, b) => a.start.compareTo(b.start));
+    return CalendarRange(
+      allDay: [
+        for (final i in inRange)
+          if (i.allDay) i,
+      ],
+      timed: [
+        for (final i in inRange)
+          if (!i.allDay) i,
+      ],
+    );
+  });
+}
+
+class FakeSettingsRepo extends Fake implements SettingsRepo {
+  UserSettingsRow? settingsRow = const UserSettingsRow(id: 's1', userId: me, timeZone: 'UTC', weekStart: 1);
+  GoogleStatusRow? google;
+  final zones = <String>[];
+  final _changes = _Changes();
+
+  void changed() => _changes.changed();
+
+  @override
+  Stream<UserSettingsRow?> watchSettings() => _changes.watch(() => settingsRow);
+
+  @override
+  Future<UserSettingsRow?> settings() async => settingsRow;
+
+  @override
+  Stream<GoogleStatusRow?> watchGoogleStatus() => _changes.watch(() => google);
+
+  @override
+  Future<void> setTimeZone(String zone) async {
+    zones.add(zone);
+    settingsRow = settingsRow?.copyWith(timeZone: zone);
+    changed();
+  }
+}
+
+class FakeGoogleApi extends Fake implements GoogleApi {
+  final retried = <String>[];
+
+  @override
+  Future<void> retryTask(String taskId) async => retried.add(taskId);
+}
+
+/// The app with fake repositories, a fake sync state and a fixed clock.
+class Harness {
+  Harness._(
+    this.services,
+    this.tasks,
+    this.lists,
+    this.notes,
+    this.calendar,
+    this.settings,
+    this.google,
+    this.sync,
+    this.requests,
+  );
+
+  static Future<Harness> create({bool loggedIn = true, Future<http.Response> Function(http.Request)? api}) async {
+    final store = MemoryStore();
+    final session = Session(store);
+    if (loggedIn) await session.save(userId: me, refreshToken: 'rt1');
+    await session.load();
+    final requests = <http.Request>[];
+    final auth = AuthClient(
+      client: MockClient((r) async {
+        requests.add(r);
+        if (r.url.path == '/api/auth/refresh') return reply(tokens(refresh: 'rt2'));
+        return api == null ? reply({}) : api(r);
+      }),
+      config: const AppConfig(apiUrl: 'http://api.test', powersyncUrl: 'http://ps.test'),
+      session: session,
+      isWeb: false,
+      now: () => testNow,
+    );
+    final tasks = FakeTasksRepo();
+    final lists = FakeListsRepo();
+    final notes = FakeNotesRepo();
+    final calendar = FakeCalendarRepo();
+    final settings = FakeSettingsRepo();
+    final google = FakeGoogleApi();
+    final sync = ValueNotifier(const SyncState('Synced just now · 0 pending', TgSyncKind.synced));
+    final services = AppServices(
+      config: auth.config,
+      auth: auth,
+      tasks: tasks,
+      lists: lists,
+      notes: notes,
+      calendar: calendar,
+      settings: settings,
+      syncState: sync,
+      google: google,
+      userId: () => session.userId,
+      now: () => testNow,
+    );
+    return Harness._(services, tasks, lists, notes, calendar, settings, google, sync, requests);
+  }
+
+  final AppServices services;
+  final FakeTasksRepo tasks;
+  final FakeListsRepo lists;
+  final FakeNotesRepo notes;
+  final FakeCalendarRepo calendar;
+  final FakeSettingsRepo settings;
+  final FakeGoogleApi google;
+  final ValueNotifier<SyncState> sync;
+  final List<http.Request> requests;
+
+  Future<void> pump(
+    WidgetTester tester, {
+    double width = 1280,
+    double height = 900,
+    String location = Routes.today,
+  }) async {
+    tester.view.physicalSize = Size(width, height);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(appRoot(services, buildRouter(services, initialLocation: location)));
+    await tester.pumpAndSettle();
+  }
+}

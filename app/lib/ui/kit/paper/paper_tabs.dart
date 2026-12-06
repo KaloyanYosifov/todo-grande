@@ -6,8 +6,8 @@ import 'paper_tokens.dart';
 Widget paperTabs(BuildContext context, TgTabsProps p) {
   final c = KColors.of(context);
   return Semantics(
-    label: p.label,
     container: true,
+    label: p.label,
     child: Container(
       decoration: BoxDecoration(
         border: Border.all(color: c.border),
@@ -18,6 +18,7 @@ Widget paperTabs(BuildContext context, TgTabsProps p) {
         children: [
           for (var i = 0; i < p.tabs.length; i++)
             Semantics(
+              container: true,
               label: p.tabs[i],
               button: true,
               selected: i == p.selected,

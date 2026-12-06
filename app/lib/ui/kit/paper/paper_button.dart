@@ -28,5 +28,12 @@ Widget paperButton(BuildContext context, TgButtonProps p) {
   };
   final label = p.semanticsLabel;
   if (label == null) return button;
-  return Semantics(label: label, button: true, excludeSemantics: true, enabled: p.onPressed != null, child: button);
+  return Semantics(
+    container: true,
+    label: label,
+    button: true,
+    excludeSemantics: true,
+    enabled: p.onPressed != null,
+    child: button,
+  );
 }

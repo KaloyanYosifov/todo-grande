@@ -51,6 +51,7 @@ Widget paperEventBlock(BuildContext context, TgEventBlockProps p) {
     ),
   );
   return Semantics(
+    container: true,
     label: p.subtitle == null ? p.title : '${p.title}, ${p.subtitle}',
     button: p.onTap != null,
     excludeSemantics: true,

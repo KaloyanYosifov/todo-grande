@@ -1,18 +1,56 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../data/api/google_api.dart';
+import '../data/auth/auth_client.dart';
+import '../data/repos/calendar_repo.dart';
+import '../data/repos/lists_repo.dart';
+import '../data/repos/notes_repo.dart';
+import '../data/repos/settings_repo.dart';
+import '../data/repos/tasks_repo.dart';
+import '../data/sync/sync_state.dart';
 import 'config.dart';
+
+/// The services of the app. Tests build it with fakes.
+class AppServices {
+  AppServices({
+    required this.config,
+    required this.auth,
+    required this.tasks,
+    required this.lists,
+    required this.notes,
+    required this.calendar,
+    required this.settings,
+    required this.syncState,
+    required this.google,
+    required this.userId,
+    DateTime Function()? now,
+  }) : now = now ?? DateTime.now;
+
+  final AppConfig config;
+  final AuthClient auth;
+  final TasksRepo tasks;
+  final ListsRepo lists;
+  final NotesRepo notes;
+  final CalendarRepo calendar;
+  final SettingsRepo settings;
+  final ValueListenable<SyncState> syncState;
+  final GoogleApi google;
+  final String? Function() userId;
+  final DateTime Function() now;
+}
 
 /// Holds the services of the app. They live as long as the app, so this never
 /// notifies.
 class AppScope extends InheritedWidget {
-  const AppScope({super.key, required this.config, required super.child});
+  const AppScope({super.key, required this.services, required super.child});
 
-  final AppConfig config;
+  final AppServices services;
 
-  static AppScope of(BuildContext context) {
+  static AppServices of(BuildContext context) {
     final scope = context.getInheritedWidgetOfExactType<AppScope>();
     assert(scope != null, 'No AppScope above this context');
-    return scope!;
+    return scope!.services;
   }
 
   @override

@@ -6,6 +6,7 @@ import 'paper_tokens.dart';
 Widget paperSwitch(BuildContext context, TgSwitchProps p) {
   final c = KColors.of(context);
   return Semantics(
+    container: true,
     label: p.label,
     toggled: p.value,
     excludeSemantics: true,

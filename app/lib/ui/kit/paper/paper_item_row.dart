@@ -49,8 +49,10 @@ Widget paperItemRow(BuildContext context, TgItemRowProps p) {
   );
   if (p.onTap == null) return row;
   return Semantics(
+    container: true,
     label: p.semanticsLabel ?? p.title,
     button: true,
+    excludeSemantics: p.actions.isEmpty && p.leading == null,
     child: InkWell(onTap: p.onTap, child: row),
   );
 }
