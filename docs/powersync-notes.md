@@ -66,3 +66,7 @@ font-src 'self'
 - `connect-src`: the PowerSync service over HTTP (the Rust sync client uses HTTP streaming, `ws:` was not needed) and the api.
 - `style-src 'unsafe-inline'`: the Flutter engine sets inline styles.
 - Without `--no-web-resources-cdn`, Flutter loads CanvasKit from `www.gstatic.com`. A build with the CDN also fetched a Roboto font from `fonts.gstatic.com`. Build with `--no-web-resources-cdn` to keep everything on `'self'`.
+
+## Sync Streams config check (Task 11)
+
+`journeyapps/powersync-service:1.29.1` loads `sync/sync-config.yaml` with no error, including the nested `IN` subquery of `my_profiles`. Checked on the e2e stack: the service replicated all published tables and `/probes/liveness` returned 200.

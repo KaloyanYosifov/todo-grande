@@ -1,0 +1,99 @@
+# Local development stack. All passwords and keys here are dev-only.
+# The host ports bind to 127.0.0.1 only.
+name: todo-grande
+
+# The api image builds from the repository root. Until go-shares v0.1.0 has a
+# tag, the build uses a local go-shares checkout as the named context
+# "go-shares" (see deploy/docker/api.Dockerfile). Set GO_SHARES_DIR if the
+# checkout is not next to this repository. Remove additional_contexts when
+# api/go.mod requires the tag.
+x-api-build: &api-build
+  context: ../..
+  dockerfile: deploy/docker/api.Dockerfile
+  additional_contexts:
+    go-shares: ${GO_SHARES_DIR:-../../../go-shares}
+
+services:
+  postgres:
+    image: postgres:17
+    command: postgres -c wal_level=logical
+    environment:
+      POSTGRES_USER: todo
+      POSTGRES_PASSWORD: todo-dev
+      POSTGRES_DB: todo
+    volumes:
+      - ./postgres-init.sql:/docker-entrypoint-initdb.d/postgres-init.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "todo", "-d", "todo"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # The api image is distroless and has no shell, so a one-shot container
+  # runs the migrations before the api container starts.
+  migrate:
+    image: todo-grande-api:dev
+    build: *api-build
+    command: ["migrate"]
+    env_file: dev.env
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    image: todo-grande-api:dev
+    build: *api-build
+    command: ["serve"]
+    env_file: dev.env
+    environment:
+      # Run "DISABLE_TOTP=true make stack-up" to log in without TOTP.
+      DISABLE_TOTP: ${DISABLE_TOTP:-false}
+    ports:
+      - "127.0.0.1:18080:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  fakegoogle:
+    image: todo-grande-fakegoogle:dev
+    build:
+      <<: *api-build
+      target: fakegoogle
+    environment:
+      # The browser follows the redirects of the fake, so they use the host port.
+      PUBLIC_BASE: http://localhost:18099
+    ports:
+      - "127.0.0.1:18099:8099"
+
+  powersync:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/powersync.Dockerfile
+    environment:
+      POWERSYNC_CONFIG_PATH: /config/powersync.yaml
+      PS_DATA_SOURCE_URI: postgres://powersync_repl:powersync-repl-dev@postgres:5432/todo
+      PS_STORAGE_SOURCE_URI: postgres://powersync_storage:powersync-storage-dev@postgres:5432/powersync_storage
+      PS_JWKS_URI: http://api:8080/api/.well-known/jwks.json
+    volumes:
+      - ./powersync.yaml:/config/powersync.yaml:ro
+    ports:
+      - "127.0.0.1:18081:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      api:
+        condition: service_started
+
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/web.Dockerfile
+    environment:
+      API_UPSTREAM: http://api:8080
+      POWERSYNC_URL: http://localhost:18081
+      POWERSYNC_WS_URL: ws://localhost:18081
+    ports:
+      - "127.0.0.1:18088:8080"
+    depends_on:
+      - api
