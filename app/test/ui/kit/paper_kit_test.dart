@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:todo_grande/ui/components/components.dart';
+import 'package:todo_grande/ui/kit/paper/paper_event_block.dart';
 import 'package:todo_grande/ui/kit/paper/paper_kit.dart';
 import 'package:todo_grande/ui/kit/paper/paper_theme.dart';
 import 'package:todo_grande/ui/kit/paper/paper_tokens.dart';
@@ -59,6 +60,17 @@ void main() {
     expect(find.text('Offline · 1 pending'), findsOneWidget);
     final dot = tester.widget<Container>(find.byKey(const ValueKey('tg-sync-dot')));
     expect((dot.decoration! as BoxDecoration).color, KColors.light.warning);
+  });
+
+  testWidgets('TgEventBlock draws a dashed border only for a moved task', (tester) async {
+    final dashed = find.byWidgetPredicate((w) => w is CustomPaint && w.foregroundPainter is PaperDashedBorder);
+    await pumpPaper(tester, const SizedBox(height: 40, child: TgEventBlock(TgEventBlockProps(title: 'Dentist', colorKey: 'task'))));
+    expect(dashed, findsNothing);
+    await pumpPaper(
+      tester,
+      const SizedBox(height: 40, child: TgEventBlock(TgEventBlockProps(title: 'Dentist', colorKey: 'task', dashed: true))),
+    );
+    expect(dashed, findsOneWidget);
   });
 
   testWidgets('TgButton with onPressed null is disabled', (tester) async {

@@ -72,4 +72,9 @@ test('Google round trip for a shared dated task', async ({ browser }) => {
   await expect
     .poll(() => db(`SELECT coalesce(date::text, 'none') FROM tasks WHERE title = 'Concert'`)[0]?.[0], { timeout: 30_000 })
     .toBe('none');
+
+  // When Google drops the app access, the settings ask for a new connection.
+  await fakeGoogle('POST', '/revoke-all');
+  await open(a, '/settings');
+  await expect(button(a, 'Reconnect Google')).toBeVisible({ timeout: 60_000 });
 });

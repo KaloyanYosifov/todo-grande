@@ -37,8 +37,8 @@ String _rowTitle(UploadProblem p) {
   }
 }
 
-/// The writes that the server did not accept. The server data comes back at
-/// the next sync, so Discard only removes the problem.
+/// The writes that the server did not accept. After a reject, the next write
+/// checkpoint puts back the server row, so Discard only removes the problem.
 class SyncProblemsScreen extends StatelessWidget {
   const SyncProblemsScreen({super.key});
 

@@ -542,7 +542,7 @@ The fake is used by the Go tests (as `httptest.Server`) and by the e2e stack (as
 2. `TestCalendarList`: `GET /calendar/v3/users/me/calendarList` returns the seeded calendars `primary` ("Personal") and `work` ("Work").
 3. `TestInsertCalendar`: `POST /calendar/v3/calendars` creates a secondary calendar.
 4. `TestEventsCRUDAndSyncToken`: insert, patch and delete events with `extendedProperties.private`. A list with no token returns all events and a `nextSyncToken`. A list with that token returns only the changes, with deleted events as `status: cancelled`. A token that `POST /_fake/expire-tokens` expired returns 410.
-5. `TestControlEndpoints`: `POST /_fake/events/{calendarId}/{eventId}` changes an event like a user in Google, with a new etag and `updated`. `DELETE /_fake/events/...` deletes it. `POST /_fake/revoke/{refreshToken}` revokes. `POST /_fake/fail/{n}` makes the next n API calls return 429.
+5. `TestControlEndpoints`: `POST /_fake/events/{calendarId}/{eventId}` changes an event like a user in Google, with a new etag and `updated`. `DELETE /_fake/events/...` deletes it. `POST /_fake/revoke/{refreshToken}` revokes one token. `POST /_fake/revoke-all` revokes all refresh tokens and drops all access tokens (`TestRevokeAll`). `POST /_fake/fail/{n}` makes the next n API calls return 429.
 
 - [ ] **Step 2: Run to see them fail**
 
@@ -1101,7 +1101,7 @@ Expected: PASS.
 - **Callback result:** `?google=connected` shows "Google connected". `?google=error&reason=denied` shows "Google access was not given."
 - **Time zone:** the setting defaults to the device zone on first start.
 
-`sync_problems_screen_test.dart`: each upload problem shows the table, the title of the row and a message from its code. It has "Edit and retry" (open the item, then remove the problem after save) and "Discard" (remove the problem and the local row change).
+`sync_problems_screen_test.dart`: each upload problem shows the table, the title of the row and a message from its code. It has "Edit and retry" (open the item, then remove the problem after save) and "Discard" (remove the problem). The local row change needs no revert: after the server rejects a write, the next write checkpoint of PowerSync puts back the server row.
 
 - [ ] **Step 2: Run to see them fail**
 
@@ -1187,7 +1187,7 @@ Copy my-player `e2e/playwright.config.ts` (baseURL from `E2E_BASE_URL`, default 
   - A dated task in Us with no assignee shows in the fake calendars of A and B (B connected first).
   - A fake Google edit moves A's event to 16:00. The task shows 16:00 for both, and B's fake event moves.
   - A fake delete clears the date and keeps the task.
-  - `/_fake/revoke` makes the settings show "Reconnect Google".
+  - `/_fake/revoke-all` makes the settings show "Reconnect Google". The e2e test cannot read a refresh token, because the api seals it.
 - `note-conflict.spec.ts`: A and B open the same note. Both go offline, both edit and both go online. One of them sees "Edited in 2 places". Keep mine makes the note show that text for both.
 
 - [ ] **Step 4: Run**
