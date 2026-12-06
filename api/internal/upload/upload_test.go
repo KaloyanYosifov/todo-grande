@@ -367,3 +367,37 @@ func TestNoteBodyWithoutBaseIsConflict(t *testing.T) {
 		t.Errorf("conflicts = %d, want 1", n)
 	}
 }
+
+func TestNoteStaleBaseSameBodyKeepsTitle(t *testing.T) {
+	pool := setup(t)
+	putNote(t, pool, 2, "version two")
+	data := `{"list_id":"` + shared + `","title":"Trip","body_md":"version two","base_version":1}`
+	applied(t, apply(t, pool, userB, op("PUT", "notes", noteID, data)))
+	var title string
+	if err := pool.QueryRow(context.Background(), `SELECT title FROM notes WHERE id = $1`, noteID).Scan(&title); err != nil {
+		t.Fatal(err)
+	}
+	if title != "Trip" {
+		t.Errorf("title = %q, want Trip", title)
+	}
+	if n := count(t, pool, `SELECT count(*) FROM note_conflicts WHERE note_id = $1`, noteID); n != 0 {
+		t.Errorf("conflicts = %d, want 0", n)
+	}
+}
+
+func TestNoteMoveMovesConflicts(t *testing.T) {
+	pool := setup(t)
+	putNote(t, pool, 2, "version two")
+	if _, err := pool.Exec(context.Background(),
+		`INSERT INTO note_conflicts (note_id, list_id, body_md, author_id) VALUES ($1, $2, 'older edit', $3)`,
+		noteID, shared, userB); err != nil {
+		t.Fatal(err)
+	}
+	applied(t, apply(t, pool, userA, op("PATCH", "notes", noteID, `{"list_id":"`+inboxA+`","body_md":"stale edit","base_version":1}`)))
+	if n := count(t, pool, `SELECT count(*) FROM note_conflicts WHERE note_id = $1 AND list_id = $2`, noteID, inboxA); n != 2 {
+		t.Errorf("conflicts in the new list = %d, want 2", n)
+	}
+	if n := count(t, pool, `SELECT count(*) FROM note_conflicts WHERE list_id = $1`, shared); n != 0 {
+		t.Errorf("conflicts in the old list = %d, want 0", n)
+	}
+}

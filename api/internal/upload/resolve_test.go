@@ -123,6 +123,23 @@ func TestResolveConflict(t *testing.T) {
 		}
 	})
 
+	t.Run("note moved to a list of another user", func(t *testing.T) {
+		pool := setup(t)
+		putNote(t, pool, 2, "version two")
+		call := resolveMux(t, pool)
+		cid := addConflict(t, pool, "my edit")
+		// The conflict copy still names S, but the note is now in Inbox A.
+		if _, err := pool.Exec(context.Background(), `UPDATE notes SET list_id = $2 WHERE id = $1`, noteID, inboxA); err != nil {
+			t.Fatal(err)
+		}
+		if code := call(userB, cid, `{"keep":"mine"}`); code != http.StatusForbidden {
+			t.Errorf("status = %d, want 403", code)
+		}
+		if version, body := noteState(t, pool); version != 2 || body != "version two" {
+			t.Errorf("note = (%d, %q), want (2, version two)", version, body)
+		}
+	})
+
 	t.Run("bad keep", func(t *testing.T) {
 		pool := setup(t)
 		putNote(t, pool, 2, "version two")

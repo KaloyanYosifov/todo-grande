@@ -48,12 +48,25 @@ func checkNote(ctx context.Context, tx pgx.Tx, userID string, op syncupload.Op) 
 	}
 
 	newBody, bodyChanged := op.Data["body_md"].(string)
+	// A PUT always carries body_md. The same body is no body edit.
+	if bodyChanged && version > 0 && newBody == body {
+		bodyChanged = false
+	}
+	newList, listChanged := op.Data["list_id"].(string)
+	if listChanged && version > 0 && newList == listID {
+		listChanged = false
+	}
 	// A body edit of an existing note that does not start from its version,
-	// or that gives no version, becomes a conflict copy.
+	// or that gives no version, becomes a conflict copy. The copy goes to the
+	// list that the note has after this write.
 	if version > 0 && bodyChanged && (!hasBase || baseVersion != version) {
+		conflictList := listID
+		if listChanged {
+			conflictList = newList
+		}
 		_, err := tx.Exec(ctx,
 			`INSERT INTO note_conflicts (note_id, list_id, body_md, author_id) VALUES ($1, $2, $3, $4)`,
-			op.ID, listID, newBody, userID)
+			op.ID, conflictList, newBody, userID)
 		if err != nil {
 			return nil, fmt.Errorf("store conflict: %w", err)
 		}
@@ -67,7 +80,13 @@ func checkNote(ctx context.Context, tx pgx.Tx, userID string, op syncupload.Op) 
 	}
 	op.Data["version"] = version + 1
 
-	newList, listChanged := op.Data["list_id"].(string)
+	if listChanged && version > 0 {
+		// The conflict copies follow the note, so that only members of its
+		// current list see and resolve them.
+		if _, err := tx.Exec(ctx, `UPDATE note_conflicts SET list_id = $2 WHERE note_id = $1`, op.ID, newList); err != nil {
+			return nil, fmt.Errorf("move conflicts: %w", err)
+		}
+	}
 	if !bodyChanged && !listChanged {
 		return nil, nil
 	}
@@ -169,10 +188,13 @@ func resolveConflict(ctx context.Context, pool *pgxpool.Pool, userID, noteID, co
 	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		var listID, body string
 		var member bool
+		// The membership check uses the current list of the note, not the
+		// list at the time of the edit.
 		err := tx.QueryRow(ctx,
-			`SELECT c.list_id::text, c.body_md,
-			        EXISTS (SELECT 1 FROM list_members m WHERE m.list_id = c.list_id AND m.user_id = $3)
-			 FROM note_conflicts c WHERE c.id::text = $2 AND c.note_id::text = $1 FOR UPDATE`,
+			`SELECT n.list_id::text, c.body_md,
+			        EXISTS (SELECT 1 FROM list_members m WHERE m.list_id = n.list_id AND m.user_id = $3)
+			 FROM note_conflicts c JOIN notes n ON n.id = c.note_id
+			 WHERE c.id::text = $2 AND c.note_id::text = $1 FOR UPDATE OF c, n`,
 			noteID, conflictID, userID).Scan(&listID, &body, &member)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errConflictNotFound
@@ -184,8 +206,6 @@ func resolveConflict(ctx context.Context, pool *pgxpool.Pool, userID, noteID, co
 			return errForbidden
 		}
 		if keepMine {
-			// The note keeps its list. The conflict copy has the list of
-			// the note at the time of the edit.
 			err := tx.QueryRow(ctx,
 				`UPDATE notes SET body_md = $2, version = version + 1, updated_at = now() WHERE id = $1
 				 RETURNING list_id::text`, noteID, body).Scan(&listID)
