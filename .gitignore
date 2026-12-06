@@ -1,0 +1,14 @@
+node_modules/
+.DS_Store
+.env*
+*.secret.plaintext.yaml
+
+# go-shares v0.1.0 is not tagged yet. A local go.work points at a go-shares checkout.
+api/go.work
+api/go.work.sum
+api/bin/
+
+deploy/compose/dev.env
+
+e2e/test-results/
+e2e/playwright-report/

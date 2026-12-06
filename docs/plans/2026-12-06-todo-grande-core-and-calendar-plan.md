@@ -30,6 +30,12 @@
   - A deleted Google event removes the task's date and keeps the task.
   - The Google API cannot tell a deleted event from an event that someone moved to another calendar, so both remove the date.
   - Google and the app both send reminders.
+- Spike result (Task 1, see `docs/powersync-notes.md` after Task 2):
+  - macOS and iOS work fully.
+  - On web, sync, writes and the local data after a reload with the server unreachable all work.
+  - A reload with the browser itself offline cannot open the page, because Flutter 3.47 ships no caching service worker. The user accepted this limit: the web app needs the network to open, then it works offline. Do not add a service worker.
+  - The web e2e tests (Task 27) use `context.setOffline(true)` only after the page is open, and never reload while offline.
+- On this machine, Docker runs through Colima. The Go tests that use testcontainers need `DOCKER_HOST=unix://$HOME/.colima/default/docker.sock` and `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Set these variables only in the test commands, not in a repo file.
 - Hostnames: `todo.kyosifov.com` (web and api) and `todo-sync.kyosifov.com` (PowerSync).
 - Commit after each task.
 

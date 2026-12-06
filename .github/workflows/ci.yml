@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+      - run: make test-app
+
+  api:
+    runs-on: ubuntu-latest
+    env:
+      GOPRIVATE: github.com/KaloyanYosifov/*
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.26"
+          cache-dependency-path: api/go.sum
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: schema/package-lock.json
+      # go-shares is a private module. The token reads only that repo.
+      - name: Git access to go-shares
+        env:
+          GO_SHARES_TOKEN: ${{ secrets.GO_SHARES_TOKEN }}
+        run: git config --global url."https://x-access-token:${GO_SHARES_TOKEN}@github.com/KaloyanYosifov/".insteadOf "https://github.com/KaloyanYosifov/"
+      # testcontainers uses the Docker daemon of the runner.
+      - run: make check-generated test-api
