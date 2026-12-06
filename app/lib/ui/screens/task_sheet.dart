@@ -108,7 +108,8 @@ class _TaskSheetState extends State<TaskSheet> {
       if (t != null) {
         _title.text = t.title;
         _date.text = t.date ?? '';
-        _time.text = t.time ?? '';
+        // The server gives the time as HH:MM:SS.ffffff.
+        _time.text = (t.time ?? '').length > 5 ? t.time!.substring(0, 5) : (t.time ?? '');
         _duration.text = t.durationMin?.toString() ?? '';
         _reminder.text = t.reminderMin?.toString() ?? '';
         _assigneeId = t.assigneeId;
@@ -236,7 +237,7 @@ class _TaskSheetState extends State<TaskSheet> {
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              child: TgTextField(TgTextFieldProps(label: 'Title', controller: _title, showLabel: false)),
+              child: TgTextField(TgTextFieldProps(label: 'Title', controller: _title)),
             ),
             TgFormRow(
               TgFormRowProps(

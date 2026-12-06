@@ -13,6 +13,9 @@ import '../components/components.dart';
 import '../shell.dart';
 import 'task_sheet.dart';
 
+/// The HH:MM part of a task time.
+String? _clock(String? time) => time == null || time.length < 5 ? time : time.substring(0, 5);
+
 String hhmm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
 /// Today: a summary, quick add, and the overdue, today and done rows.
@@ -87,7 +90,8 @@ class _TodayScreenState extends State<TodayScreen> {
       TgItemRowProps(
         title: t.title,
         subtitle: listNames[t.listId],
-        trailing: t.time ?? (t.date == formatDate(s.now()) ? null : t.date),
+        // The server gives the time as HH:MM:SS.ffffff.
+        trailing: _clock(t.time) ?? (t.date == formatDate(s.now()) ? null : t.date),
         done: done,
         semanticsLabel: 'Open ${t.title}',
         onTap: () => showTaskSheet(context, taskId: t.id),
