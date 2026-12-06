@@ -54,6 +54,9 @@ DateTime? _parseDay(String? s) {
 CalendarItem? taskItem(TaskRow t, {DateTime? movedAt}) {
   final day = _parseDay(t.date);
   if (day == null) return null;
+  // Only a Google change newer than the last local edit counts as a move.
+  final edited = DateTime.tryParse(t.updatedAt ?? '');
+  if (movedAt != null && edited != null && !movedAt.isAfter(edited)) movedAt = null;
   final time = t.time;
   if (time == null || !time.contains(':')) {
     return CalendarItem(

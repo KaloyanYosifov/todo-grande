@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../data/auth/auth_client.dart';
 import '../ui/components/components.dart';
+import '../ui/screens/calendar_screen.dart';
 import '../ui/screens/invite_screen.dart';
 import '../ui/screens/login_screen.dart';
 import '../ui/screens/note_screen.dart';
@@ -68,7 +69,11 @@ GoRouter buildRouter(AppServices s, {String initialLocation = Routes.today}) => 
       routes: [
         GoRoute(path: Routes.today, builder: (_, _) => const TodayScreen()),
         // ?view=day|week|month&date=YYYY-MM-DD
-        GoRoute(path: Routes.calendar, builder: (_, _) => const _Pending('Calendar', 'calendar')),
+        GoRoute(
+          path: Routes.calendar,
+          builder: (_, state) =>
+              CalendarScreen(view: state.uri.queryParameters['view'], date: state.uri.queryParameters['date']),
+        ),
         GoRoute(
           path: Routes.notes,
           // ?tag=travel filters by a tag. ?new=1 makes a new note.

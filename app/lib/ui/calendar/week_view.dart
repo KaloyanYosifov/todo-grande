@@ -1,0 +1,233 @@
+import 'package:flutter/material.dart';
+
+import '../../data/repos/calendar_repo.dart';
+import '../../domain/quick_add.dart' show formatDate;
+import '../components/components.dart';
+import 'layout.dart';
+
+const hourHeight = 44.0;
+const _labelWidth = 44.0;
+const _dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+String dayName(DateTime d) => _dayNames[d.weekday - 1];
+
+/// Calls back with an item: a tap, or a task that moved to a new start.
+class CalendarCallbacks {
+  const CalendarCallbacks({required this.onTap, required this.onMove, required this.now});
+
+  final ValueChanged<CalendarItem> onTap;
+  final void Function(CalendarItem task, DateTime newStart) onMove;
+  final DateTime now;
+
+  /// A task that Google moved in the last 24 hours has a dashed border.
+  bool dashed(CalendarItem i) {
+    final moved = i.movedAt;
+    return i.kind == CalendarItemKind.task && moved != null && now.difference(moved) < const Duration(hours: 24);
+  }
+}
+
+/// The hour grid of some days, from 00:00 to 24:00. It opens at 08:00. A task
+/// block moves with a drag: across days and in steps of 15 minutes.
+class TimeGrid extends StatefulWidget {
+  const TimeGrid({super.key, required this.days, required this.range, required this.callbacks});
+
+  final List<DateTime> days;
+  final CalendarRange range;
+  final CalendarCallbacks callbacks;
+
+  @override
+  State<TimeGrid> createState() => _TimeGridState();
+}
+
+class _TimeGridState extends State<TimeGrid> {
+  final _scroll = ScrollController(initialScrollOffset: 8 * hourHeight);
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Widget _allDay() {
+    final first = widget.days.first;
+    final count = widget.days.length;
+    final rows = <Widget>[];
+    for (final item in widget.range.allDay) {
+      final span = weekSpan(item, first);
+      if (span == null || span.first > count) continue;
+      final last = span.last > count ? count : span.last;
+      rows.add(
+        Row(
+          children: [
+            if (span.first > 1) Spacer(flex: span.first - 1),
+            Expanded(
+              flex: last - span.first + 1,
+              child: TgEventChip(
+                TgEventChipProps(title: item.title, colorKey: item.colorKey, onTap: () => widget.callbacks.onTap(item)),
+              ),
+            ),
+            if (last < count) Spacer(flex: count - last),
+          ],
+        ),
+      );
+    }
+    if (rows.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(left: _labelWidth),
+      child: Column(children: rows),
+    );
+  }
+
+  Widget _block(CalendarItem item, double columnWidth) {
+    final block = TgEventBlock(
+      TgEventBlockProps(
+        title: item.title,
+        subtitle: item.allDay ? null : '${_hhmm(item.start)} – ${_hhmm(item.end)}',
+        colorKey: item.colorKey,
+        dashed: widget.callbacks.dashed(item),
+        done: item.done,
+        onTap: () => widget.callbacks.onTap(item),
+      ),
+    );
+    if (item.kind != CalendarItemKind.task) return block;
+    // A Draggable wins against the vertical scroll on a diagonal move. The
+    // drop place comes from the move of the block, so no target is needed.
+    return Builder(
+      builder: (blockContext) {
+        var origin = Offset.zero;
+        return Draggable<CalendarItem>(
+          data: item,
+          onDragStarted: () {
+            final box = blockContext.findRenderObject() as RenderBox?;
+            origin = box?.localToGlobal(Offset.zero) ?? Offset.zero;
+          },
+          onDragEnd: (details) {
+            final delta = details.offset - origin;
+            final days = (delta.dx / columnWidth).round();
+            final minutes = (delta.dy / hourHeight * 4).round() * 15;
+            if (days == 0 && minutes == 0) return;
+            widget.callbacks.onMove(item, item.start.add(Duration(days: days, minutes: minutes)));
+          },
+          feedback: Material(
+            type: MaterialType.transparency,
+            child: SizedBox(
+              width: (blockContext.findRenderObject() as RenderBox?)?.size.width ?? columnWidth,
+              height: (blockContext.findRenderObject() as RenderBox?)?.size.height ?? hourHeight,
+              child: Opacity(opacity: 0.8, child: block),
+            ),
+          ),
+          childWhenDragging: Opacity(opacity: 0.3, child: block),
+          child: block,
+        );
+      },
+    );
+  }
+
+  Widget _column(DateTime day) {
+    final next = day.add(const Duration(days: 1));
+    final timed = [
+      for (final i in widget.range.timed)
+        if (!i.start.isBefore(day) && i.start.isBefore(next)) i,
+    ];
+    return LayoutBuilder(
+      key: ValueKey('day-column-${formatDate(day)}'),
+      builder: (context, box) {
+        final width = box.maxWidth;
+        return Stack(
+          children: [
+            for (var h = 0; h < 24; h++)
+              Positioned(
+                top: h * hourHeight,
+                left: 0,
+                right: 0,
+                child: Divider(height: 1, color: Theme.of(context).dividerColor),
+              ),
+            for (final p in layoutDay(timed))
+              Builder(
+                builder: (_) {
+                  final v = verticalBox(p.item.start, p.item.end, hourHeight: hourHeight);
+                  return Positioned(
+                    top: v.top,
+                    height: v.height,
+                    left: width * p.column / p.columns + 1,
+                    width: width / p.columns - 2,
+                    child: _block(p.item, width),
+                  );
+                },
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final today = dayOf(widget.callbacks.now);
+    return Column(
+      children: [
+        Row(
+          children: [
+            const SizedBox(width: _labelWidth),
+            for (final d in widget.days)
+              Expanded(
+                child: Center(
+                  child: Text(
+                    '${dayName(d)} ${d.day}',
+                    style: TextStyle(fontWeight: d == today ? FontWeight.w700 : FontWeight.w400),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        _allDay(),
+        Expanded(
+          child: SingleChildScrollView(
+            controller: _scroll,
+            child: SizedBox(
+              height: 24 * hourHeight,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: _labelWidth,
+                    child: Stack(
+                      children: [
+                        for (var h = 0; h < 24; h++)
+                          Positioned(
+                            top: h * hourHeight + 2,
+                            left: 4,
+                            child: Text('${h.toString().padLeft(2, '0')}:00', style: const TextStyle(fontSize: 11)),
+                          ),
+                      ],
+                    ),
+                  ),
+                  for (final d in widget.days) Expanded(child: _column(d)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+String _hhmm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+/// The week view: seven days on the hour grid.
+class WeekView extends StatelessWidget {
+  const WeekView({super.key, required this.weekStart, required this.range, required this.callbacks});
+
+  final DateTime weekStart;
+  final CalendarRange range;
+  final CalendarCallbacks callbacks;
+
+  @override
+  Widget build(BuildContext context) => TimeGrid(
+    key: const ValueKey('week-view'),
+    days: [for (var i = 0; i < 7; i++) DateTime(weekStart.year, weekStart.month, weekStart.day + i)],
+    range: range,
+    callbacks: callbacks,
+  );
+}
