@@ -14,6 +14,7 @@ import (
 
 	"github.com/KaloyanYosifov/todo-grande/api/internal/accounts"
 	"github.com/KaloyanYosifov/todo-grande/api/internal/config"
+	"github.com/KaloyanYosifov/todo-grande/api/internal/lists"
 )
 
 const maxBodyBytes = 1 << 20
@@ -44,6 +45,7 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool) *http.Serv
 	// The web nginx proxies only /api/, so /metrics is reachable only in the cluster.
 	mux.Handle("GET /metrics", MetricsHandler())
 
+	clientIP := func(r *http.Request) netip.Addr { return httpx.ClientIP(r, cfg.TrustedProxyCIDRs) }
 	authCfg := AuthConfig(cfg.JWTIssuer)
 	authHandlers := auth.NewHandlers(auth.Deps{
 		Pool:         pool,
@@ -51,12 +53,13 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool) *http.Serv
 		TOTPKey:      cfg.TOTPEncKey,
 		CookieSecure: cfg.CookieSecure,
 		TOTPDisabled: cfg.TOTPDisabled,
-		ClientIP:     func(r *http.Request) netip.Addr { return httpx.ClientIP(r, cfg.TrustedProxyCIDRs) },
+		ClientIP:     clientIP,
 		Config:       authCfg,
 		// The hook seeds the Inbox list, the settings and the profile of a new user.
 		OnInviteConfirmed: accounts.OnInviteConfirmed,
 	})
 	authHandlers.Register(mux)
+	lists.NewHandlers(pool, logger, clientIP).Register(mux, authHandlers.RequireUser)
 
 	var handler http.Handler = mux
 	handler = limitBody(handler)
