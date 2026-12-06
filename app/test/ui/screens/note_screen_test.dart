@@ -107,6 +107,7 @@ void main() {
     expect(h.notes.saves.single.body, contains('- [ ] Pack bags ^t-'));
     expect(h.tasks.created.single.title, 'Pack bags');
     expect(h.tasks.created.single.noteId, 'n1');
+    expect(h.tasks.created.single.date, '2026-12-06');
 
     await tester.tap(find.bySemanticsLabel('Edit note'));
     await tester.pumpAndSettle();

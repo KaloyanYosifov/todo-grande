@@ -12,6 +12,7 @@ import '../../data/repos/lists_repo.dart';
 import '../../data/repos/notes_repo.dart';
 import '../../data/repos/tasks_repo.dart';
 import '../../domain/note_tasks.dart';
+import '../../domain/quick_add.dart' show formatDate;
 import '../components/components.dart';
 import '../shell.dart';
 import '../widgets/note_editor.dart';
@@ -82,7 +83,8 @@ class _NoteScreenState extends State<NoteScreen> {
       switch (a.kind) {
         case NoteTaskActionKind.create:
           await s.tasks.create(
-            TaskDraft(listId: note.listId, title: a.title!, noteId: note.id),
+            // A new task line lands in Today.
+            TaskDraft(listId: note.listId, title: a.title!, noteId: note.id, date: formatDate(s.now())),
             id: a.id,
           );
           if (a.done) await s.tasks.setDone(a.id, true);
