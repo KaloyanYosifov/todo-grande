@@ -76,7 +76,8 @@ func serve(logger *slog.Logger) error {
 		return err
 	}
 	defer pool.Close()
-	srv := httpserver.New(cfg, logger, pool)
+	poller := httpserver.Poller(cfg, logger, pool)
+	srv := httpserver.New(cfg, logger, pool, poller)
 
 	// The Google workers stop when serve returns, before the pool closes.
 	workerCtx, stopWorkers := context.WithCancel(ctx)
@@ -86,6 +87,7 @@ func serve(logger *slog.Logger) error {
 		workers.Wait()
 	}()
 	workers.Go(func() { httpserver.Pusher(cfg, logger, pool).Run(workerCtx, 2*time.Second) })
+	workers.Go(func() { poller.Run(workerCtx, cfg.GooglePollInterval) })
 
 	errCh := make(chan error, 1)
 	go func() {

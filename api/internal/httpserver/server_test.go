@@ -31,7 +31,7 @@ func newTestHandler(t *testing.T) http.Handler {
 		JWTPrivateKey: key,
 		JWTIssuer:     testIssuer,
 	}
-	return New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)), nil).Handler
+	return New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)), nil, nil).Handler
 }
 
 func TestHealthz(t *testing.T) {

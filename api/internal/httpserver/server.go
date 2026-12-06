@@ -42,9 +42,10 @@ func AuthConfig(issuer string) auth.Config {
 	}
 }
 
-// New returns an http.Server with the routes and the middleware.
+// New returns an http.Server with the routes and the middleware. The poller
+// serves /api/google/sync-now. It can be nil in tests.
 // The caller calls ListenAndServe and Shutdown.
-func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool) *http.Server {
+func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, poller *calendar.Poller) *http.Server {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -68,7 +69,11 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool) *http.Serv
 	})
 	authHandlers.Register(mux)
 	lists.NewHandlers(pool, logger, clientIP).Register(mux, authHandlers.RequireUser)
-	GoogleService(cfg, logger, pool).Register(mux, authHandlers.RequireUser)
+	googleService := GoogleService(cfg, logger, pool)
+	if poller != nil {
+		googleService.SyncNow = poller.PollUser
+	}
+	googleService.Register(mux, authHandlers.RequireUser)
 	calendar.RegisterRetry(mux, authHandlers.RequireUser, pool, logger)
 	mux.Handle("POST /api/sync/upload", authHandlers.RequireUser(countRejects(
 		syncupload.NewUploadHandler(pool, logger, upload.Registry(), syncupload.HandlerConfig{
@@ -123,6 +128,17 @@ func Pusher(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool) *calend
 		APIBase:  cfg.GoogleAPIBase,
 		Logger:   logger,
 		Pushes:   GooglePushes,
+		Failures: GoogleSyncFailures,
+	}
+}
+
+// Poller returns the Google poller with the api counters.
+func Poller(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool) *calendar.Poller {
+	return &calendar.Poller{
+		Pool:     pool,
+		Tokens:   TokenStore(cfg, pool),
+		APIBase:  cfg.GoogleAPIBase,
+		Logger:   logger,
 		Failures: GoogleSyncFailures,
 	}
 }

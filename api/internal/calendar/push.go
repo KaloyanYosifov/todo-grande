@@ -91,7 +91,9 @@ type claim struct {
 	attempts int
 }
 
-// RunOnce claims up to 50 due outbox rows and pushes their tasks.
+// RunOnce claims up to 50 due outbox rows and pushes their tasks. A row is
+// due by the clock of the pusher or of the database, so that a new row with
+// the default next_attempt_at is due at once even when the clocks differ.
 func (p *Pusher) RunOnce(ctx context.Context) error {
 	now := p.now()
 	claims := map[string]*claim{}
@@ -99,7 +101,7 @@ func (p *Pusher) RunOnce(ctx context.Context) error {
 	err := pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx,
 			`SELECT id::text, task_id::text, attempts FROM calendar_outbox
-			 WHERE next_attempt_at <= $1 ORDER BY created_at LIMIT $2 FOR UPDATE SKIP LOCKED`, now, pushBatch)
+			 WHERE next_attempt_at <= GREATEST($1, now()) ORDER BY created_at LIMIT $2 FOR UPDATE SKIP LOCKED`, now, pushBatch)
 		if err != nil {
 			return err
 		}

@@ -181,6 +181,7 @@ func TestPushRetryLater(t *testing.T) {
 	e := setup(t)
 	e.connect(userA)
 	e.addTask(inboxA, "2026-12-16", "15:00", nil)
+	e.now = time.Now()
 	wantDelays := []time.Duration{30 * time.Second, 2 * time.Minute, 10 * time.Minute, time.Hour, time.Hour}
 	for i, delay := range wantDelays {
 		// The client retries a 429 once, so two failures make the push fail.

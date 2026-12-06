@@ -62,6 +62,7 @@ type Event struct {
 	ID           string
 	Status       string
 	Summary      string
+	Location     string
 	Start        *EventTime
 	End          *EventTime
 	Updated      time.Time
@@ -74,6 +75,7 @@ type wireEvent struct {
 	ID                 string     `json:"id,omitempty"`
 	Status             string     `json:"status,omitempty"`
 	Summary            string     `json:"summary,omitempty"`
+	Location           string     `json:"location,omitempty"`
 	Start              *EventTime `json:"start,omitempty"`
 	End                *EventTime `json:"end,omitempty"`
 	Updated            string     `json:"updated,omitempty"`
@@ -85,7 +87,7 @@ type wireEvent struct {
 }
 
 func (w wireEvent) event() Event {
-	e := Event{ID: w.ID, Status: w.Status, Summary: w.Summary, Start: w.Start, End: w.End,
+	e := Event{ID: w.ID, Status: w.Status, Summary: w.Summary, Location: w.Location, Start: w.Start, End: w.End,
 		Etag: w.Etag, Reminders: w.Reminders}
 	e.Updated, _ = time.Parse(time.RFC3339Nano, w.Updated)
 	if w.ExtendedProperties != nil {

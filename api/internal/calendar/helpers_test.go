@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/oauth2"
 
@@ -42,6 +43,7 @@ type env struct {
 	fakeSrv *httptest.Server
 	tokens  *google.TokenStore
 	pusher  *calendar.Pusher
+	poller  *calendar.Poller
 	now     time.Time
 	// refresh is the Google refresh token of each connected user.
 	refresh map[string]string
@@ -83,12 +85,20 @@ func setup(t *testing.T) *env {
 	store := &google.TokenStore{Pool: pool, Key: testKey, OAuth: google.OAuthConfig("id", "secret",
 		srv.URL+"/o/oauth2/v2/auth", srv.URL+"/token", "http://app.test/api/google/callback")}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	e := &env{t: t, ctx: ctx, pool: pool, fakeSrv: srv, tokens: store, now: time.Now(),
+	e := &env{t: t, ctx: ctx, pool: pool, fakeSrv: srv, tokens: store,
 		refresh: map[string]string{}, appCal: map[string]string{}}
-	clock := func() time.Time { return e.now }
+	// The clock is the wall clock until a test sets e.now.
+	clock := func() time.Time {
+		if e.now.IsZero() {
+			return time.Now()
+		}
+		return e.now
+	}
 	noSleep := func(time.Duration) {}
 	e.pusher = &calendar.Pusher{Pool: pool, Tokens: store, APIBase: srv.URL, Logger: logger, Now: clock, Sleep: noSleep,
 		Pushes: httpserver.GooglePushes, Failures: httpserver.GoogleSyncFailures}
+	e.poller = &calendar.Poller{Pool: pool, Tokens: store, APIBase: srv.URL, Logger: logger, Now: clock, Sleep: noSleep,
+		Failures: httpserver.GoogleSyncFailures}
 	return e
 }
 
@@ -217,7 +227,7 @@ func (e *env) addTask(listID, date, clock string, assignee *string) {
 
 func (e *env) enqueue() {
 	e.t.Helper()
-	e.exec(`INSERT INTO calendar_outbox (task_id, next_attempt_at) VALUES ($1, $2)`, taskID, e.now)
+	e.exec(`INSERT INTO calendar_outbox (task_id, next_attempt_at) VALUES ($1, now() - interval '1 minute')`, taskID)
 }
 
 func (e *env) push() {
@@ -225,4 +235,44 @@ func (e *env) push() {
 	if err := e.pusher.RunOnce(e.ctx); err != nil {
 		e.t.Fatalf("push: %v", err)
 	}
+}
+
+func (e *env) poll() {
+	e.t.Helper()
+	if err := e.poller.RunOnce(e.ctx); err != nil {
+		e.t.Fatalf("poll: %v", err)
+	}
+}
+
+// googleClient returns a Google client of the connected user.
+func (e *env) googleClient(userID string) *google.Client {
+	e.t.Helper()
+	ts, err := e.tokens.TokenSource(e.ctx, userID)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return google.NewClient(e.ctx, e.fakeSrv.URL, ts)
+}
+
+// timedGoogleEvent is a one-hour event that starts at the full hour of at.
+func timedGoogleEvent(summary string, at time.Time) google.Event {
+	start := at.UTC().Truncate(time.Hour)
+	return google.Event{
+		Summary: summary,
+		Start:   &google.EventTime{DateTime: start.Format(time.RFC3339)},
+		End:     &google.EventTime{DateTime: start.Add(time.Hour).Format(time.RFC3339)},
+	}
+}
+
+func strs(e *env, sql string, args ...any) []string {
+	e.t.Helper()
+	rows, err := e.pool.Query(e.ctx, sql, args...)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return out
 }
