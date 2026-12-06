@@ -44,8 +44,14 @@ e2e-stack-down: $(DEV_ENV)
 e2e-web:
 	npm --prefix e2e test
 
+# Each run invites a new user, so a run on a used stack works too. The test
+# finishes the invite and computes the TOTP codes from its secret.
+E2E_INVITE = email=you-$$(date +%s)@example.com; \
+	url=$$($(E2E_COMPOSE) exec -T api /tgapi admin invite $$email You) || exit 1; \
+	defines="--dart-define=INVITE_EMAIL=$$email --dart-define=INVITE_TOKEN=$${url\#\#*token=}"
+
 e2e-macos: e2e-stack-up
-	cd app && flutter test integration_test -d macos $(E2E_DEFINES)
+	@$(E2E_INVITE); cd app && flutter test integration_test -d macos $(E2E_DEFINES) $$defines
 
 e2e-ios: e2e-stack-up
-	cd app && flutter test integration_test -d "$(IOS_SIMULATOR)" $(E2E_DEFINES)
+	@$(E2E_INVITE); cd app && flutter test integration_test -d "$(IOS_SIMULATOR)" $(E2E_DEFINES) $$defines

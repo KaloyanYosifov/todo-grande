@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -28,16 +27,18 @@ import 'data/sync/upload_problems.dart';
 import 'ui/kit/paper/paper_kit.dart';
 import 'ui/kit/paper/paper_theme.dart';
 import 'ui/kit/tg_kit_scope.dart';
-import 'ui/screens/settings_screen.dart' show applyDeviceTimeZone;
 
 Future<void> main() => startApp(platformStore());
 
 /// Builds the services and runs the app. The integration test passes a
 /// memory store, because a new debug build of the macOS app has a new
 /// signature and the keychain then asks for a password.
-Future<void> startApp(SecureStore store) async {
+///
+/// The test also passes [config] with the URLs of its forwarders, and a
+/// fresh [dbPath].
+Future<void> startApp(SecureStore store, {AppConfig? config, String? dbPath}) async {
   WidgetsFlutterBinding.ensureInitialized();
-  final config = await loadConfig();
+  config ??= await loadConfig();
   final session = Session(store);
   await session.load();
   final auth = AuthClient(
@@ -47,7 +48,7 @@ Future<void> startApp(SecureStore store) async {
     isWeb: kIsWeb,
     deviceName: 'Todo Grande ${kIsWeb ? 'web' : defaultTargetPlatform.name}',
   );
-  final ps = await openDatabase();
+  final ps = await openDatabase(path: dbPath);
   final db = AppDatabase(ps);
   final problems = UploadProblems(ps);
   final updateRequired = ValueNotifier(false);
@@ -92,19 +93,9 @@ Future<void> startApp(SecureStore store) async {
     openUrl: (url) => launchUrl(url, webOnlyWindowName: '_self'),
     userId: userId,
   );
-  // On the first start after a login, the settings get the device time zone.
-  Future<void> timeZone() async {
-    if (auth.status.value != AuthStatus.loggedIn) return;
-    await services.settings.watchSettings().firstWhere((row) => row != null);
-    await applyDeviceTimeZone(
-      services.settings,
-      () async => (await FlutterTimezone.getLocalTimezone()).identifier,
-      store,
-    );
-  }
-
-  auth.status.addListener(() => unawaited(timeZone().catchError((_) {})));
-  unawaited(timeZone().catchError((_) {}));
+  // The device time zone is not written to user_settings yet: the upload
+  // rejects writes to user_settings (Task 9 write rules), so the write would
+  // only make an upload problem. See applyDeviceTimeZone.
   runApp(appRoot(services, buildRouter(services)));
 }
 
