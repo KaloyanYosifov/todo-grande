@@ -3,7 +3,7 @@ node_modules/
 .env*
 *.secret.plaintext.yaml
 
-# go-shares v0.1.0 is not tagged yet. A local go.work points at a go-shares checkout.
+# A local go.work can point at a go-shares checkout.
 api/go.work
 api/go.work.sum
 api/bin/

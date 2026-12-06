@@ -157,13 +157,13 @@ Write the targets now as calls to the scripts and folders of later tasks:
 
 - [ ] **Step 2: README**
 
-Copy the structure of the money-tracker README: parts of the repo, commands table, requirements (Flutter 3.47.9, Go 1.26, Node 24, Docker, Xcode). Add `GOPRIVATE=github.com/KaloyanYosifov/*`.
+Copy the structure of the money-tracker README: parts of the repo, commands table, requirements (Flutter 3.47.9, Go 1.26, Node 24, Docker, Xcode).
 
 - [ ] **Step 3: CI**
 
 Copy my-player `.github/workflows/ci.yml`: actions pinned by SHA, `permissions: contents: read`, `persist-credentials: false`. Use two jobs:
 - `app`: `subosito/flutter-action` with 3.47.9, then `make test-app`.
-- `api`: `actions/setup-go` with 1.26, `GOPRIVATE` and the `GO_SHARES_TOKEN` git config, then `make check-generated test-api`.
+- `api`: `actions/setup-go` with 1.26, then `make check-generated test-api`.
 
 - [ ] **Step 4: Verify**
 
@@ -487,7 +487,7 @@ Expected: `ok`.
 
 - [ ] **Step 1: Dockerfiles**
 
-- **api.Dockerfile:** copy money-tracker's api Dockerfile, with distroless, uid 65532 and the BuildKit secret `gh_token` for the private go-shares module (the same as the money-tracker plan, Task 7). It builds `tgapi` and `fakegoogle`. The final stage holds only `tgapi`. A second target `fakegoogle` holds only that binary.
+- **api.Dockerfile:** copy money-tracker's api Dockerfile, with distroless and uid 65532. go-shares is a public module, so the build needs no token. It builds `tgapi` and `fakegoogle`. The final stage holds only `tgapi`. A second target `fakegoogle` holds only that binary.
 - **powersync.Dockerfile:** `FROM journeyapps/powersync-service:1.29.1`, and copy `sync/sync-config.yaml` to `/config/sync-config.yaml`.
 - **web.Dockerfile:** copy the my-player gateway build stage (`flutter build web --release --no-web-resources-cdn`), with `dart run powersync:setup_web` before the build. Then use nginx-unprivileged with the template.
 
@@ -1203,7 +1203,7 @@ Expected: all specs pass.
 
 - [ ] **Step 1: Release workflow**
 
-On a tag `v*`, build and push `kyosifov/todo-grande-api`, `kyosifov/todo-grande-powersync` and `kyosifov/todo-grande-web` with the tag. Copy the structure of money-tracker `.github/workflows/release.yml`. Pass `GO_SHARES_TOKEN` as the build secret `gh_token`. Do not echo it.
+On a tag `v*`, build and push `kyosifov/todo-grande-api`, `kyosifov/todo-grande-powersync` and `kyosifov/todo-grande-web` with the tag. Copy the structure of money-tracker `.github/workflows/release.yml`.
 
 - [ ] **Step 2: Smoke test doc**
 
