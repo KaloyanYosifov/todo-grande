@@ -27,6 +27,15 @@ import (
 
 const maxBodyBytes = 1 << 20
 
+// maxUploadBodyBytes is the body limit of POST /api/sync/upload. A note body
+// can have 200000 characters (up to about 1 MB as JSON), and one PowerSync
+// transaction can hold several notes. A 413 on a valid batch would stop the
+// upload queue for good, so this limit is much higher than maxBodyBytes.
+const (
+	uploadPath         = "/api/sync/upload"
+	maxUploadBodyBytes = 16 << 20
+)
+
 // AuthConfig returns the todo-grande names of the go-shares auth code.
 func AuthConfig(issuer string) auth.Config {
 	return auth.Config{
@@ -76,8 +85,9 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, poller *ca
 	googleService.Register(mux, authHandlers.RequireUser)
 	calendar.RegisterRetry(mux, authHandlers.RequireUser, pool, logger)
 	upload.RegisterConflictRoutes(mux, authHandlers.RequireUser, pool, logger)
-	mux.Handle("POST /api/sync/upload", authHandlers.RequireUser(countRejects(
+	mux.Handle("POST "+uploadPath, authHandlers.RequireUser(countRejects(
 		syncupload.NewUploadHandler(pool, logger, upload.Registry(), syncupload.HandlerConfig{
+			MaxBodyBytes:     maxUploadBodyBytes,
 			MinSchemaVersion: schema.MinSupportedSchemaVersion,
 			ValidateUpload:   upload.ValidateUpload,
 		}))))
@@ -197,15 +207,19 @@ func securityHeaders(next http.Handler) http.Handler {
 
 // limitBody rejects a declared Content-Length above the limit before routing,
 // so that the 413 does not depend on the handler. MaxBytesReader covers
-// bodies without a Content-Length.
+// bodies without a Content-Length. The sync upload has a higher limit.
 func limitBody(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.ContentLength > maxBodyBytes {
+		limit := int64(maxBodyBytes)
+		if r.URL.Path == uploadPath {
+			limit = maxUploadBodyBytes
+		}
+		if r.ContentLength > limit {
 			w.Header().Set("Connection", "close")
 			http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, maxBodyBytes)
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		next.ServeHTTP(w, r)
 	})
 }

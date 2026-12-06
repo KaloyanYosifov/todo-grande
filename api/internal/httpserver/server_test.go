@@ -79,3 +79,26 @@ func TestAccessTokenAudiences(t *testing.T) {
 		t.Errorf("audiences = %v, want [tg-api tg-powersync]", aud)
 	}
 }
+
+func TestLimitBody(t *testing.T) {
+	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	cases := []struct {
+		path string
+		size int64
+		want int
+	}{
+		{"/api/lists", maxBodyBytes + 1, http.StatusRequestEntityTooLarge},
+		{"/api/lists", maxBodyBytes, http.StatusNoContent},
+		{uploadPath, 4 << 20, http.StatusNoContent},
+		{uploadPath, maxUploadBodyBytes + 1, http.StatusRequestEntityTooLarge},
+	}
+	for _, c := range cases {
+		req := httptest.NewRequest(http.MethodPost, c.path, http.NoBody)
+		req.ContentLength = c.size
+		rec := httptest.NewRecorder()
+		limitBody(next).ServeHTTP(rec, req)
+		if rec.Code != c.want {
+			t.Errorf("%s with %d bytes: status = %d, want %d", c.path, c.size, rec.Code, c.want)
+		}
+	}
+}

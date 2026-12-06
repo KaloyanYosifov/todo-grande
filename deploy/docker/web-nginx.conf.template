@@ -30,6 +30,8 @@ server {
         # Overwrite X-Real-IP: the api trusts it from this proxy, so a
         # client-sent value must never pass through.
         proxy_set_header X-Real-IP $remote_addr;
+        # The api limits the body: 16 MiB for the sync upload, 1 MiB for the rest.
+        client_max_body_size 16m;
     }
 
     # Run-time config for the app. The api is on the same origin. Do not use
