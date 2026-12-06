@@ -58,12 +58,23 @@ class Shell extends StatelessWidget {
     BuildContext context,
     String label,
     IconData icon,
-    String path,
-  ) => TgNavItem(
+    String path, {
+    String? subPage,
+  }) => TgNavItem(
     label: label,
     icon: icon,
-    selected: location.startsWith(path),
+    selected:
+        location.startsWith(path) ||
+        (subPage != null && location.startsWith(subPage)),
     onTap: () => context.go(path),
+  );
+
+  TgNavItem _settings(BuildContext context) => _item(
+    context,
+    'Settings',
+    Icons.settings,
+    Routes.settings,
+    subPage: Routes.syncProblems,
   );
 
   List<TgNavItem> _items(BuildContext context, {required bool phone}) => [
@@ -71,7 +82,7 @@ class Shell extends StatelessWidget {
     _item(context, 'Calendar', Icons.calendar_month, Routes.calendar),
     _item(context, 'Notes', Icons.notes, Routes.notes),
     if (phone) _item(context, 'Lists', Icons.list, Routes.lists),
-    if (phone) _item(context, 'Settings', Icons.settings, Routes.settings),
+    if (phone) _settings(context),
   ];
 
   @override
@@ -134,9 +145,7 @@ class Shell extends StatelessWidget {
                     ),
                   ),
                 ],
-                footerItems: [
-                  _item(context, 'Settings', Icons.settings, Routes.settings),
-                ],
+                footerItems: [_settings(context)],
                 footer: [
                   const Padding(
                     padding: EdgeInsets.all(12),
