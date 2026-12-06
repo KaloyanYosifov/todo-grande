@@ -1,0 +1,32 @@
+import 'package:flutter/material.dart';
+
+import '../props.dart';
+import 'paper_tokens.dart';
+
+Widget paperButton(BuildContext context, TgButtonProps p) {
+  final c = KColors.of(context);
+  final child = Text(p.label, overflow: TextOverflow.ellipsis);
+  final icon = p.icon == null ? null : Icon(p.icon, size: KTextSize.lg);
+  final Widget button = switch (p.variant) {
+    TgButtonVariant.primary =>
+      icon == null
+          ? FilledButton(onPressed: p.onPressed, child: child)
+          : FilledButton.icon(onPressed: p.onPressed, icon: icon, label: child),
+    TgButtonVariant.secondary =>
+      icon == null
+          ? OutlinedButton(onPressed: p.onPressed, child: child)
+          : OutlinedButton.icon(onPressed: p.onPressed, icon: icon, label: child),
+    TgButtonVariant.text =>
+      icon == null
+          ? TextButton(onPressed: p.onPressed, child: child)
+          : TextButton.icon(onPressed: p.onPressed, icon: icon, label: child),
+    TgButtonVariant.danger => FilledButton(
+      style: FilledButton.styleFrom(backgroundColor: c.danger, foregroundColor: c.knob),
+      onPressed: p.onPressed,
+      child: child,
+    ),
+  };
+  final label = p.semanticsLabel;
+  if (label == null) return button;
+  return Semantics(label: label, button: true, excludeSemantics: true, enabled: p.onPressed != null, child: button);
+}

@@ -1,0 +1,45 @@
+import 'package:flutter/material.dart';
+
+import '../props.dart';
+import 'paper_tokens.dart';
+
+Widget paperPage(BuildContext context, TgPageProps p) {
+  final c = KColors.of(context);
+  return DecoratedBox(
+    decoration: const BoxDecoration(
+      image: DecorationImage(image: AssetImage(KAssets.paper), repeat: ImageRepeat.repeat),
+    ),
+    child: Container(
+      color: c.paperTint,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(KSpace.s4, KSpace.s4, KSpace.s2, KSpace.s2),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      p.title,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: KTextSize.xl, fontWeight: KWeight.medium, color: c.text),
+                    ),
+                  ),
+                ),
+                ...p.actions,
+              ],
+            ),
+          ),
+          if (p.header != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: KSpace.s4),
+              child: p.header,
+            ),
+          Expanded(child: p.body),
+        ],
+      ),
+    ),
+  );
+}
