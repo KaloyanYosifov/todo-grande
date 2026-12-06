@@ -52,45 +52,60 @@ class MonthView extends StatelessWidget {
               Expanded(child: Center(child: Text(dayName(d)))),
           ],
         ),
-        for (final week in grid)
-          Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+        Expanded(
+          child: DecoratedBox(
+            // The cells draw their right and bottom lines.
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(color: Theme.of(context).dividerColor),
+                top: BorderSide(color: Theme.of(context).dividerColor),
+              ),
+            ),
+            child: Column(
               children: [
-                for (final d in week)
+                for (final week in grid)
                   Expanded(
-                    child: Builder(
-                      builder: (_) {
-                        final cell = cellContent(itemsOnDay(range, d));
-                        return ClipRect(
-                          child: TgDayCell(
-                            TgDayCellProps(
-                              day: d.day,
-                              semanticsLabel:
-                                  '${dayName(d)} ${d.day} ${monthShort(d.month)}',
-                              isToday: d == today,
-                              inMonth: d.month == month.month,
-                              moreCount: cell.more,
-                              onTap: () => onPickDay(d),
-                              chips: [
-                                for (final i in cell.shown)
-                                  TgEventChip(
-                                    TgEventChipProps(
-                                      title: i.title,
-                                      colorKey: i.colorKey,
-                                      onTap: () => callbacks.onTap(i),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final d in week)
+                          Expanded(
+                            child: Builder(
+                              builder: (_) {
+                                final cell = cellContent(itemsOnDay(range, d));
+                                return ClipRect(
+                                  child: TgDayCell(
+                                    TgDayCellProps(
+                                      day: d.day,
+                                      semanticsLabel:
+                                          '${dayName(d)} ${d.day} ${monthShort(d.month)}',
+                                      isToday: d == today,
+                                      inMonth: d.month == month.month,
+                                      moreCount: cell.more,
+                                      onTap: () => onPickDay(d),
+                                      chips: [
+                                        for (final i in cell.shown)
+                                          TgEventChip(
+                                            TgEventChipProps(
+                                              title: i.title,
+                                              colorKey: i.colorKey,
+                                              onTap: () => callbacks.onTap(i),
+                                            ),
+                                          ),
+                                      ],
                                     ),
                                   ),
-                              ],
+                                );
+                              },
                             ),
                           ),
-                        );
-                      },
+                      ],
                     ),
                   ),
               ],
             ),
           ),
+        ),
       ],
     );
   }

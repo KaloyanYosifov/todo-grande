@@ -26,7 +26,8 @@ Widget paperNavBar(BuildContext context, TgNavBarProps p) {
                   excludeSemantics: true,
                   child: InkWell(
                     onTap: item.onTap,
-                    child: Padding(
+                    child: Container(
+                      color: item.selected ? c.hover : null,
                       padding: const EdgeInsets.symmetric(vertical: KSpace.s2),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -40,6 +41,7 @@ Widget paperNavBar(BuildContext context, TgNavBarProps p) {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: KTextSize.xs,
+                              fontWeight: item.selected ? KWeight.bold : null,
                               color: item.selected ? c.primary : c.textMuted,
                             ),
                           ),

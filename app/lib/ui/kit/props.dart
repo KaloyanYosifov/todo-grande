@@ -118,12 +118,20 @@ class TgTabsProps {
     required this.selected,
     required this.onSelect,
     required this.label,
+    this.semanticsLabels,
+    this.expand = false,
   });
+
+  /// The tabs share the full width in equal parts.
+  final bool expand;
 
   final List<String> tabs;
   final int selected;
   final ValueChanged<int> onSelect;
   final String label;
+
+  /// The names of the tabs for a screen reader, when the tab text is short.
+  final List<String>? semanticsLabels;
 }
 
 class TgItemRowProps {

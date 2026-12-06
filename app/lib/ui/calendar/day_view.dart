@@ -44,23 +44,24 @@ class DayView extends StatelessWidget {
       key: const ValueKey('day-view'),
       children: [
         if (showWeekStrip)
-          Row(
+          Padding(
             key: const ValueKey('week-strip'),
-            children: [
-              for (final d in days)
-                Expanded(
-                  child: TgButton(
-                    TgButtonProps(
-                      label: '${dayName(d).substring(0, 1)} ${d.day}',
-                      semanticsLabel: '${dayName(d)} ${d.day}',
-                      variant: d == day
-                          ? TgButtonVariant.primary
-                          : TgButtonVariant.text,
-                      onPressed: () => onPickDay(d),
-                    ),
-                  ),
-                ),
-            ],
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
+            child: TgTabs(
+              TgTabsProps(
+                label: 'Week',
+                expand: true,
+                tabs: [
+                  for (final d in days)
+                    '${dayName(d).substring(0, 1)} ${d.day}',
+                ],
+                semanticsLabels: [
+                  for (final d in days) '${dayName(d)} ${d.day}',
+                ],
+                selected: days.indexOf(day),
+                onSelect: (i) => onPickDay(days[i]),
+              ),
+            ),
           ),
         Expanded(
           child: TimeGrid(days: [day], range: dayRange, callbacks: callbacks),
