@@ -6,7 +6,8 @@ import '../components/components.dart';
 /// The text for an auth error code.
 String authErrorText(String code) => switch (code) {
   'invalid_credentials' => 'Wrong email or password.',
-  'locked' || 'rate_limited' => 'Too many tries. Wait 15 minutes.',
+  'locked' => 'Too many tries. Wait 15 minutes.',
+  'rate_limited' => 'Too many tries. Wait a minute.',
   'invalid_code' => 'Wrong code.',
   'mfa_invalid' => 'The login took too long. Start again.',
   'setup_incomplete' => 'Finish the invite first.',

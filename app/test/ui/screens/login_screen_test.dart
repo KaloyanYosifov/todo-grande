@@ -71,4 +71,10 @@ void main() {
     await fill(tester);
     expect(find.text('Too many tries. Wait 15 minutes.'), findsOneWidget);
   });
+
+  testWidgets('the IP rate limit asks for a short wait', (tester) async {
+    await pumpLogin(tester, (_) async => reply({'error': 'rate_limited'}, 429));
+    await fill(tester);
+    expect(find.text('Too many tries. Wait a minute.'), findsOneWidget);
+  });
 }

@@ -59,8 +59,11 @@ Future<void> startApp(SecureStore store, {AppConfig? config, String? dbPath}) as
 
   // The sync runs while a user is logged in. A logout or a revoked session
   // deletes the local data.
-  Future<void> follow() async {
-    switch (auth.status.value) {
+  Future<void> follow(AuthStatus status) async {
+    // The connector caches the PowerSync token. A token of the last user
+    // downloads that user's data again.
+    connector.invalidateCredentials();
+    switch (status) {
       case AuthStatus.loggedIn:
         await connectSync(ps, connector);
       case AuthStatus.loggedOut:
@@ -70,11 +73,19 @@ Future<void> startApp(SecureStore store, {AppConfig? config, String? dbPath}) as
     }
   }
 
-  auth.status.addListener(() => unawaited(follow()));
+  // The steps run one after another, so that the clear of a logout ends
+  // before the connect of the next login starts.
+  var steps = Future<void>.value();
+  void queueFollow() {
+    final status = auth.status.value;
+    steps = steps.then((_) => follow(status)).catchError((Object _) {});
+  }
+
+  auth.status.addListener(queueFollow);
   if (session.hasUser) {
     // Offline the refresh fails and the app opens with the local data.
     unawaited(auth.refresh().then((_) {}, onError: (_) {}));
-    unawaited(follow());
+    queueFollow();
   }
 
   String? userId() => session.userId;

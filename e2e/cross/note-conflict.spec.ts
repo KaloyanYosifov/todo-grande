@@ -50,12 +50,12 @@ test('offline edits in two places keep both versions', async ({ browser }) => {
   await waitSynced(b);
 
   // The conflict alert shows for both members, so take the first page that shows it.
+  // The alert text can be its own node or part of a group label.
+  const alert = (p: Page) => p.getByText('Edited in 2 places').or(p.getByLabel(/Edited in 2 places/));
   await expect
-    .poll(async () => (await a.getByText('Edited in 2 places').count()) + (await b.getByText('Edited in 2 places').count()), {
-      timeout: 20_000,
-    })
+    .poll(async () => (await alert(a).count()) + (await alert(b).count()), { timeout: 20_000 })
     .toBeGreaterThan(0);
-  const page = (await a.getByText('Edited in 2 places').count()) > 0 ? a : b;
+  const page = (await alert(a).count()) > 0 ? a : b;
   await tap(button(page, 'Keep mine'));
   const mine = page === a ? 'edit of Ada' : 'edit of Ben';
   await expect(a.getByText(mine)).toBeVisible({ timeout: 20_000 });

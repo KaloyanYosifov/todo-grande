@@ -73,6 +73,23 @@ void main() {
     expect(dashed, findsOneWidget);
   });
 
+  testWidgets('TgPage keeps the title below the status bar', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(top: 47);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: paperLightTheme(),
+        home: const TgKitScope(
+          kit: PaperKit(),
+          child: TgPage(TgPageProps(title: 'Today', body: SizedBox())),
+        ),
+      ),
+    );
+    expect(tester.getTopLeft(find.text('Today')).dy, greaterThanOrEqualTo(47));
+  });
+
   testWidgets('TgButton with onPressed null is disabled', (tester) async {
     await pumpPaper(tester, const TgButton(TgButtonProps(label: 'Save', onPressed: null)));
     final button = tester.widget<ButtonStyleButton>(find.byWidgetPredicate((w) => w is ButtonStyleButton));

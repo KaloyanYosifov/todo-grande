@@ -4,7 +4,7 @@ E2E_COMPOSE := docker compose -f $(COMPOSE_FILE) -f deploy/compose/docker-compos
 IOS_SIMULATOR ?= iPhone 17e
 E2E_DEFINES := --dart-define=API_URL=http://localhost:28080 --dart-define=POWERSYNC_URL=http://localhost:28081
 
-.PHONY: generate check-generated generate-app test-api test-app test stack-up stack-down e2e-stack-up e2e-stack-down e2e-web e2e-macos e2e-ios
+.PHONY: generate check-generated generate-app test-api test-app test stack-up stack-down e2e-stack-up e2e-stack-down e2e-web e2e-macos e2e-ios e2e-maestro
 
 generate:
 	npm --prefix schema ci --no-audit --no-fund --silent
@@ -55,3 +55,11 @@ e2e-macos: e2e-stack-up
 
 e2e-ios: e2e-stack-up
 	@$(E2E_INVITE); cd app && flutter test integration_test -d "$(IOS_SIMULATOR)" $(E2E_DEFINES) $$defines
+
+# Builds the iOS app for the e2e stack and runs the Maestro flows on the simulator.
+e2e-maestro: e2e-stack-up
+	cd app && flutter build ios --simulator --debug $(E2E_DEFINES)
+	xcrun simctl boot "$(IOS_SIMULATOR)" 2>/dev/null || true
+	xcrun simctl install "$(IOS_SIMULATOR)" app/build/ios/iphonesimulator/Runner.app
+	@args=$$(cd e2e && node maestro/new-user.mjs Maestro) || exit 1; \
+		cd e2e/maestro && maestro test $$args smoke.yaml

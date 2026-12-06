@@ -22,10 +22,11 @@ class ListsRepo {
   final String? Function() userId;
   final DateTime Function() _now;
 
-  /// The lists, Inbox first, then by name.
+  /// The lists, Inbox first, then by name. Only the user's own Inbox shows,
+  /// so that the Inbox of a former user on this device never gets new tasks.
   Stream<List<ListRow>> watchLists() =>
       (db.select(db.listsTable)
-            ..where((l) => l.deletedAt.isNull())
+            ..where((l) => l.deletedAt.isNull() & (l.isInbox.not() | l.ownerId.equals(userId() ?? '')))
             ..orderBy([(l) => OrderingTerm.desc(l.isInbox), (l) => OrderingTerm(expression: l.name)]))
           .watch();
 

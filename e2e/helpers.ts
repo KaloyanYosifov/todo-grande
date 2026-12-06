@@ -52,11 +52,21 @@ export async function totp(secret: string): Promise<string> {
 }
 
 async function post(path: string, body: unknown): Promise<Record<string, unknown>> {
-  const response = await fetch(`${baseURL}${path}`, {
+  // The api allows 10 auth calls per minute and IP, and all e2e calls come
+  // from one IP. A slot frees every 6 s.
+  let response = await fetch(`${baseURL}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Client': 'native' },
     body: JSON.stringify(body),
   });
+  for (let attempt = 1; response.status === 429 && attempt <= 10; attempt++) {
+    await new Promise((r) => setTimeout(r, 7_000));
+    response = await fetch(`${baseURL}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Client': 'native' },
+      body: JSON.stringify(body),
+    });
+  }
   if (!response.ok) throw new Error(`${path}: ${response.status} ${await response.text()}`);
   return (await response.json()) as Record<string, unknown>;
 }
@@ -115,6 +125,18 @@ export async function open(page: Page, path: string) {
   await enableSemantics(page);
 }
 
+/** Taps [locator], and taps again while the login screen shows the IP rate limit. */
+async function tapPastRateLimit(page: Page, locator: Locator) {
+  const limited = page.getByText('Too many tries. Wait a minute.');
+  await tap(locator);
+  for (let attempt = 1; attempt <= 10; attempt++) {
+    await page.waitForTimeout(1_000);
+    if (!(await limited.isVisible())) return;
+    await page.waitForTimeout(7_000);
+    await tap(locator);
+  }
+}
+
 /** Logs in through the login screen with the TOTP step. */
 export async function logIn(page: Page, user: User) {
   await open(page, '/login');
@@ -124,10 +146,10 @@ export async function logIn(page: Page, user: User) {
   if (await quickAdd.isVisible()) return;
   await typeInto(page, 'Email', user.email);
   await typeInto(page, 'Password', user.password);
-  await tap(login);
+  await tapPastRateLimit(page, login);
   await expect(page.getByRole('textbox', { name: 'Code' })).toBeVisible({ timeout: 15_000 });
   await typeInto(page, 'Code', await totp(user.secret));
-  await tap(button(page, 'Verify'));
+  await tapPastRateLimit(page, button(page, 'Verify'));
   await expect(quickAdd).toBeVisible({ timeout: 30_000 });
 }
 

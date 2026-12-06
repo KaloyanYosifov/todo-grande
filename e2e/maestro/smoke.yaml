@@ -1,0 +1,68 @@
+# Smoke test of the iOS app against the e2e stack.
+# Run: make e2e-maestro (it invites a new user and passes EMAIL, PASSWORD and SECRET).
+appId: com.kyosifov.todoGrande
+---
+- launchApp:
+    clearState: true
+# clearState keeps the iOS keychain, so the last session can still be there.
+- extendedWaitUntil:
+    visible: "Email|Quick add"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Quick add"
+    commands:
+      - tapOn: "Settings"
+      - tapOn: "Log out"
+      - extendedWaitUntil:
+          visible: "Email"
+          timeout: 20000
+- tapOn: "Email"
+- inputText: ${EMAIL}
+- tapOn: "Password"
+- inputText: ${PASSWORD}
+- tapOn: "Log in"
+- extendedWaitUntil:
+    visible: "Code"
+    timeout: 20000
+- runScript:
+    file: totp.js
+    env:
+      SECRET: ${SECRET}
+- tapOn: "Code"
+- inputText: ${output.code}
+- tapOn: "Verify"
+- extendedWaitUntil:
+    visible: "Quick add"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: ".*0 pending"
+    timeout: 30000
+- takeScreenshot: maestro-today-empty
+
+# A task from quick add shows in Today.
+- tapOn: "Quick add"
+- inputText: "Dentist 15:00"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "Open Dentist.*"
+    timeout: 10000
+- takeScreenshot: maestro-today-task
+
+# The task sheet opens and saves.
+- tapOn:
+    text: "Open Dentist.*"
+- extendedWaitUntil:
+    visible: "Save task"
+    timeout: 10000
+- takeScreenshot: maestro-task-sheet
+- tapOn: "Save task"
+
+# Tick the task.
+- tapOn: "Done: Dentist"
+- takeScreenshot: maestro-today-done
+
+# All writes reach the server.
+- extendedWaitUntil:
+    visible: "Synced.*0 pending"
+    timeout: 30000
