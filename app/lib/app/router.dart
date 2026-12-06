@@ -5,6 +5,8 @@ import '../data/auth/auth_client.dart';
 import '../ui/components/components.dart';
 import '../ui/screens/invite_screen.dart';
 import '../ui/screens/login_screen.dart';
+import '../ui/screens/note_screen.dart';
+import '../ui/screens/notes_screen.dart';
 import '../ui/screens/today_screen.dart';
 import '../ui/shell.dart';
 import 'app_scope.dart';
@@ -69,8 +71,19 @@ GoRouter buildRouter(AppServices s, {String initialLocation = Routes.today}) => 
         GoRoute(path: Routes.calendar, builder: (_, _) => const _Pending('Calendar', 'calendar')),
         GoRoute(
           path: Routes.notes,
-          builder: (_, _) => const _Pending('Notes', 'notes'),
-          routes: [GoRoute(path: ':id', builder: (_, s) => _Pending('Note', 'note-${s.pathParameters['id']}'))],
+          // ?tag=travel filters by a tag. ?new=1 makes a new note.
+          builder: (_, state) => NotesScreen(
+            key: ValueKey('notes-${state.uri.query}'),
+            tag: state.uri.queryParameters['tag'],
+            createNew: state.uri.queryParameters['new'] == '1',
+          ),
+          routes: [
+            GoRoute(
+              path: ':id',
+              builder: (_, state) =>
+                  NoteScreen(noteId: state.pathParameters['id']!, edit: state.uri.queryParameters['edit'] == '1'),
+            ),
+          ],
         ),
         GoRoute(path: Routes.lists, builder: (_, _) => const _Pending('Lists', 'lists')),
         GoRoute(path: Routes.settings, builder: (_, _) => const _Pending('Settings', 'settings')),

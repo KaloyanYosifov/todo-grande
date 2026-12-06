@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../data/api/google_api.dart';
+import '../data/api/notes_api.dart';
 import '../data/auth/auth_client.dart';
 import '../data/repos/calendar_repo.dart';
 import '../data/repos/lists_repo.dart';
@@ -23,6 +24,7 @@ class AppServices {
     required this.settings,
     required this.syncState,
     required this.google,
+    required this.notesApi,
     required this.userId,
     DateTime Function()? now,
   }) : now = now ?? DateTime.now;
@@ -36,6 +38,7 @@ class AppServices {
   final SettingsRepo settings;
   final ValueListenable<SyncState> syncState;
   final GoogleApi google;
+  final NotesApi notesApi;
   final String? Function() userId;
   final DateTime Function() now;
 }

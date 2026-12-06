@@ -9,6 +9,7 @@ import 'package:todo_grande/app/app_scope.dart';
 import 'package:todo_grande/app/config.dart';
 import 'package:todo_grande/app/router.dart';
 import 'package:todo_grande/data/api/google_api.dart';
+import 'package:todo_grande/data/api/notes_api.dart';
 import 'package:todo_grande/data/auth/auth_client.dart';
 import 'package:todo_grande/data/auth/session.dart';
 import 'package:todo_grande/data/db/app_database.dart';
@@ -353,6 +354,14 @@ class FakeGoogleApi extends Fake implements GoogleApi {
   Future<void> retryTask(String taskId) async => retried.add(taskId);
 }
 
+class FakeNotesApi extends Fake implements NotesApi {
+  final resolved = <(String, String, bool)>[];
+
+  @override
+  Future<void> resolveConflict(String noteId, String conflictId, {required bool keepMine}) async =>
+      resolved.add((noteId, conflictId, keepMine));
+}
+
 /// The app with fake repositories, a fake sync state and a fixed clock.
 class Harness {
   Harness._(
@@ -363,6 +372,7 @@ class Harness {
     this.calendar,
     this.settings,
     this.google,
+    this.notesApi,
     this.sync,
     this.requests,
   );
@@ -390,6 +400,7 @@ class Harness {
     final calendar = FakeCalendarRepo();
     final settings = FakeSettingsRepo();
     final google = FakeGoogleApi();
+    final notesApi = FakeNotesApi();
     final sync = ValueNotifier(const SyncState('Synced just now · 0 pending', TgSyncKind.synced));
     final services = AppServices(
       config: auth.config,
@@ -401,10 +412,11 @@ class Harness {
       settings: settings,
       syncState: sync,
       google: google,
+      notesApi: notesApi,
       userId: () => session.userId,
       now: () => testNow,
     );
-    return Harness._(services, tasks, lists, notes, calendar, settings, google, sync, requests);
+    return Harness._(services, tasks, lists, notes, calendar, settings, google, notesApi, sync, requests);
   }
 
   final AppServices services;
@@ -414,6 +426,7 @@ class Harness {
   final FakeCalendarRepo calendar;
   final FakeSettingsRepo settings;
   final FakeGoogleApi google;
+  final FakeNotesApi notesApi;
   final ValueNotifier<SyncState> sync;
   final List<http.Request> requests;
 

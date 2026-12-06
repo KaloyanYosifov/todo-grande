@@ -8,6 +8,7 @@ import 'app/app_scope.dart';
 import 'app/config.dart';
 import 'app/router.dart';
 import 'data/api/google_api.dart';
+import 'data/api/notes_api.dart';
 import 'data/auth/auth_client.dart';
 import 'data/auth/platform_store.dart';
 import 'data/auth/session.dart';
@@ -80,6 +81,7 @@ Future<void> startApp(SecureStore store) async {
     settings: SettingsRepo(db, userId: userId),
     syncState: sync.state,
     google: GoogleApi(auth),
+    notesApi: NotesApi(auth),
     userId: userId,
   );
   runApp(appRoot(services, buildRouter(services)));

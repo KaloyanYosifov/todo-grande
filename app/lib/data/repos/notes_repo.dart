@@ -99,6 +99,9 @@ class NotesRepo {
         NotesTableCompanion(
           bodyMd: Value(body),
           baseVersion: Value(baseVersion),
+          // The server owns the version. The local copy moves on, so that the
+          // next save offline starts from this one and is no conflict.
+          version: baseVersion == null ? const Value.absent() : Value(baseVersion + 1),
           title: title == null ? const Value.absent() : Value(title),
           updatedAt: Value(nowIso(_now())),
         ),
