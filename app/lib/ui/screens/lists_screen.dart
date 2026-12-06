@@ -1,0 +1,306 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../app/app_scope.dart';
+import '../../data/api/google_api.dart' show ApiException;
+import '../../data/db/app_database.dart';
+import '../../data/repos/lists_repo.dart';
+import '../components/components.dart';
+import '../shell.dart';
+import 'task_sheet.dart' show confirm;
+
+String joinErrorText(String code) => switch (code) {
+  'invite_used' => 'This code was already used.',
+  'invite_expired' => 'This code expired. Ask for a new one.',
+  'invite_invalid' => 'This code is not valid.',
+  'rate_limited' => 'Too many tries. Wait a minute.',
+  _ => 'The code did not work. Try again.',
+};
+
+/// The lists: create, rename, delete, share, join, and the members.
+class ListsScreen extends StatefulWidget {
+  const ListsScreen({super.key});
+
+  @override
+  State<ListsScreen> createState() => _ListsScreenState();
+}
+
+class _ListsScreenState extends State<ListsScreen> {
+  final _name = TextEditingController();
+  final _code = TextEditingController();
+  String? _error;
+  Stream<List<ListRow>>? _lists;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _lists ??= AppScope.of(context).lists.watchLists();
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _api(Future<void> Function() action, {String Function(String code)? message}) async {
+    try {
+      await action();
+      if (mounted) setState(() => _error = null);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = message?.call(e.code) ?? 'The server did not accept this ($e).');
+    } on Object {
+      if (mounted) setState(() => _error = 'The server cannot be reached. Try again.');
+    }
+  }
+
+  Future<void> _rename(ListRow list) async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => _RenameDialog(name: list.name),
+    );
+    if (name != null && name.isNotEmpty && mounted) await AppScope.of(context).lists.rename(list.id, name);
+  }
+
+  Future<void> _share(ListRow list) => _api(() async {
+    final invite = await AppScope.of(context).listsApi.createInvite(list.id);
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialog) => Dialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        child: TgSheet(
+          TgSheetProps(
+            title: 'Share ${list.name}',
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Give this code to the person who joins. It works once.'),
+                  const SizedBox(height: 8),
+                  SelectableText(invite.code, style: const TextStyle(fontFamily: 'DroidSansMono', fontSize: 22)),
+                ],
+              ),
+            ),
+            actions: [
+              TgButton(
+                TgButtonProps(
+                  label: 'Copy',
+                  semanticsLabel: 'Copy code',
+                  variant: TgButtonVariant.secondary,
+                  onPressed: () => Clipboard.setData(ClipboardData(text: invite.code)),
+                ),
+              ),
+              TgButton(TgButtonProps(label: 'Done', onPressed: () => Navigator.of(dialog).pop())),
+            ],
+          ),
+        ),
+      ),
+    );
+  });
+
+  Widget _list(AppServices s, ListRow list) => StreamBuilder<List<Member>>(
+    stream: s.lists.watchMembers(list.id),
+    builder: (context, snap) {
+      final members = snap.data ?? const <Member>[];
+      final me = s.userId();
+      // The member role is the truth. Before the members sync, the owner id decides.
+      final iOwn = members.isEmpty ? list.ownerId == me : members.any((m) => m.userId == me && m.isOwner);
+      return TgGroup(
+        TgGroupProps(
+          title: list.name,
+          children: [
+            for (final m in members)
+              TgItemRow(
+                TgItemRowProps(
+                  title: m.name,
+                  subtitle: m.isOwner ? 'owner' : 'member',
+                  actions: [
+                    if (iOwn && m.userId != me && !list.isInbox)
+                      TgButton(
+                        TgButtonProps(
+                          label: 'Remove',
+                          semanticsLabel: 'Remove ${m.name}',
+                          variant: TgButtonVariant.text,
+                          onPressed: () async {
+                            if (await confirm(context, 'Remove ${m.name} from ${list.name}?', action: 'Remove')) {
+                              await _api(() => s.listsApi.removeMember(list.id, m.userId));
+                            }
+                          },
+                        ),
+                      ),
+                    if (!iOwn && m.userId == me)
+                      TgButton(
+                        TgButtonProps(
+                          label: 'Leave',
+                          semanticsLabel: 'Leave ${list.name}',
+                          variant: TgButtonVariant.text,
+                          onPressed: () async {
+                            if (await confirm(context, 'Leave ${list.name}?', action: 'Leave')) {
+                              await _api(() => s.listsApi.removeMember(list.id, m.userId));
+                            }
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  if (iOwn)
+                    TgButton(
+                      TgButtonProps(
+                        label: 'Rename',
+                        semanticsLabel: 'Rename ${list.name}',
+                        variant: TgButtonVariant.text,
+                        onPressed: () => _rename(list),
+                      ),
+                    ),
+                  if (iOwn && !list.isInbox)
+                    TgButton(
+                      TgButtonProps(
+                        label: 'Share',
+                        semanticsLabel: 'Share ${list.name}',
+                        variant: TgButtonVariant.secondary,
+                        onPressed: () => _share(list),
+                      ),
+                    ),
+                  if (iOwn && !list.isInbox)
+                    TgButton(
+                      TgButtonProps(
+                        label: 'Delete',
+                        semanticsLabel: 'Delete ${list.name}',
+                        variant: TgButtonVariant.text,
+                        onPressed: () async {
+                          if (await confirm(context, 'Delete this list?')) await s.lists.delete(list.id);
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    return TgPage(
+      TgPageProps(
+        title: 'Lists',
+        header: const PhoneSyncLabel(),
+        body: StreamBuilder<List<ListRow>>(
+          stream: _lists,
+          builder: (context, snap) => ListView(
+            children: [
+              if (_error != null) TgAlert(TgAlertProps(message: _error!, tone: TgTone.danger)),
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TgTextField(TgTextFieldProps(label: 'New list', controller: _name)),
+                    ),
+                    const SizedBox(width: 8),
+                    TgButton(
+                      TgButtonProps(
+                        label: 'Create',
+                        semanticsLabel: 'Create list',
+                        onPressed: () async {
+                          final name = _name.text.trim();
+                          if (name.isEmpty) return;
+                          await s.lists.create(name);
+                          _name.clear();
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TgTextField(TgTextFieldProps(label: 'Invite code', controller: _code)),
+                    ),
+                    const SizedBox(width: 8),
+                    TgButton(
+                      TgButtonProps(
+                        label: 'Join',
+                        semanticsLabel: 'Join a list',
+                        variant: TgButtonVariant.secondary,
+                        onPressed: () => _api(() async {
+                          await s.listsApi.join(_code.text.trim());
+                          _code.clear();
+                        }, message: joinErrorText),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              for (final list in snap.data ?? const <ListRow>[]) _list(s, list),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Asks for a new list name. It owns its controller, so the controller lives
+/// until the close animation ends.
+class _RenameDialog extends StatefulWidget {
+  const _RenameDialog({required this.name});
+
+  final String name;
+
+  @override
+  State<_RenameDialog> createState() => _RenameDialogState();
+}
+
+class _RenameDialogState extends State<_RenameDialog> {
+  late final _controller = TextEditingController(text: widget.name);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+    backgroundColor: Colors.transparent,
+    elevation: 0,
+    child: TgSheet(
+      TgSheetProps(
+        title: 'Rename list',
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: TgTextField(TgTextFieldProps(label: 'Name', controller: _controller, autofocus: true)),
+        ),
+        actions: [
+          TgButton(
+            TgButtonProps(label: 'Cancel', variant: TgButtonVariant.text, onPressed: () => Navigator.of(context).pop()),
+          ),
+          TgButton(
+            TgButtonProps(
+              label: 'Save',
+              semanticsLabel: 'Save name',
+              onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}

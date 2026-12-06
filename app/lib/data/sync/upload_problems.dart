@@ -50,7 +50,13 @@ abstract interface class ProblemSink {
   Future<void> add(UploadProblem p);
 }
 
-class UploadProblems implements ProblemSink {
+/// The stored problems, for the sync problems screen.
+abstract interface class ProblemStore {
+  Stream<List<UploadProblem>> watch();
+  Future<void> remove(String id);
+}
+
+class UploadProblems implements ProblemSink, ProblemStore {
   UploadProblems(this.db);
 
   final PowerSyncDatabase db;
@@ -71,6 +77,7 @@ class UploadProblems implements ProblemSink {
     ],
   );
 
+  @override
   Stream<List<UploadProblem>> watch() => db
       .watch('SELECT * FROM upload_problems ORDER BY created_at')
       .map((rows) => [for (final r in rows) UploadProblem.fromRow(r)]);
@@ -78,5 +85,6 @@ class UploadProblems implements ProblemSink {
   Stream<int> watchCount() =>
       db.watch('SELECT count(*) AS n FROM upload_problems').map((rows) => rows.first['n'] as int);
 
+  @override
   Future<void> remove(String id) => db.execute('DELETE FROM upload_problems WHERE id = ?', [id]);
 }

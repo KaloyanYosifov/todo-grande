@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../data/api/google_api.dart';
+import '../data/api/lists_api.dart';
 import '../data/api/notes_api.dart';
 import '../data/auth/auth_client.dart';
 import '../data/repos/calendar_repo.dart';
@@ -10,6 +11,7 @@ import '../data/repos/notes_repo.dart';
 import '../data/repos/settings_repo.dart';
 import '../data/repos/tasks_repo.dart';
 import '../data/sync/sync_state.dart';
+import '../data/sync/upload_problems.dart';
 import 'config.dart';
 
 /// The services of the app. Tests build it with fakes.
@@ -25,6 +27,9 @@ class AppServices {
     required this.syncState,
     required this.google,
     required this.notesApi,
+    required this.listsApi,
+    required this.problems,
+    required this.openUrl,
     required this.userId,
     DateTime Function()? now,
   }) : now = now ?? DateTime.now;
@@ -39,6 +44,11 @@ class AppServices {
   final ValueListenable<SyncState> syncState;
   final GoogleApi google;
   final NotesApi notesApi;
+  final ListsApi listsApi;
+  final ProblemStore problems;
+
+  /// Opens a URL: a new app on native, the same tab on the web.
+  final Future<void> Function(Uri url) openUrl;
   final String? Function() userId;
   final DateTime Function() now;
 }

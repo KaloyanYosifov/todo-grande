@@ -30,6 +30,6 @@ void main() {
     await h.pump(tester, width: 1280);
     await tester.tap(find.bySemanticsLabel('Settings').first);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('page-settings')), findsOneWidget);
+    expect(find.bySemanticsLabel('Connect Google'), findsOneWidget);
   });
 }

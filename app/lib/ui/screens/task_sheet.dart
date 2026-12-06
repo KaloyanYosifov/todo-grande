@@ -10,21 +10,24 @@ import '../../data/repos/tasks_repo.dart';
 import '../components/components.dart';
 
 /// Opens the task sheet: a dialog on a wide screen, a bottom sheet on a
-/// phone. With no [taskId] it makes a new task from [draft].
-Future<void> showTaskSheet(BuildContext context, {String? taskId, TaskDraft? draft}) {
+/// phone. With no [taskId] it makes a new task from [draft]. It returns true
+/// after a save.
+Future<bool> showTaskSheet(BuildContext context, {String? taskId, TaskDraft? draft}) async {
   final sheet = TaskSheet(taskId: taskId, draft: draft);
   if (MediaQuery.sizeOf(context).width < 840) {
-    return showModalBottomSheet<void>(
+    final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => Padding(padding: MediaQuery.viewInsetsOf(context), child: sheet),
     );
+    return saved ?? false;
   }
-  return showDialog<void>(
+  final saved = await showDialog<bool>(
     context: context,
     builder: (_) => Dialog(backgroundColor: Colors.transparent, elevation: 0, child: sheet),
   );
+  return saved ?? false;
 }
 
 /// Asks before a destructive action. It returns true for yes.
@@ -177,7 +180,7 @@ class _TaskSheetState extends State<TaskSheet> {
         ),
       );
     }
-    if (mounted) Navigator.of(context).pop();
+    if (mounted) Navigator.of(context).pop(true);
   }
 
   Future<void> _delete() async {

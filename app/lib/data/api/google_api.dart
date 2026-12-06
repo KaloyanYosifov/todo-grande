@@ -35,6 +35,13 @@ class GoogleApi {
 
   final AuthClient auth;
 
+  /// Starts the OAuth flow and returns the Google page to open.
+  Future<Uri> connect() async => Uri.parse((await apiCall(auth, 'POST', '/api/google/connect'))['url'] as String);
+
+  Future<void> disconnect() => apiCall(auth, 'POST', '/api/google/disconnect');
+
+  Future<void> syncNow() => apiCall(auth, 'POST', '/api/google/sync-now');
+
   /// Pushes the task to Google again after an error.
   Future<void> retryTask(String taskId) => apiCall(auth, 'POST', '/api/tasks/$taskId/google-retry');
 }

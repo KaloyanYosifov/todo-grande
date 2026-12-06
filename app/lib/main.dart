@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'app/app_scope.dart';
 import 'app/config.dart';
 import 'app/router.dart';
 import 'data/api/google_api.dart';
+import 'data/api/lists_api.dart';
 import 'data/api/notes_api.dart';
 import 'data/auth/auth_client.dart';
 import 'data/auth/platform_store.dart';
@@ -25,6 +28,7 @@ import 'data/sync/upload_problems.dart';
 import 'ui/kit/paper/paper_kit.dart';
 import 'ui/kit/paper/paper_theme.dart';
 import 'ui/kit/tg_kit_scope.dart';
+import 'ui/screens/settings_screen.dart' show applyDeviceTimeZone;
 
 Future<void> main() => startApp(platformStore());
 
@@ -82,8 +86,25 @@ Future<void> startApp(SecureStore store) async {
     syncState: sync.state,
     google: GoogleApi(auth),
     notesApi: NotesApi(auth),
+    listsApi: ListsApi(auth),
+    problems: problems,
+    // The web app opens Google in the same tab. The callback comes back to it.
+    openUrl: (url) => launchUrl(url, webOnlyWindowName: '_self'),
     userId: userId,
   );
+  // On the first start after a login, the settings get the device time zone.
+  Future<void> timeZone() async {
+    if (auth.status.value != AuthStatus.loggedIn) return;
+    await services.settings.watchSettings().firstWhere((row) => row != null);
+    await applyDeviceTimeZone(
+      services.settings,
+      () async => (await FlutterTimezone.getLocalTimezone()).identifier,
+      store,
+    );
+  }
+
+  auth.status.addListener(() => unawaited(timeZone().catchError((_) {})));
+  unawaited(timeZone().catchError((_) {}));
   runApp(appRoot(services, buildRouter(services)));
 }
 

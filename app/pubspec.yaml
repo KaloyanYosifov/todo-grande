@@ -19,6 +19,8 @@ dependencies:
   path_provider: ^2.1.6
   web: ^1.1.2
   uuid: ^4.6.0
+  flutter_timezone: ^5.1.1
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

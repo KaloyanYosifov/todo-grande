@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../data/auth/auth_client.dart';
-import '../ui/components/components.dart';
 import '../ui/screens/calendar_screen.dart';
 import '../ui/screens/invite_screen.dart';
+import '../ui/screens/lists_screen.dart';
 import '../ui/screens/login_screen.dart';
 import '../ui/screens/note_screen.dart';
 import '../ui/screens/notes_screen.dart';
+import '../ui/screens/settings_screen.dart';
+import '../ui/screens/sync_problems_screen.dart';
 import '../ui/screens/today_screen.dart';
 import '../ui/shell.dart';
 import 'app_scope.dart';
@@ -25,20 +27,6 @@ abstract final class Routes {
   static const syncProblems = '/sync-problems';
   static String note(String id) => '/notes/$id';
   static String task(String id) => '/task/$id';
-}
-
-/// A screen that a later task replaces.
-class _Pending extends StatelessWidget {
-  const _Pending(this.title, this.name);
-
-  final String title;
-  final String name;
-
-  @override
-  Widget build(BuildContext context) => KeyedSubtree(
-    key: ValueKey('page-$name'),
-    child: TgPage(TgPageProps(title: title, header: const PhoneSyncLabel(), body: const SizedBox.shrink())),
-  );
 }
 
 GoRouter buildRouter(AppServices s, {String initialLocation = Routes.today}) => GoRouter(
@@ -90,9 +78,19 @@ GoRouter buildRouter(AppServices s, {String initialLocation = Routes.today}) => 
             ),
           ],
         ),
-        GoRoute(path: Routes.lists, builder: (_, _) => const _Pending('Lists', 'lists')),
-        GoRoute(path: Routes.settings, builder: (_, _) => const _Pending('Settings', 'settings')),
-        GoRoute(path: Routes.syncProblems, builder: (_, _) => const _Pending('Sync problems', 'sync-problems')),
+        GoRoute(path: Routes.lists, builder: (_, _) => const ListsScreen()),
+        GoRoute(
+          path: Routes.settings,
+          // ?google=connected or ?google=error&reason=... after the Google consent page.
+          builder: (_, state) => KeyedSubtree(
+            key: ValueKey('page-settings-${state.uri.query}'),
+            child: SettingsScreen(
+              googleResult: state.uri.queryParameters['google'],
+              googleReason: state.uri.queryParameters['reason'],
+            ),
+          ),
+        ),
+        GoRoute(path: Routes.syncProblems, builder: (_, _) => const SyncProblemsScreen()),
         // The task sheet opens over Today.
         GoRoute(
           path: '/task/:id',

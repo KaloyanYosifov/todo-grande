@@ -9,6 +9,7 @@ import 'package:todo_grande/app/app_scope.dart';
 import 'package:todo_grande/app/config.dart';
 import 'package:todo_grande/app/router.dart';
 import 'package:todo_grande/data/api/google_api.dart';
+import 'package:todo_grande/data/api/lists_api.dart';
 import 'package:todo_grande/data/api/notes_api.dart';
 import 'package:todo_grande/data/auth/auth_client.dart';
 import 'package:todo_grande/data/auth/session.dart';
@@ -19,6 +20,7 @@ import 'package:todo_grande/data/repos/notes_repo.dart';
 import 'package:todo_grande/data/repos/settings_repo.dart';
 import 'package:todo_grande/data/repos/tasks_repo.dart';
 import 'package:todo_grande/data/sync/sync_state.dart';
+import 'package:todo_grande/data/sync/upload_problems.dart';
 import 'package:todo_grande/main.dart';
 import 'package:todo_grande/ui/kit/props.dart';
 
@@ -349,9 +351,59 @@ class FakeSettingsRepo extends Fake implements SettingsRepo {
 
 class FakeGoogleApi extends Fake implements GoogleApi {
   final retried = <String>[];
+  final calls = <String>[];
+  Uri connectUrl = Uri.parse('https://accounts.google.test/o/oauth2/v2/auth?state=s1');
 
   @override
   Future<void> retryTask(String taskId) async => retried.add(taskId);
+
+  @override
+  Future<Uri> connect() async {
+    calls.add('connect');
+    return connectUrl;
+  }
+
+  @override
+  Future<void> disconnect() async => calls.add('disconnect');
+
+  @override
+  Future<void> syncNow() async => calls.add('sync-now');
+}
+
+class FakeListsApi extends Fake implements ListsApi {
+  final calls = <String>[];
+  String? joinError;
+
+  @override
+  Future<Invite> createInvite(String listId) async {
+    calls.add('invite $listId');
+    return Invite(code: 'ABCD-1234', expiresAt: DateTime(2026, 12, 13));
+  }
+
+  @override
+  Future<String> join(String code) async {
+    calls.add('join $code');
+    final error = joinError;
+    if (error != null) throw ApiException(error, 410);
+    return 'us';
+  }
+
+  @override
+  Future<void> removeMember(String listId, String userId) async => calls.add('remove $listId $userId');
+}
+
+class FakeProblems extends Fake implements ProblemStore {
+  final problems = <UploadProblem>[];
+  final _changes = _Changes();
+
+  @override
+  Stream<List<UploadProblem>> watch() => _changes.watch(() => List.of(problems));
+
+  @override
+  Future<void> remove(String id) async {
+    problems.removeWhere((p) => p.id == id);
+    _changes.changed();
+  }
 }
 
 class FakeNotesApi extends Fake implements NotesApi {
@@ -401,6 +453,9 @@ class Harness {
     final settings = FakeSettingsRepo();
     final google = FakeGoogleApi();
     final notesApi = FakeNotesApi();
+    final listsApi = FakeListsApi();
+    final problems = FakeProblems();
+    final opened = <Uri>[];
     final sync = ValueNotifier(const SyncState('Synced just now · 0 pending', TgSyncKind.synced));
     final services = AppServices(
       config: auth.config,
@@ -413,10 +468,16 @@ class Harness {
       syncState: sync,
       google: google,
       notesApi: notesApi,
+      listsApi: listsApi,
+      problems: problems,
+      openUrl: (u) async => opened.add(u),
       userId: () => session.userId,
       now: () => testNow,
     );
-    return Harness._(services, tasks, lists, notes, calendar, settings, google, notesApi, sync, requests);
+    return Harness._(services, tasks, lists, notes, calendar, settings, google, notesApi, sync, requests)
+      ..listsApi = listsApi
+      ..problems = problems
+      ..opened = opened;
   }
 
   final AppServices services;
@@ -427,6 +488,9 @@ class Harness {
   final FakeSettingsRepo settings;
   final FakeGoogleApi google;
   final FakeNotesApi notesApi;
+  late final FakeListsApi listsApi;
+  late final FakeProblems problems;
+  late final List<Uri> opened;
   final ValueNotifier<SyncState> sync;
   final List<http.Request> requests;
 
