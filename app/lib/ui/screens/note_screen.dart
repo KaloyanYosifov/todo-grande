@@ -327,9 +327,19 @@ class _NoteScreenState extends State<NoteScreen> {
                             body: _editBody ?? note.bodyMd,
                             onSave: (title, body) =>
                                 _save(_editStart ?? note, title, body),
+                            onCancel: () => setState(() {
+                              _editing = false;
+                              _editStart = null;
+                              _editBody = null;
+                            }),
+                          )
+                        else if (note.bodyMd.trim().isEmpty)
+                          const TgEmpty(
+                            TgEmptyProps(message: 'This note is empty.'),
                           )
                         else
                           NoteView(
+                            now: s.now(),
                             body: note.bodyMd,
                             tasks: tasks,
                             memberNames: names,

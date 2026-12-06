@@ -76,7 +76,7 @@ void main() {
       final h = await seeded();
       await h.pump(tester, location: '/notes/n1');
       expect(find.text('Buy tickets'), findsOneWidget);
-      expect(find.text('2026-12-11 · Maria'), findsOneWidget);
+      expect(find.text('Fri 11 Dec · Maria'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('Done: Buy tickets'));
       await tester.pumpAndSettle();
       expect(h.tasks.rows.single.doneAt, isNotNull);
@@ -199,6 +199,19 @@ void main() {
       expect(h.notes.saves.single.body, 'my text');
     },
   );
+
+  testWidgets('Cancel leaves the editor and saves nothing', (tester) async {
+    final h = await seeded();
+    await h.pump(tester, location: '/notes/n1');
+    await tester.tap(find.bySemanticsLabel('Edit note'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('note-editor')), 'draft');
+    await tester.tap(find.bySemanticsLabel('Cancel edit'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('note-editor')), findsNothing);
+    expect(find.text('Buy tickets'), findsOneWidget);
+    expect(h.notes.saves, isEmpty);
+  });
 
   testWidgets("Today's note opens the daily note", (tester) async {
     final h = await seeded();

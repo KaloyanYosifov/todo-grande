@@ -27,7 +27,7 @@ Widget paperPage(BuildContext context, TgPageProps p) {
                 padding: const EdgeInsets.fromLTRB(
                   KSpace.s4,
                   KSpace.s4,
-                  KSpace.s2,
+                  KSpace.s4,
                   KSpace.s2,
                 ),
                 child: Row(

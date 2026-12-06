@@ -107,10 +107,8 @@ class _NotesScreenState extends State<NotesScreen> {
                       title: n.title,
                       subtitle: n.bodyMd
                           .split('\n')
-                          .firstWhere(
-                            (l) => l.trim().isNotEmpty,
-                            orElse: () => '',
-                          ),
+                          .where((l) => l.trim().isNotEmpty)
+                          .firstOrNull,
                       semanticsLabel: 'Open ${n.title}',
                       onTap: () => context.go(Routes.note(n.id)),
                     ),

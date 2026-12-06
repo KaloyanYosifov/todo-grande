@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/db/app_database.dart';
 import '../../domain/markdown.dart';
 import '../components/components.dart';
+import 'when_picker.dart' show describeWhen;
 
 /// Shows a note: headings, text with `[[links]]` and `#tags`, and the task
 /// lines as live checkboxes. The task record is the truth for each checkbox.
@@ -15,8 +16,10 @@ class NoteView extends StatelessWidget {
     required this.onToggle,
     required this.onLink,
     required this.onTag,
+    required this.now,
   });
 
+  final DateTime now;
   final String body;
   final Map<String, TaskRow> tasks;
   final Map<String, String> memberNames;
@@ -26,7 +29,7 @@ class NoteView extends StatelessWidget {
 
   Widget _taskLine(BuildContext context, TaskRow t) {
     final details = [
-      t.date,
+      if (t.date != null) describeWhen(t.date, t.time, now),
       if (t.assigneeId != null) memberNames[t.assigneeId] ?? 'Someone',
     ].whereType<String>();
     return TgItemRow(

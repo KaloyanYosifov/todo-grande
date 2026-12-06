@@ -9,11 +9,13 @@ class NoteEditor extends StatefulWidget {
     required this.title,
     required this.body,
     required this.onSave,
+    required this.onCancel,
   });
 
   final String title;
   final String body;
   final Future<void> Function(String title, String body) onSave;
+  final VoidCallback onCancel;
 
   @override
   State<NoteEditor> createState() => _NoteEditorState();
@@ -62,15 +64,26 @@ class _NoteEditorState extends State<NoteEditor> {
           ),
         ),
         const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TgButton(
-            TgButtonProps(
-              label: 'Save',
-              semanticsLabel: 'Save note',
-              onPressed: _saving ? null : _save,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            TgButton(
+              TgButtonProps(
+                label: 'Cancel',
+                semanticsLabel: 'Cancel edit',
+                variant: TgButtonVariant.text,
+                onPressed: _saving ? null : widget.onCancel,
+              ),
             ),
-          ),
+            const SizedBox(width: 8),
+            TgButton(
+              TgButtonProps(
+                label: 'Save',
+                semanticsLabel: 'Save note',
+                onPressed: _saving ? null : _save,
+              ),
+            ),
+          ],
         ),
       ],
     ),
