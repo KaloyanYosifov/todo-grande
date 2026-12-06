@@ -85,9 +85,11 @@ CREATE TABLE note_conflicts (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- The note_id keys of note_links and note_tags are deferred: the upload
+-- rules write the links and tags of a new note before the note row.
 CREATE TABLE note_links (
     id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    note_id    uuid NOT NULL REFERENCES notes (id) ON DELETE CASCADE,
+    note_id    uuid NOT NULL REFERENCES notes (id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
     list_id    uuid NOT NULL REFERENCES lists (id) ON DELETE CASCADE,
     to_title   text NOT NULL,
     to_note_id uuid REFERENCES notes (id) ON DELETE SET NULL
@@ -98,7 +100,7 @@ CREATE INDEX note_links_to_title_idx ON note_links (to_title);
 
 CREATE TABLE note_tags (
     id      uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-    note_id uuid NOT NULL REFERENCES notes (id) ON DELETE CASCADE,
+    note_id uuid NOT NULL REFERENCES notes (id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
     list_id uuid NOT NULL REFERENCES lists (id) ON DELETE CASCADE,
     tag     text NOT NULL,
     UNIQUE (note_id, tag)

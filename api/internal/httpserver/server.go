@@ -2,6 +2,8 @@
 package httpserver
 
 import (
+	"bytes"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 	"net/netip"
@@ -10,11 +12,14 @@ import (
 
 	"github.com/KaloyanYosifov/go-shares/auth"
 	"github.com/KaloyanYosifov/go-shares/httpx"
+	"github.com/KaloyanYosifov/go-shares/syncupload"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/KaloyanYosifov/todo-grande/api/internal/accounts"
 	"github.com/KaloyanYosifov/todo-grande/api/internal/config"
 	"github.com/KaloyanYosifov/todo-grande/api/internal/lists"
+	"github.com/KaloyanYosifov/todo-grande/api/internal/schema"
+	"github.com/KaloyanYosifov/todo-grande/api/internal/upload"
 )
 
 const maxBodyBytes = 1 << 20
@@ -60,6 +65,11 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool) *http.Serv
 	})
 	authHandlers.Register(mux)
 	lists.NewHandlers(pool, logger, clientIP).Register(mux, authHandlers.RequireUser)
+	mux.Handle("POST /api/sync/upload", authHandlers.RequireUser(countRejects(
+		syncupload.NewUploadHandler(pool, logger, upload.Registry(), syncupload.HandlerConfig{
+			MinSchemaVersion: schema.MinSupportedSchemaVersion,
+			ValidateUpload:   upload.ValidateUpload,
+		}))))
 
 	var handler http.Handler = mux
 	handler = limitBody(handler)
@@ -77,6 +87,47 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool) *http.Serv
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelWarn),
 	}
 }
+
+// countRejects counts the rejected ops of each upload answer in
+// todo_upload_rejects_total. It keeps a copy of the body of a 200 answer.
+func countRejects(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec := &bodyRecorder{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(rec, r)
+		if rec.status != http.StatusOK {
+			return
+		}
+		var body struct {
+			Rejected []struct {
+				Code string `json:"code"`
+			} `json:"rejected"`
+		}
+		if err := json.Unmarshal(rec.body.Bytes(), &body); err != nil {
+			return
+		}
+		for _, rej := range body.Rejected {
+			UploadRejects.Inc(rej.Code)
+		}
+	})
+}
+
+type bodyRecorder struct {
+	http.ResponseWriter
+	status int
+	body   bytes.Buffer
+}
+
+func (b *bodyRecorder) WriteHeader(code int) {
+	b.status = code
+	b.ResponseWriter.WriteHeader(code)
+}
+
+func (b *bodyRecorder) Write(p []byte) (int, error) {
+	b.body.Write(p)
+	return b.ResponseWriter.Write(p)
+}
+
+func (b *bodyRecorder) Unwrap() http.ResponseWriter { return b.ResponseWriter }
 
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
