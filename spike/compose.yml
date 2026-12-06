@@ -29,7 +29,7 @@ services:
       - gocache:/root/.cache
       - gomod:/go/pkg/mod
     ports:
-      - "47081:8081"
+      - "127.0.0.1:47081:8081"
     depends_on:
       postgres:
         condition: service_healthy
@@ -45,7 +45,7 @@ services:
       - ./powersync.yaml:/config/powersync.yaml:ro
       - ./sync-config.yaml:/config/sync-config.yaml:ro
     ports:
-      - "47080:8080"
+      - "127.0.0.1:47080:8080"
     depends_on:
       postgres:
         condition: service_healthy
