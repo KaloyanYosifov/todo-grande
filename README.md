@@ -28,7 +28,7 @@ Offline-first tasks and notes for two people, with shared lists and a two-way Go
 | `make test` | Runs `test-api` and `test-app` |
 | `make stack-up` | Builds and starts the local stack with Docker Compose, and waits until it is healthy |
 | `make stack-down` | Stops the local stack and deletes its volumes |
-| `make e2e-stack-up` | Starts the e2e stack: a second Compose project (`todo-grande-e2e`) with its own database, on the dev ports plus 10000 (api 28080, PowerSync 28081, fake Google 28099, web 28088) |
+| `make e2e-stack-up` | Starts the e2e stack: a second Compose project (`todo-grande-e2e`) with its own database, on its own ports (api 28080, PowerSync 28081, fake Google 28099, web 28088) |
 | `make e2e-stack-down` | Stops the e2e stack and deletes its volumes |
 | `make e2e-web` | Runs the Playwright web and cross-user suites against the e2e stack |
 | `make e2e-macos` | Runs the Flutter integration tests on macOS against the e2e stack |

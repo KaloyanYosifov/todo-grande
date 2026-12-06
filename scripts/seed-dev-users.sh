@@ -7,7 +7,7 @@
 set -euo pipefail
 
 password="devpassword"
-api_url="http://localhost:18080/api"
+api_url="http://localhost:17080/api"
 compose=(docker compose -f "$(cd "$(dirname "$0")/.." && pwd)/deploy/compose/docker-compose.yml")
 
 psql() {

@@ -505,13 +505,13 @@ Add the CSP needs that Task 1 recorded.
 The project name is `todo-grande`. Services:
 - `postgres:17` with `wal_level=logical`. The init script makes `powersync_repl` and `powersync_storage`, and the database `powersync_storage`.
 - `migrate`
-- `api`: port 18080, `env_file dev.env`
-- `fakegoogle`: port 18099
-- `powersync`: port 18081, JWKS `http://api:8080/api/.well-known/jwks.json`, audience `tg-powersync`, sync config path
-- `web`: port 18088
+- `api`: port 17080, `env_file dev.env`
+- `fakegoogle`: port 17099
+- `powersync`: port 17081, JWKS `http://api:8080/api/.well-known/jwks.json`, audience `tg-powersync`, sync config path
+- `web`: port 17088
 
 In `dev.env.example`:
-- `GOOGLE_AUTH_URL`, `GOOGLE_TOKEN_URL` and `GOOGLE_API_BASE` point at `http://localhost:18099`, so that the browser redirect works.
+- `GOOGLE_AUTH_URL`, `GOOGLE_TOKEN_URL` and `GOOGLE_API_BASE` point at `http://localhost:17099`, so that the browser redirect works.
 - The api reaches fakegoogle at `http://fakegoogle:8099`. The fake server returns the redirect with the public host.
 
 `scripts/seed-dev-users.sh` makes `you@example.com` and `partner@example.com` (password `devpassword`, TOTP off) through `tgapi admin` and the invite API, plus one shared list "Us".
@@ -522,7 +522,7 @@ In `dev.env.example`:
 
 - [ ] **Step 5: Verify**
 
-Run: `make stack-up && curl -s localhost:18080/healthz && curl -s localhost:18088/config.json && make stack-down`
+Run: `make stack-up && curl -s localhost:17080/healthz && curl -s localhost:17088/config.json && make stack-down`
 Expected: the health body, then the JSON config.
 
 ## Phase 2: Google Calendar on the server

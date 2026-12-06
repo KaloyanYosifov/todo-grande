@@ -50,7 +50,7 @@ services:
       # Run "DISABLE_TOTP=true make stack-up" to log in without TOTP.
       DISABLE_TOTP: ${DISABLE_TOTP:-false}
     ports:
-      - "127.0.0.1:18080:8080"
+      - "127.0.0.1:17080:8080"
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -62,9 +62,9 @@ services:
       target: fakegoogle
     environment:
       # The browser follows the redirects of the fake, so they use the host port.
-      PUBLIC_BASE: http://localhost:18099
+      PUBLIC_BASE: http://localhost:17099
     ports:
-      - "127.0.0.1:18099:8099"
+      - "127.0.0.1:17099:8099"
 
   powersync:
     build:
@@ -78,7 +78,7 @@ services:
     volumes:
       - ./powersync.yaml:/config/powersync.yaml:ro
     ports:
-      - "127.0.0.1:18081:8080"
+      - "127.0.0.1:17081:8080"
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -91,9 +91,9 @@ services:
       dockerfile: deploy/docker/web.Dockerfile
     environment:
       API_UPSTREAM: http://api:8080
-      POWERSYNC_URL: http://localhost:18081
-      POWERSYNC_WS_URL: ws://localhost:18081
+      POWERSYNC_URL: http://localhost:17081
+      POWERSYNC_WS_URL: ws://localhost:17081
     ports:
-      - "127.0.0.1:18088:8080"
+      - "127.0.0.1:17088:8080"
     depends_on:
       - api

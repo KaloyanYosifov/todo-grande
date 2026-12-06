@@ -9,7 +9,7 @@ The automated tests use the fake Google server. Do this check against the real G
 3. Put the test client ID and secret in `deploy/compose/dev.env` (git ignores this file):
    - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`: the test client.
    - Remove `GOOGLE_AUTH_URL`, `GOOGLE_TOKEN_URL` and `GOOGLE_API_BASE`, so that the api uses the real Google endpoints.
-   - Add `http://localhost:18088/api/google/callback` as an authorized redirect URI of the client.
+   - Add `http://localhost:17088/api/google/callback` as an authorized redirect URI of the client.
 4. Never put the credentials in a test, a log, a screenshot or a commit.
 5. Start the stack with `make stack-up`, and log in as `you@example.com` (see `scripts/seed-dev-users.sh`).
 
