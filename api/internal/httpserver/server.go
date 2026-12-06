@@ -12,6 +12,7 @@ import (
 	"github.com/KaloyanYosifov/go-shares/httpx"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/KaloyanYosifov/todo-grande/api/internal/accounts"
 	"github.com/KaloyanYosifov/todo-grande/api/internal/config"
 )
 
@@ -52,6 +53,8 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool) *http.Serv
 		TOTPDisabled: cfg.TOTPDisabled,
 		ClientIP:     func(r *http.Request) netip.Addr { return httpx.ClientIP(r, cfg.TrustedProxyCIDRs) },
 		Config:       authCfg,
+		// The hook seeds the Inbox list, the settings and the profile of a new user.
+		OnInviteConfirmed: accounts.OnInviteConfirmed,
 	})
 	authHandlers.Register(mux)
 
