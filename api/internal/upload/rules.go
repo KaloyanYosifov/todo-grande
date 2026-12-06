@@ -83,12 +83,7 @@ func checkList(ctx context.Context, tx pgx.Tx, userID string, op syncupload.Op) 
 		}
 		// The tasks of the list go with it (ON DELETE CASCADE). Their outbox
 		// rows let the push worker remove their Google events.
-		if _, err := tx.Exec(ctx,
-			`INSERT INTO calendar_outbox (task_id)
-			 SELECT id FROM tasks WHERE list_id = $1 AND date IS NOT NULL`, op.ID); err != nil {
-			return nil, fmt.Errorf("enqueue outbox: %w", err)
-		}
-		return nil, nil
+		return nil, enqueueListOutbox(ctx, tx, op.ID)
 
 	case syncupload.OpPatch:
 		for _, field := range []string{"is_inbox", "owner_id"} {
@@ -96,8 +91,13 @@ func checkList(ctx context.Context, tx pgx.Tx, userID string, op syncupload.Op) 
 				return reject("forbidden_field", "a list does not accept a change of "+field), nil
 			}
 		}
-		if _, ok := op.Data["deleted_at"]; ok && exists {
-			return deleteRule(), nil
+		if v, ok := op.Data["deleted_at"]; ok && exists {
+			if res := deleteRule(); res != nil {
+				return res, nil
+			}
+			if (v != nil) != isDeleted {
+				return nil, enqueueListOutbox(ctx, tx, op.ID)
+			}
 		}
 		return nil, nil
 	}
@@ -110,7 +110,10 @@ func checkList(ctx context.Context, tx pgx.Tx, userID string, op syncupload.Op) 
 			return reject("forbidden_field", "a list does not accept a change of owner_id or is_inbox"), nil
 		}
 		if v, ok := op.Data["deleted_at"]; ok && (v != nil) != isDeleted {
-			return deleteRule(), nil
+			if res := deleteRule(); res != nil {
+				return res, nil
+			}
+			return nil, enqueueListOutbox(ctx, tx, op.ID)
 		}
 		return nil, nil
 	}
@@ -168,4 +171,16 @@ func checkTask(ctx context.Context, tx pgx.Tx, userID string, op syncupload.Op) 
 		}
 	}
 	return nil, enqueueOutbox(ctx, tx, op.ID)
+}
+
+// enqueueListOutbox adds an outbox row for each dated task of the list. The
+// push worker then removes the Google events of the tasks of a deleted list,
+// or adds them back when the list comes back.
+func enqueueListOutbox(ctx context.Context, tx pgx.Tx, listID string) error {
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO calendar_outbox (task_id)
+		 SELECT id FROM tasks WHERE list_id = $1 AND date IS NOT NULL`, listID); err != nil {
+		return fmt.Errorf("enqueue outbox: %w", err)
+	}
+	return nil
 }

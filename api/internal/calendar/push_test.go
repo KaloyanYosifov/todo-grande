@@ -137,6 +137,19 @@ func TestPushRemovesWhenDeleted(t *testing.T) {
 	}
 }
 
+func TestPushRemovesWhenListDeleted(t *testing.T) {
+	e := setup(t)
+	e.connect(userA)
+	e.addTask(inboxA, "2026-12-16", "15:00", nil)
+	e.push()
+	e.exec(`UPDATE lists SET deleted_at = now() WHERE id = $1`, inboxA)
+	e.enqueue()
+	e.push()
+	if evs := e.events(userA); len(evs) != 0 {
+		t.Errorf("events = %+v, want none", evs)
+	}
+}
+
 func TestPushRetargets(t *testing.T) {
 	e := setup(t)
 	e.connect(userA)

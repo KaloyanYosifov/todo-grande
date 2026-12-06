@@ -226,15 +226,16 @@ type taskEvent struct {
 	eventID *string
 }
 
-// loadTask returns the task, or nil when it does not exist.
+// loadTask returns the task, or nil when it does not exist. A task in a
+// deleted list counts as deleted.
 func loadTask(ctx context.Context, q interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }, taskID string) (*Task, error) {
 	t := Task{ID: taskID}
 	err := q.QueryRow(ctx,
-		`SELECT list_id::text, title, date::text, to_char(time, 'HH24:MI'), duration_min, reminder_min,
-		        assignee_id::text, deleted_at IS NOT NULL, updated_at
-		 FROM tasks WHERE id = $1`, taskID).
+		`SELECT t.list_id::text, t.title, t.date::text, to_char(t.time, 'HH24:MI'), t.duration_min, t.reminder_min,
+		        t.assignee_id::text, t.deleted_at IS NOT NULL OR l.deleted_at IS NOT NULL, t.updated_at
+		 FROM tasks t JOIN lists l ON l.id = t.list_id WHERE t.id = $1`, taskID).
 		Scan(&t.ListID, &t.Title, &t.Date, &t.Time, &t.DurationMin, &t.ReminderMin, &t.AssigneeID, &t.Deleted, &t.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil

@@ -401,3 +401,16 @@ func TestNoteMoveMovesConflicts(t *testing.T) {
 		t.Errorf("conflicts in the old list = %d, want 0", n)
 	}
 }
+
+func TestListSoftDeleteEnqueuesOutbox(t *testing.T) {
+	pool := setup(t)
+	applied(t, apply(t, pool, userA, op("PUT", "tasks", taskID,
+		`{"list_id":"`+shared+`","title":"Trip","created_by":"`+userA+`","date":"2026-12-16"}`)))
+	if _, err := pool.Exec(context.Background(), `DELETE FROM calendar_outbox`); err != nil {
+		t.Fatal(err)
+	}
+	applied(t, apply(t, pool, userA, op("PATCH", "lists", shared, `{"deleted_at":"2026-12-06T10:00:00Z"}`)))
+	if n := count(t, pool, `SELECT count(*) FROM calendar_outbox WHERE task_id = $1`, taskID); n != 1 {
+		t.Errorf("outbox rows = %d, want 1", n)
+	}
+}
