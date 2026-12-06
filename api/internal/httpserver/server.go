@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/netip"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/KaloyanYosifov/go-shares/auth"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/KaloyanYosifov/todo-grande/api/internal/accounts"
 	"github.com/KaloyanYosifov/todo-grande/api/internal/config"
+	"github.com/KaloyanYosifov/todo-grande/api/internal/google"
 	"github.com/KaloyanYosifov/todo-grande/api/internal/lists"
 	"github.com/KaloyanYosifov/todo-grande/api/internal/schema"
 	"github.com/KaloyanYosifov/todo-grande/api/internal/upload"
@@ -65,6 +67,7 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool) *http.Serv
 	})
 	authHandlers.Register(mux)
 	lists.NewHandlers(pool, logger, clientIP).Register(mux, authHandlers.RequireUser)
+	GoogleService(cfg, logger, pool).Register(mux, authHandlers.RequireUser)
 	mux.Handle("POST /api/sync/upload", authHandlers.RequireUser(countRejects(
 		syncupload.NewUploadHandler(pool, logger, upload.Registry(), syncupload.HandlerConfig{
 			MinSchemaVersion: schema.MinSupportedSchemaVersion,
@@ -85,6 +88,28 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool) *http.Serv
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelWarn),
+	}
+}
+
+// TokenStore returns the store of the sealed Google refresh tokens.
+func TokenStore(cfg *config.Config, pool *pgxpool.Pool) *google.TokenStore {
+	redirect := strings.TrimRight(cfg.PublicURL, "/") + "/api/google/callback"
+	return &google.TokenStore{
+		Pool: pool,
+		Key:  cfg.SecretboxKey,
+		OAuth: google.OAuthConfig(cfg.GoogleClientID, cfg.GoogleClientSecret,
+			cfg.GoogleAuthURL, cfg.GoogleTokenURL, redirect),
+	}
+}
+
+// GoogleService returns the connect, callback, disconnect and sync-now routes.
+func GoogleService(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool) *google.Service {
+	return &google.Service{
+		Pool:      pool,
+		Tokens:    TokenStore(cfg, pool),
+		APIBase:   cfg.GoogleAPIBase,
+		PublicURL: cfg.PublicURL,
+		Logger:    logger,
 	}
 }
 
