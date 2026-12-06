@@ -75,6 +75,7 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, poller *ca
 	}
 	googleService.Register(mux, authHandlers.RequireUser)
 	calendar.RegisterRetry(mux, authHandlers.RequireUser, pool, logger)
+	upload.RegisterConflictRoutes(mux, authHandlers.RequireUser, pool, logger)
 	mux.Handle("POST /api/sync/upload", authHandlers.RequireUser(countRejects(
 		syncupload.NewUploadHandler(pool, logger, upload.Registry(), syncupload.HandlerConfig{
 			MinSchemaVersion: schema.MinSupportedSchemaVersion,

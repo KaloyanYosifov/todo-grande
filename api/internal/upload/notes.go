@@ -5,9 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"net/http"
 
+	"github.com/KaloyanYosifov/go-shares/auth"
 	"github.com/KaloyanYosifov/go-shares/syncupload"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/KaloyanYosifov/todo-grande/api/internal/notes"
 )
@@ -119,4 +123,83 @@ func intValue(v any) (int, bool) {
 		return int(n), true
 	}
 	return 0, false
+}
+
+// RegisterConflictRoutes mounts POST /api/notes/{id}/conflicts/{cid}/resolve
+// with the body {"keep": "mine"|"theirs"}. "theirs" deletes the conflict
+// copy. "mine" writes the copy as the next version of the note and deletes
+// it. Only members of the note's list can call it.
+func RegisterConflictRoutes(mux *http.ServeMux, requireUser func(http.Handler) http.Handler, pool *pgxpool.Pool, logger *slog.Logger) {
+	mux.Handle("POST /api/notes/{id}/conflicts/{cid}/resolve", requireUser(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Keep string `json:"keep"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&body); err != nil ||
+			(body.Keep != "mine" && body.Keep != "theirs") {
+			writeError(w, http.StatusBadRequest, "invalid_request")
+			return
+		}
+		err := resolveConflict(r.Context(), pool, auth.UserID(r.Context()), r.PathValue("id"), r.PathValue("cid"), body.Keep == "mine")
+		switch {
+		case errors.Is(err, errConflictNotFound):
+			writeError(w, http.StatusNotFound, "not_found")
+		case errors.Is(err, errForbidden):
+			writeError(w, http.StatusForbidden, "forbidden")
+		case err != nil:
+			logger.Error("resolve note conflict", "error", err)
+			writeError(w, http.StatusInternalServerError, "internal")
+		default:
+			w.WriteHeader(http.StatusNoContent)
+		}
+	})))
+}
+
+var (
+	errConflictNotFound = errors.New("conflict not found")
+	errForbidden        = errors.New("forbidden")
+)
+
+func writeError(w http.ResponseWriter, status int, code string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": code})
+}
+
+func resolveConflict(ctx context.Context, pool *pgxpool.Pool, userID, noteID, conflictID string, keepMine bool) error {
+	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		var listID, body string
+		var member bool
+		err := tx.QueryRow(ctx,
+			`SELECT c.list_id::text, c.body_md,
+			        EXISTS (SELECT 1 FROM list_members m WHERE m.list_id = c.list_id AND m.user_id = $3)
+			 FROM note_conflicts c WHERE c.id::text = $2 AND c.note_id::text = $1 FOR UPDATE`,
+			noteID, conflictID, userID).Scan(&listID, &body, &member)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errConflictNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("load conflict: %w", err)
+		}
+		if !member {
+			return errForbidden
+		}
+		if keepMine {
+			// The note keeps its list. The conflict copy has the list of
+			// the note at the time of the edit.
+			err := tx.QueryRow(ctx,
+				`UPDATE notes SET body_md = $2, version = version + 1, updated_at = now() WHERE id = $1
+				 RETURNING list_id::text`, noteID, body).Scan(&listID)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return errConflictNotFound
+			}
+			if err != nil {
+				return fmt.Errorf("write note: %w", err)
+			}
+			if err := replaceLinksAndTags(ctx, tx, noteID, listID, body); err != nil {
+				return err
+			}
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM note_conflicts WHERE id = $1`, conflictID)
+		return err
+	})
 }
