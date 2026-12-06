@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -76,6 +77,15 @@ func serve(logger *slog.Logger) error {
 	}
 	defer pool.Close()
 	srv := httpserver.New(cfg, logger, pool)
+
+	// The Google workers stop when serve returns, before the pool closes.
+	workerCtx, stopWorkers := context.WithCancel(ctx)
+	var workers sync.WaitGroup
+	defer func() {
+		stopWorkers()
+		workers.Wait()
+	}()
+	workers.Go(func() { httpserver.Pusher(cfg, logger, pool).Run(workerCtx, 2*time.Second) })
 
 	errCh := make(chan error, 1)
 	go func() {

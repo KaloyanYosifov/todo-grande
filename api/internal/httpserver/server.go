@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/KaloyanYosifov/todo-grande/api/internal/accounts"
+	"github.com/KaloyanYosifov/todo-grande/api/internal/calendar"
 	"github.com/KaloyanYosifov/todo-grande/api/internal/config"
 	"github.com/KaloyanYosifov/todo-grande/api/internal/google"
 	"github.com/KaloyanYosifov/todo-grande/api/internal/lists"
@@ -68,6 +69,7 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool) *http.Serv
 	authHandlers.Register(mux)
 	lists.NewHandlers(pool, logger, clientIP).Register(mux, authHandlers.RequireUser)
 	GoogleService(cfg, logger, pool).Register(mux, authHandlers.RequireUser)
+	calendar.RegisterRetry(mux, authHandlers.RequireUser, pool, logger)
 	mux.Handle("POST /api/sync/upload", authHandlers.RequireUser(countRejects(
 		syncupload.NewUploadHandler(pool, logger, upload.Registry(), syncupload.HandlerConfig{
 			MinSchemaVersion: schema.MinSupportedSchemaVersion,
@@ -110,6 +112,18 @@ func GoogleService(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool) 
 		APIBase:   cfg.GoogleAPIBase,
 		PublicURL: cfg.PublicURL,
 		Logger:    logger,
+	}
+}
+
+// Pusher returns the outbox pusher with the api counters.
+func Pusher(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool) *calendar.Pusher {
+	return &calendar.Pusher{
+		Pool:     pool,
+		Tokens:   TokenStore(cfg, pool),
+		APIBase:  cfg.GoogleAPIBase,
+		Logger:   logger,
+		Pushes:   GooglePushes,
+		Failures: GoogleSyncFailures,
 	}
 }
 
