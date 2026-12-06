@@ -5,41 +5,93 @@ import 'package:todo_grande/data/db/app_database.dart';
 import '../harness.dart';
 
 void main() {
-  Future<Harness> open(WidgetTester tester, {TaskEventRow? event}) async {
+  Future<Harness> open(WidgetTester tester, {TaskEventRow? event, TaskRow? row}) async {
     final h = await Harness.create();
-    h.tasks.rows.add(task('t1', 'Buy milk', date: '2026-12-06'));
+    h.tasks.rows.add(row ?? task('t1', 'Buy milk', date: '2026-12-06'));
     if (event != null) h.tasks.events.add(event);
     await h.pump(tester, location: '/task/t1');
     return h;
   }
 
+  Future<void> tapAndSettle(WidgetTester tester, Finder finder) async {
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('it edits all fields and Save writes through the repository', (tester) async {
     final h = await open(tester);
     await tester.enterText(find.widgetWithText(TextField, 'Buy milk'), 'Buy oat milk');
-    await tester.tap(find.byKey(const ValueKey('task-list')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Us').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('task-assignee')));
-    await tester.pumpAndSettle();
+    await tapAndSettle(tester, find.byKey(const ValueKey('task-list')));
+    await tapAndSettle(tester, find.text('Us').last);
+    await tapAndSettle(tester, find.byKey(const ValueKey('task-assignee')));
     // Only members of Us show.
     expect(find.text('Maria').last, findsOneWidget);
-    await tester.tap(find.text('Maria').last);
-    await tester.pumpAndSettle();
-    await tester.enterText(find.widgetWithText(TextField, 'Date'), '2026-12-11');
-    await tester.enterText(find.widgetWithText(TextField, 'Time'), '18:00');
-    await tester.enterText(find.widgetWithText(TextField, 'Duration (min)'), '45');
-    await tester.enterText(find.widgetWithText(TextField, 'Reminder (min before)'), '15');
-    await tester.tap(find.bySemanticsLabel('Save task'));
-    await tester.pumpAndSettle();
+    await tapAndSettle(tester, find.text('Maria').last);
+
+    // One picker sets the date and the time.
+    await tapAndSettle(tester, find.bySemanticsLabel('When: Today'));
+    await tapAndSettle(tester, find.text('11'));
+    await tapAndSettle(tester, find.text('+ Add time'));
+    await tapAndSettle(tester, find.byKey(const ValueKey('when-hour')));
+    await tapAndSettle(tester, find.text('12').hitTestable().last);
+    expect(find.text('Fri 11 Dec, 12:00'), findsOneWidget);
+    await tapAndSettle(tester, find.bySemanticsLabel('Done: pick date'));
+    expect(find.text('Fri 11 Dec, 12:00'), findsOneWidget);
+
+    await tapAndSettle(tester, find.byKey(const ValueKey('task-duration')));
+    await tapAndSettle(tester, find.text('45 min').last);
+    await tapAndSettle(tester, find.byKey(const ValueKey('task-reminder')));
+    await tapAndSettle(tester, find.text('15 min before').last);
+    await tapAndSettle(tester, find.bySemanticsLabel('Save task'));
     final row = h.tasks.rows.single;
     expect(row.title, 'Buy oat milk');
     expect(row.listId, 'us');
     expect(row.assigneeId, partner);
     expect(row.date, '2026-12-11');
-    expect(row.time, '18:00');
+    expect(row.time, '12:00');
     expect(row.durationMin, 45);
     expect(row.reminderMin, 15);
+  });
+
+  testWidgets('a task with no time hides duration and reminder, and Inbox hides the assignee', (tester) async {
+    await open(tester);
+    expect(find.byKey(const ValueKey('task-duration')), findsNothing);
+    expect(find.byKey(const ValueKey('task-reminder')), findsNothing);
+    expect(find.byKey(const ValueKey('task-assignee')), findsNothing);
+  });
+
+  testWidgets('No date clears the date and the time', (tester) async {
+    final h = await open(
+      tester,
+      row: task('t1', 'Buy milk', date: '2026-12-06', time: '09:30'),
+    );
+    await tapAndSettle(tester, find.bySemanticsLabel('When: Today, 09:30'));
+    await tapAndSettle(tester, find.bySemanticsLabel('Remove date'));
+    expect(find.bySemanticsLabel('When: No date'), findsOneWidget);
+    await tapAndSettle(tester, find.bySemanticsLabel('Save task'));
+    final row = h.tasks.rows.single;
+    expect(row.date, isNull);
+    expect(row.time, isNull);
+  });
+
+  testWidgets('Cancel in the picker keeps the date', (tester) async {
+    await open(tester);
+    await tapAndSettle(tester, find.bySemanticsLabel('When: Today'));
+    // The week starts on Monday, as in the app calendar.
+    final monday = tester.getTopLeft(find.text('M')).dx;
+    final weekend = [for (var i = 0; i < 2; i++) tester.getTopLeft(find.text('S').at(i)).dx];
+    expect(weekend.every((x) => x > monday), isTrue);
+    await tapAndSettle(tester, find.text('Tomorrow'));
+    await tapAndSettle(tester, find.text('Cancel').last);
+    expect(find.bySemanticsLabel('When: Today'), findsOneWidget);
+  });
+
+  testWidgets('Save with no title shows an error and saves nothing', (tester) async {
+    final h = await open(tester);
+    await tester.enterText(find.widgetWithText(TextField, 'Buy milk'), '');
+    await tapAndSettle(tester, find.bySemanticsLabel('Save task'));
+    expect(find.text('Enter a title'), findsOneWidget);
+    expect(h.tasks.updates, isEmpty);
   });
 
   testWidgets('the Google line shows the calendar for status ok', (tester) async {

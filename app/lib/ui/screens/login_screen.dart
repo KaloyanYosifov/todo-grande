@@ -61,14 +61,22 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _login() => _run(() async {
+  Future<void> _login() async {
+    if (_email.text.trim().isEmpty || _password.text.isEmpty) {
+      setState(() => _error = 'Enter your email and password.');
+      return;
+    }
+    await _run(_loginStep);
+  }
+
+  Future<void> _loginStep() async {
     final step = await widget.auth.login(_email.text.trim(), _password.text);
     if (step == LoginStep.totp) {
       setState(() => _totp = true);
     } else {
       widget.onLoggedIn();
     }
-  });
+  }
 
   Future<void> _verify() => _run(() async {
     await widget.auth.loginTotp(_code.text.trim());

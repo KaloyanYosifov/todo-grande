@@ -45,6 +45,19 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('empty fields show a message and send no request', (tester) async {
+    var calls = 0;
+    await pumpLogin(tester, (r) async {
+      calls++;
+      return reply({});
+    });
+    await tester.enterText(find.widgetWithText(TextField, 'Email'), 'you@example.com');
+    await tester.tap(find.text('Log in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter your email and password.'), findsOneWidget);
+    expect(calls, 0);
+  });
+
   testWidgets('email, password, then the TOTP step', (tester) async {
     await pumpLogin(tester, (r) async {
       if (r.url.path == '/api/auth/login') return reply({'mfa_token': 'mfa1'});

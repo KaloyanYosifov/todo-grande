@@ -57,7 +57,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Make task: Standup'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, 'Standup'), findsOneWidget);
-    expect(find.widgetWithText(TextField, '11:00'), findsOneWidget);
+    expect(find.bySemanticsLabel('When: Today, 11:00'), findsOneWidget);
   });
 
   testWidgets('quick add creates the task on Enter', (tester) async {
@@ -70,6 +70,33 @@ void main() {
     expect(d.title, 'Pay rent');
     expect(d.date, '2026-12-16');
     expect(d.listId, 'us');
+    // The field is empty and keeps the focus for the next task.
+    final field = tester.widget<EditableText>(find.byType(EditableText).first);
+    expect(field.controller.text, isEmpty);
+    expect(field.focusNode.hasFocus, isTrue);
+  });
+
+  testWidgets('later tasks show under Upcoming, and tasks with no date under No date', (tester) async {
+    final h = await seeded();
+    h.tasks.rows.addAll([task('t6', 'Dentist', date: '2026-12-07', time: '15:00'), task('t7', 'Fix bike')]);
+    await h.pump(tester);
+    final upcoming = tester.getTopLeft(find.text('UPCOMING')).dy;
+    final noDate = tester.getTopLeft(find.text('NO DATE')).dy;
+    expect(tester.getTopLeft(find.text('DONE')).dy < upcoming && upcoming < noDate, isTrue);
+    expect(tester.getTopLeft(find.text('Dentist')).dy, inInclusiveRange(upcoming, noDate));
+    expect(find.text('Tomorrow, 15:00'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Fix bike')).dy, greaterThan(noDate));
+    // An overdue row shows its day, not the raw date.
+    expect(find.text('Tue 1 Dec'), findsOneWidget);
+  });
+
+  testWidgets('a phone has a + Task button next to quick add', (tester) async {
+    final h = await Harness.create();
+    await h.pump(tester, width: 390, height: 844);
+    await tester.tap(find.text('+ Task'));
+    await tester.pumpAndSettle();
+    expect(find.text('New task'), findsOneWidget);
+    expect(find.bySemanticsLabel('When: Today'), findsOneWidget);
   });
 
   testWidgets('the empty state shows Nothing for today', (tester) async {

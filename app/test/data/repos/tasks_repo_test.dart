@@ -21,16 +21,20 @@ void main() {
     [id, 'inbox', title, date, doneAt, 'u1', id],
   );
 
-  test('watchToday gives overdue, today and done today', () async {
+  test('watchToday gives overdue, today, done today, upcoming and no date', () async {
     await insert('a', 'Old', date: '2026-12-01');
     await insert('b', 'Now', date: '2026-12-06');
     await insert('c', 'Done now', date: '2026-12-06', doneAt: DateTime(2026, 12, 6, 9).toUtc().toIso8601String());
     await insert('d', 'Done before', date: '2026-12-01', doneAt: DateTime(2026, 12, 2, 9).toUtc().toIso8601String());
     await insert('e', 'Later', date: '2026-12-09');
+    await insert('f', 'Some day', date: null);
+    await insert('g', 'Done later', date: '2026-12-09', doneAt: DateTime(2026, 12, 2, 9).toUtc().toIso8601String());
     final today = await repo.watchToday().first;
     expect(today.overdue.map((t) => t.title), ['Old']);
     expect(today.today.map((t) => t.title), ['Now']);
     expect(today.done.map((t) => t.title), ['Done now']);
+    expect(today.upcoming.map((t) => t.title), ['Later']);
+    expect(today.noDate.map((t) => t.title), ['Some day']);
   });
 
   test('create writes created_by and a sort_key after the last one', () async {

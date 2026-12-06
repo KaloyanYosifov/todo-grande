@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -11,6 +12,7 @@ import '../../data/repos/tasks_repo.dart';
 import '../../domain/quick_add.dart';
 import '../components/components.dart';
 import '../shell.dart';
+import '../widgets/when_picker.dart';
 import 'task_sheet.dart';
 
 /// The HH:MM part of a task time.
@@ -31,6 +33,7 @@ class TodayScreen extends StatefulWidget {
 
 class _TodayScreenState extends State<TodayScreen> {
   final _quick = TextEditingController();
+  final _quickFocus = FocusNode();
   Stream<TodayTasks>? _tasks;
   Stream<CalendarRange>? _events;
   Stream<List<ListRow>>? _lists;
@@ -58,6 +61,7 @@ class _TodayScreenState extends State<TodayScreen> {
   @override
   void dispose() {
     _quick.dispose();
+    _quickFocus.dispose();
     super.dispose();
   }
 
@@ -70,6 +74,10 @@ class _TodayScreenState extends State<TodayScreen> {
     ]);
     final listId = q.listId;
     if (listId == null || q.title.isEmpty) return;
+    _quick.clear();
+    // The next task can follow at once. Flutter web closes the text connection
+    // on Enter, and a focus from code then leaves the field deaf to keys.
+    if (!kIsWeb) _quickFocus.requestFocus();
     await s.tasks.create(
       TaskDraft(
         listId: listId,
@@ -80,7 +88,6 @@ class _TodayScreenState extends State<TodayScreen> {
         reminderMin: q.reminderMin,
       ),
     );
-    _quick.clear();
   }
 
   Widget _taskRow(TaskRow t, Map<String, String> listNames) {
@@ -91,7 +98,11 @@ class _TodayScreenState extends State<TodayScreen> {
         title: t.title,
         subtitle: listNames[t.listId],
         // The server gives the time as HH:MM:SS.ffffff.
-        trailing: _clock(t.time) ?? (t.date == formatDate(s.now()) ? null : t.date),
+        trailing: t.date == null
+            ? null
+            : t.date == formatDate(s.now())
+            ? _clock(t.time)
+            : describeWhen(t.date, _clock(t.time), s.now()),
         done: done,
         semanticsLabel: 'Open ${t.title}',
         onTap: () => showTaskSheet(context, taskId: t.id),
@@ -176,13 +187,31 @@ class _TodayScreenState extends State<TodayScreen> {
                       ),
                       Padding(
                         padding: const EdgeInsets.all(14),
-                        child: TgTextField(
-                          TgTextFieldProps(
-                            label: 'Quick add',
-                            hint: 'Buy tickets fri 18:00 #us',
-                            controller: _quick,
-                            onSubmitted: (_) => _add(lists),
-                          ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: TgTextField(
+                                TgTextFieldProps(
+                                  label: 'Quick add',
+                                  hint: 'Buy tickets fri 18:00 #us',
+                                  controller: _quick,
+                                  focusNode: _quickFocus,
+                                  onSubmitted: (_) => _add(lists),
+                                ),
+                              ),
+                            ),
+                            // The side bar has "+ Task" on a wide screen.
+                            if (isPhone(context)) ...[
+                              const SizedBox(width: 8),
+                              TgButton(
+                                TgButtonProps(
+                                  label: '+ Task',
+                                  variant: TgButtonVariant.secondary,
+                                  onPressed: () => showTaskSheet(context),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                       if (empty) const TgEmpty(TgEmptyProps(message: 'Nothing for today')),
@@ -203,6 +232,17 @@ class _TodayScreenState extends State<TodayScreen> {
                       if (t.done.isNotEmpty)
                         TgGroup(
                           TgGroupProps(title: 'Done', children: [for (final r in t.done) _taskRow(r, listNames)]),
+                        ),
+                      if (t.upcoming.isNotEmpty)
+                        TgGroup(
+                          TgGroupProps(
+                            title: 'Upcoming',
+                            children: [for (final r in t.upcoming) _taskRow(r, listNames)],
+                          ),
+                        ),
+                      if (t.noDate.isNotEmpty)
+                        TgGroup(
+                          TgGroupProps(title: 'No date', children: [for (final r in t.noDate) _taskRow(r, listNames)]),
                         ),
                     ],
                   ),

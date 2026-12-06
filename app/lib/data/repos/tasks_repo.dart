@@ -29,18 +29,30 @@ class TaskDraft {
 
 /// The rows of the Today screen.
 class TodayTasks {
-  const TodayTasks({required this.overdue, required this.today, required this.done});
+  const TodayTasks({
+    required this.overdue,
+    required this.today,
+    required this.done,
+    this.upcoming = const [],
+    this.noDate = const [],
+  });
 
   final List<TaskRow> overdue;
   final List<TaskRow> today;
   final List<TaskRow> done;
+
+  /// Open tasks after today, the nearest first.
+  final List<TaskRow> upcoming;
+
+  /// Open tasks with no date.
+  final List<TaskRow> noDate;
 
   int get total => overdue.length + today.length + done.length;
 }
 
 String nowIso(DateTime now) => now.toUtc().toIso8601String();
 
-/// Splits tasks into overdue, today and done today.
+/// Splits tasks into overdue, today, done today, upcoming and no date.
 TodayTasks splitToday(Iterable<TaskRow> rows, DateTime now) {
   final today = formatDate(now);
   final dayStart = DateTime(now.year, now.month, now.day);
@@ -67,6 +79,14 @@ TodayTasks splitToday(Iterable<TaskRow> rows, DateTime now) {
       for (final r in live)
         if (doneToday(r)) r,
     ],
+    upcoming: [
+      for (final r in live)
+        if (r.doneAt == null && r.date != null && r.date!.compareTo(today) > 0) r,
+    ],
+    noDate: [
+      for (final r in live)
+        if (r.doneAt == null && r.date == null) r,
+    ],
   );
 }
 
@@ -79,14 +99,11 @@ class TasksRepo {
 
   $TasksTableTable get _t => db.tasksTable;
 
-  /// Overdue (a date before today, not done), today (not done) and the tasks
-  /// done today, in that order.
+  /// The open tasks by day, and the tasks done today. See [splitToday].
   Stream<TodayTasks> watchToday() {
     final now = _now();
-    final today = formatDate(now);
     final query = db.select(_t)
       ..where((t) => t.deletedAt.isNull())
-      ..where((t) => t.date.isSmallerOrEqualValue(today) | t.doneAt.isNotNull())
       ..orderBy([
         (t) => OrderingTerm(expression: t.date),
         (t) => OrderingTerm(expression: t.time),

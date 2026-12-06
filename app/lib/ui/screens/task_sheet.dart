@@ -7,7 +7,9 @@ import '../../app/app_scope.dart';
 import '../../data/db/app_database.dart';
 import '../../data/repos/lists_repo.dart';
 import '../../data/repos/tasks_repo.dart';
+import '../../domain/quick_add.dart' show formatDate;
 import '../components/components.dart';
+import '../widgets/when_picker.dart';
 
 /// Opens the task sheet: a dialog on a wide screen, a bottom sheet on a
 /// phone. With no [taskId] it makes a new task from [draft]. It returns true
@@ -77,10 +79,11 @@ class TaskSheet extends StatefulWidget {
 
 class _TaskSheetState extends State<TaskSheet> {
   final _title = TextEditingController();
-  final _date = TextEditingController();
-  final _time = TextEditingController();
-  final _duration = TextEditingController();
-  final _reminder = TextEditingController();
+  String? _date;
+  String? _time;
+  int? _durationMin;
+  int? _reminderMin;
+  String? _titleError;
   String? _listId;
   String? _assigneeId;
   bool _loaded = false;
@@ -107,21 +110,24 @@ class _TaskSheetState extends State<TaskSheet> {
       final t = await s.tasks.watchTask(id).first;
       if (t != null) {
         _title.text = t.title;
-        _date.text = t.date ?? '';
+        _date = t.date;
         // The server gives the time as HH:MM:SS.ffffff.
-        _time.text = (t.time ?? '').length > 5 ? t.time!.substring(0, 5) : (t.time ?? '');
-        _duration.text = t.durationMin?.toString() ?? '';
-        _reminder.text = t.reminderMin?.toString() ?? '';
+        _time = (t.time ?? '').length > 5 ? t.time!.substring(0, 5) : t.time;
+        _durationMin = t.durationMin;
+        _reminderMin = t.reminderMin;
         _assigneeId = t.assigneeId;
         _setList(t.listId);
       }
     } else if (widget.draft case final d?) {
       _title.text = d.title;
-      _date.text = d.date ?? '';
-      _time.text = d.time ?? '';
-      _duration.text = d.durationMin?.toString() ?? '';
-      _reminder.text = d.reminderMin?.toString() ?? '';
+      _date = d.date;
+      _time = d.time;
+      _durationMin = d.durationMin;
+      _reminderMin = d.reminderMin;
       if (d.listId.isNotEmpty) _setList(d.listId);
+    } else {
+      // A new task starts on today, like quick add, so it shows on Today.
+      _date = formatDate(s.now());
     }
     if (mounted) setState(() => _loaded = true);
   }
@@ -142,28 +148,49 @@ class _TaskSheetState extends State<TaskSheet> {
   void dispose() {
     _listsSub?.cancel();
     _membersSub?.cancel();
-    for (final c in [_title, _date, _time, _duration, _reminder]) {
-      c.dispose();
-    }
+    _title.dispose();
     super.dispose();
   }
 
-  String? _text(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
+  Future<void> _pickWhen() async {
+    final s = AppScope.of(context);
+    final settings = await s.settings.watchSettings().first;
+    if (!mounted) return;
+    final picked = await showWhenPicker(
+      context,
+      date: _date,
+      time: _time,
+      now: s.now(),
+      weekStart: settings?.weekStart ?? DateTime.monday,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _date = picked.date;
+      _time = picked.date == null ? null : picked.time;
+    });
+  }
 
   Future<void> _save() async {
     final s = AppScope.of(context);
     final listId = _listId;
-    if (listId == null || _title.text.trim().isEmpty) return;
+    if (_title.text.trim().isEmpty) {
+      setState(() => _titleError = 'Enter a title');
+      return;
+    }
+    if (listId == null) return;
+    // Duration and reminder count from the time, so a task with no time has neither.
+    final durationMin = _time == null ? null : _durationMin;
+    final reminderMin = _time == null ? null : _reminderMin;
     final id = widget.taskId;
     if (id == null) {
       await s.tasks.create(
         TaskDraft(
           listId: listId,
           title: _title.text.trim(),
-          date: _text(_date),
-          time: _text(_time),
-          durationMin: int.tryParse(_duration.text.trim()),
-          reminderMin: int.tryParse(_reminder.text.trim()),
+          date: _date,
+          time: _time,
+          durationMin: durationMin,
+          reminderMin: reminderMin,
           assigneeId: _assigneeId,
         ),
       );
@@ -174,10 +201,10 @@ class _TaskSheetState extends State<TaskSheet> {
           title: Value(_title.text.trim()),
           listId: Value(listId),
           assigneeId: Value(_assigneeId),
-          date: Value(_text(_date)),
-          time: Value(_text(_time)),
-          durationMin: Value(int.tryParse(_duration.text.trim())),
-          reminderMin: Value(int.tryParse(_reminder.text.trim())),
+          date: Value(_date),
+          time: Value(_time),
+          durationMin: Value(durationMin),
+          reminderMin: Value(reminderMin),
         ),
       );
     }
@@ -224,6 +251,50 @@ class _TaskSheetState extends State<TaskSheet> {
     },
   );
 
+  static const _durations = {
+    15: '15 min',
+    30: '30 min',
+    45: '45 min',
+    60: '1 h',
+    90: '1 h 30 min',
+    120: '2 h',
+    180: '3 h',
+    240: '4 h',
+  };
+
+  static const _reminders = {
+    0: 'At the time',
+    5: '5 min before',
+    10: '10 min before',
+    15: '15 min before',
+    30: '30 min before',
+    60: '1 h before',
+    120: '2 h before',
+    1440: '1 day before',
+  };
+
+  /// A menu of preset minutes. A value from quick add that is not a preset
+  /// stays in the menu.
+  Widget _preset(String label, String key, int? value, Map<int, String> presets, ValueChanged<int?> set) {
+    final options = {...presets, if (value != null && !presets.containsKey(value)) value: '$value min'};
+    final sorted = options.keys.toList()..sort();
+    return TgFormRow(
+      TgFormRowProps(
+        label: label,
+        child: DropdownButton<int?>(
+          key: ValueKey(key),
+          isExpanded: true,
+          value: value,
+          items: [
+            const DropdownMenuItem<int?>(value: null, child: Text('None')),
+            for (final m in sorted) DropdownMenuItem<int?>(value: m, child: Text(options[m]!)),
+          ],
+          onChanged: (v) => setState(() => set(v)),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
@@ -237,7 +308,16 @@ class _TaskSheetState extends State<TaskSheet> {
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              child: TgTextField(TgTextFieldProps(label: 'Title', controller: _title)),
+              child: TgTextField(
+                TgTextFieldProps(
+                  label: 'Title',
+                  controller: _title,
+                  autofocus: id == null && _title.text.isEmpty,
+                  errorText: _titleError,
+                  onChanged: (_) => _titleError == null ? null : setState(() => _titleError = null),
+                  onSubmitted: (_) => _save(),
+                ),
+              ),
             ),
             TgFormRow(
               TgFormRowProps(
@@ -253,28 +333,41 @@ class _TaskSheetState extends State<TaskSheet> {
             ),
             TgFormRow(
               TgFormRowProps(
-                label: 'Assignee',
-                child: DropdownButton<String?>(
-                  key: const ValueKey('task-assignee'),
-                  isExpanded: true,
-                  value: _assigneeId,
-                  items: [
-                    const DropdownMenuItem<String?>(value: null, child: Text('Nobody')),
-                    for (final m in _members) DropdownMenuItem<String?>(value: m.userId, child: Text(m.name)),
-                  ],
-                  onChanged: (v) => setState(() => _assigneeId = v),
+                label: 'When',
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: TgButton(
+                    TgButtonProps(
+                      label: describeWhen(_date, _time, s.now()),
+                      semanticsLabel: 'When: ${describeWhen(_date, _time, s.now())}',
+                      icon: Icons.event,
+                      variant: TgButtonVariant.text,
+                      onPressed: _pickWhen,
+                    ),
+                  ),
                 ),
               ),
             ),
-            for (final (label, controller, hint) in [
-              ('Date', _date, 'YYYY-MM-DD'),
-              ('Time', _time, 'HH:MM'),
-              ('Duration (min)', _duration, '30'),
-              ('Reminder (min before)', _reminder, '15'),
-            ])
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                child: TgTextField(TgTextFieldProps(label: label, controller: controller, hint: hint)),
+            if (_time != null) ...[
+              _preset('Duration', 'task-duration', _durationMin, _durations, (v) => _durationMin = v),
+              _preset('Reminder', 'task-reminder', _reminderMin, _reminders, (v) => _reminderMin = v),
+            ],
+            // A list with one member has nobody else to assign.
+            if (_members.length > 1 || _assigneeId != null)
+              TgFormRow(
+                TgFormRowProps(
+                  label: 'Assignee',
+                  child: DropdownButton<String?>(
+                    key: const ValueKey('task-assignee'),
+                    isExpanded: true,
+                    value: _assigneeId,
+                    items: [
+                      const DropdownMenuItem<String?>(value: null, child: Text('Nobody')),
+                      for (final m in _members) DropdownMenuItem<String?>(value: m.userId, child: Text(m.name)),
+                    ],
+                    onChanged: (v) => setState(() => _assigneeId = v),
+                  ),
+                ),
               ),
             if (id != null) Padding(padding: const EdgeInsets.all(14), child: _googleLine(s, id)),
           ],
@@ -289,6 +382,14 @@ class _TaskSheetState extends State<TaskSheet> {
                 onPressed: _delete,
               ),
             ),
+          TgButton(
+            TgButtonProps(
+              label: 'Cancel',
+              semanticsLabel: 'Cancel task',
+              variant: TgButtonVariant.text,
+              onPressed: () => Navigator.of(context).pop(false),
+            ),
+          ),
           TgButton(TgButtonProps(label: 'Save', semanticsLabel: 'Save task', onPressed: _save)),
         ],
       ),
