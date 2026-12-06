@@ -3,7 +3,6 @@ package db
 import (
 	"context"
 	"embed"
-	"errors"
 	"fmt"
 	"io/fs"
 
@@ -17,7 +16,7 @@ import (
 // go-shares migrations use their own table.
 const TableName = "tg_db_version"
 
-//go:embed all:migrations
+//go:embed migrations/*.sql
 var migrationFiles embed.FS
 
 // Migrate applies the go-shares migrations first, then the todo-grande
@@ -35,9 +34,6 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 		return err
 	}
 	provider, err := goose.NewProvider(goose.DialectPostgres, conn, migrations, goose.WithTableName(TableName))
-	if errors.Is(err, goose.ErrNoMigrations) {
-		return nil
-	}
 	if err != nil {
 		return fmt.Errorf("create migration provider: %w", err)
 	}
