@@ -1,0 +1,48 @@
+# PowerSync Sync Streams. Each device gets the rows of its user and of the
+# lists that its user is a member of. auth.user_id() is the sub of the JWT.
+config:
+  edition: 3
+
+streams:
+  # By user.
+  my_settings:
+    auto_subscribe: true
+    query: SELECT * FROM user_settings WHERE user_id = auth.user_id()
+  my_calendars:
+    auto_subscribe: true
+    query: SELECT * FROM calendars WHERE user_id = auth.user_id()
+  my_calendar_events:
+    auto_subscribe: true
+    query: SELECT * FROM calendar_events WHERE user_id = auth.user_id()
+  my_task_events:
+    auto_subscribe: true
+    query: SELECT * FROM task_events WHERE user_id = auth.user_id()
+  my_google_status:
+    auto_subscribe: true
+    query: SELECT * FROM google_status WHERE user_id = auth.user_id()
+
+  # By list membership.
+  my_lists:
+    auto_subscribe: true
+    query: SELECT * FROM lists WHERE id IN (SELECT list_id FROM list_members WHERE user_id = auth.user_id())
+  my_list_members:
+    auto_subscribe: true
+    query: SELECT * FROM list_members WHERE list_id IN (SELECT list_id FROM list_members WHERE user_id = auth.user_id())
+  my_tasks:
+    auto_subscribe: true
+    query: SELECT * FROM tasks WHERE list_id IN (SELECT list_id FROM list_members WHERE user_id = auth.user_id())
+  my_notes:
+    auto_subscribe: true
+    query: SELECT * FROM notes WHERE list_id IN (SELECT list_id FROM list_members WHERE user_id = auth.user_id())
+  my_note_conflicts:
+    auto_subscribe: true
+    query: SELECT * FROM note_conflicts WHERE list_id IN (SELECT list_id FROM list_members WHERE user_id = auth.user_id())
+  my_note_links:
+    auto_subscribe: true
+    query: SELECT * FROM note_links WHERE list_id IN (SELECT list_id FROM list_members WHERE user_id = auth.user_id())
+  my_note_tags:
+    auto_subscribe: true
+    query: SELECT * FROM note_tags WHERE list_id IN (SELECT list_id FROM list_members WHERE user_id = auth.user_id())
+  my_profiles:
+    auto_subscribe: true
+    query: SELECT * FROM profiles WHERE user_id IN (SELECT user_id FROM list_members WHERE list_id IN (SELECT list_id FROM list_members WHERE user_id = auth.user_id()))
