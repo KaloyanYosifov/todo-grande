@@ -24,7 +24,11 @@ Widget paperAlert(BuildContext context, TgAlertProps p) {
           ),
           if (p.actions.isNotEmpty) ...[
             const SizedBox(height: KSpace.s2),
-            Wrap(spacing: KSpace.s2, runSpacing: KSpace.s2, children: p.actions),
+            Wrap(
+              spacing: KSpace.s2,
+              runSpacing: KSpace.s2,
+              children: p.actions,
+            ),
           ],
         ],
       ),

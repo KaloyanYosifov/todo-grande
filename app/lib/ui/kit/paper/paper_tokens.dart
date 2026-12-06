@@ -45,8 +45,12 @@ class KRadius {
 }
 
 class KShadow {
-  static const side = [BoxShadow(color: Color(0x1F3C2314), offset: Offset(2, 0), blurRadius: 6)];
-  static const panel = [BoxShadow(color: Color(0x593C2314), offset: Offset(0, 10), blurRadius: 30)];
+  static const side = [
+    BoxShadow(color: Color(0x1F3C2314), offset: Offset(2, 0), blurRadius: 6),
+  ];
+  static const panel = [
+    BoxShadow(color: Color(0x593C2314), offset: Offset(0, 10), blurRadius: 30),
+  ];
 }
 
 class KMotion {
@@ -168,13 +172,15 @@ class KColors extends ThemeExtension<KColors> {
     paperTint: Color(0xE623201C),
   );
 
-  static KColors of(BuildContext context) => Theme.of(context).extension<KColors>() ?? light;
+  static KColors of(BuildContext context) =>
+      Theme.of(context).extension<KColors>() ?? light;
 
   @override
   KColors copyWith() => this;
 
   @override
-  KColors lerp(KColors? other, double t) => t < 0.5 || other == null ? this : other;
+  KColors lerp(KColors? other, double t) =>
+      t < 0.5 || other == null ? this : other;
 }
 
 /// The color of a tone.

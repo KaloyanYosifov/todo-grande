@@ -34,26 +34,31 @@ void main() {
     );
   });
 
-  test('watchRange merges dated tasks and the events of shown calendars', () async {
-    final range = await repo.watchRange(DateTime(2026, 12, 7), DateTime(2026, 12, 14)).first;
-    expect(range.timed.map((i) => i.title), ['Standup', 'Dentist']);
-    expect(range.allDay.map((i) => i.title), ['Trip', 'Pay rent']);
+  test(
+    'watchRange merges dated tasks and the events of shown calendars',
+    () async {
+      final range = await repo
+          .watchRange(DateTime(2026, 12, 7), DateTime(2026, 12, 14))
+          .first;
+      expect(range.timed.map((i) => i.title), ['Standup', 'Dentist']);
+      expect(range.allDay.map((i) => i.title), ['Trip', 'Pay rent']);
 
-    final dentist = range.timed[1];
-    expect(dentist.kind, CalendarItemKind.task);
-    expect(dentist.id, 't1');
-    expect(dentist.colorKey, 'task');
-    expect(dentist.start, DateTime(2026, 12, 8, 8, 30));
-    expect(dentist.end, DateTime(2026, 12, 8, 9));
+      final dentist = range.timed[1];
+      expect(dentist.kind, CalendarItemKind.task);
+      expect(dentist.id, 't1');
+      expect(dentist.colorKey, 'task');
+      expect(dentist.start, DateTime(2026, 12, 8, 8, 30));
+      expect(dentist.end, DateTime(2026, 12, 8, 9));
 
-    final standup = range.timed[0];
-    expect(standup.kind, CalendarItemKind.event);
-    expect(standup.colorKey, 'work');
-    expect(standup.start, DateTime(2026, 12, 7, 9));
-    expect(standup.end, DateTime(2026, 12, 7, 9, 15));
+      final standup = range.timed[0];
+      expect(standup.kind, CalendarItemKind.event);
+      expect(standup.colorKey, 'work');
+      expect(standup.start, DateTime(2026, 12, 7, 9));
+      expect(standup.end, DateTime(2026, 12, 7, 9, 15));
 
-    final trip = range.allDay[0];
-    expect(trip.start, DateTime(2026, 12, 9));
-    expect(trip.end, DateTime(2026, 12, 12));
-  });
+      final trip = range.allDay[0];
+      expect(trip.start, DateTime(2026, 12, 9));
+      expect(trip.end, DateTime(2026, 12, 12));
+    },
+  );
 }

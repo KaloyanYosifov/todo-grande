@@ -56,7 +56,8 @@ CalendarItem? taskItem(TaskRow t, {DateTime? movedAt}) {
   if (day == null) return null;
   // Only a Google change newer than the last local edit counts as a move.
   final edited = DateTime.tryParse(t.updatedAt ?? '');
-  if (movedAt != null && edited != null && !movedAt.isAfter(edited)) movedAt = null;
+  if (movedAt != null && edited != null && !movedAt.isAfter(edited))
+    movedAt = null;
   final time = t.time;
   if (time == null || !time.contains(':')) {
     return CalendarItem(
@@ -72,7 +73,9 @@ CalendarItem? taskItem(TaskRow t, {DateTime? movedAt}) {
     );
   }
   final parts = time.split(':');
-  final start = day.add(Duration(hours: int.parse(parts[0]), minutes: int.parse(parts[1])));
+  final start = day.add(
+    Duration(hours: int.parse(parts[0]), minutes: int.parse(parts[1])),
+  );
   return CalendarItem(
     kind: CalendarItemKind.task,
     id: t.id,
@@ -88,7 +91,8 @@ CalendarItem? taskItem(TaskRow t, {DateTime? movedAt}) {
 
 CalendarItem eventItem(CalendarEventRow e, CalendarRow c) {
   final allDay = e.allDay;
-  DateTime read(String s) => allDay ? _parseDay(s)! : DateTime.parse(s).toLocal();
+  DateTime read(String s) =>
+      allDay ? _parseDay(s)! : DateTime.parse(s).toLocal();
   return CalendarItem(
     kind: CalendarItemKind.event,
     id: e.id,
@@ -107,11 +111,14 @@ class CalendarRepo {
 
   final AppDatabase db;
 
-  Stream<List<CalendarRow>> watchCalendars() =>
-      (db.select(db.calendarsTable)..orderBy([(c) => OrderingTerm(expression: c.name)])).watch();
+  Stream<List<CalendarRow>> watchCalendars() => (db.select(
+    db.calendarsTable,
+  )..orderBy([(c) => OrderingTerm(expression: c.name)])).watch();
 
   Future<void> setShown(String id, bool shown) =>
-      (db.update(db.calendarsTable)..where((c) => c.id.equals(id))).write(CalendarsTableCompanion(shown: Value(shown)));
+      (db.update(db.calendarsTable)..where((c) => c.id.equals(id))).write(
+        CalendarsTableCompanion(shown: Value(shown)),
+      );
 
   /// The dated tasks and the events of shown calendars from [start] to [end].
   Stream<CalendarRange> watchRange(DateTime start, DateTime end) {
@@ -128,14 +135,20 @@ class CalendarRepo {
     final e = db.calendarEventsTable;
     final c = db.calendarsTable;
     // A wide text filter. The exact overlap check runs on the parsed times.
-    final events = (db.select(e).join([innerJoin(c, c.id.equalsExp(e.calendarId))])
-      ..where(
-        c.shown.equals(true) &
-            e.startAt.isSmallerThanValue(formatDate(end.add(const Duration(days: 1)))) &
-            e.endAt.isBiggerOrEqualValue(formatDate(start.subtract(const Duration(days: 1)))),
-      ));
+    final events =
+        (db.select(e).join([innerJoin(c, c.id.equalsExp(e.calendarId))])..where(
+          c.shown.equals(true) &
+              e.startAt.isSmallerThanValue(
+                formatDate(end.add(const Duration(days: 1))),
+              ) &
+              e.endAt.isBiggerOrEqualValue(
+                formatDate(start.subtract(const Duration(days: 1))),
+              ),
+        ));
     // One watch on the four tables. Each change runs the three queries.
-    final trigger = db.customSelect('SELECT 1', readsFrom: {t, te, e, c}).watch();
+    final trigger = db
+        .customSelect('SELECT 1', readsFrom: {t, te, e, c})
+        .watch();
     return trigger.asyncMap((_) async {
       final taskRows = await tasks.get();
       final taskEvents = await moved.get();
@@ -143,13 +156,17 @@ class CalendarRepo {
       final movedAt = <String, DateTime>{};
       for (final m in taskEvents) {
         final at = DateTime.tryParse(m.updatedAt ?? '');
-        if (at != null && (movedAt[m.taskId]?.isBefore(at) ?? true)) movedAt[m.taskId] = at;
+        if (at != null && (movedAt[m.taskId]?.isBefore(at) ?? true))
+          movedAt[m.taskId] = at;
       }
       final items =
           <CalendarItem>[
-              for (final r in eventRows) eventItem(r.readTable(e), r.readTable(c)),
-              for (final r in taskRows) ?taskItem(r, movedAt: movedAt[r.id]),
-            ].where((i) => i.end.isAfter(start) && i.start.isBefore(end)).toList()
+                for (final r in eventRows)
+                  eventItem(r.readTable(e), r.readTable(c)),
+                for (final r in taskRows) ?taskItem(r, movedAt: movedAt[r.id]),
+              ]
+              .where((i) => i.end.isAfter(start) && i.start.isBefore(end))
+              .toList()
             ..sort((a, b) => a.start.compareTo(b.start));
       return CalendarRange(
         allDay: [

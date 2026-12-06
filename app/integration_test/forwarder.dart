@@ -36,7 +36,10 @@ class GatewayForwarder {
     try {
       final out = await client.openUrl(
         request.method,
-        _target.replace(path: request.uri.path, query: request.uri.hasQuery ? request.uri.query : null),
+        _target.replace(
+          path: request.uri.path,
+          query: request.uri.hasQuery ? request.uri.query : null,
+        ),
       );
       out.followRedirects = false;
       request.headers.forEach((name, values) {

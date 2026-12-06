@@ -79,10 +79,12 @@ class FakeTasksRepo extends Fake implements TasksRepo {
   void changed() => _changes.changed();
 
   @override
-  Stream<TodayTasks> watchToday() => _changes.watch(() => splitToday(rows, testNow));
+  Stream<TodayTasks> watchToday() =>
+      _changes.watch(() => splitToday(rows, testNow));
 
   @override
-  Stream<TaskRow?> watchTask(String id) => _changes.watch(() => rows.where((r) => r.id == id).firstOrNull);
+  Stream<TaskRow?> watchTask(String id) =>
+      _changes.watch(() => rows.where((r) => r.id == id).firstOrNull);
 
   @override
   Stream<List<TaskRow>> watchByNote(String noteId) => _changes.watch(
@@ -140,11 +142,14 @@ class FakeTasksRepo extends Fake implements TasksRepo {
   }
 
   @override
-  Future<void> setDone(String id, bool done) =>
-      update(id, TasksTableCompanion(doneAt: Value(done ? nowIso(testNow) : null)));
+  Future<void> setDone(String id, bool done) => update(
+    id,
+    TasksTableCompanion(doneAt: Value(done ? nowIso(testNow) : null)),
+  );
 
   @override
-  Future<void> toggleDone(String id) => setDone(id, rows.firstWhere((r) => r.id == id).doneAt == null);
+  Future<void> toggleDone(String id) =>
+      setDone(id, rows.firstWhere((r) => r.id == id).doneAt == null);
 
   @override
   Future<void> delete(String id) async {
@@ -174,7 +179,8 @@ class FakeListsRepo extends Fake implements ListsRepo {
   Stream<List<ListRow>> watchLists() => _changes.watch(() => List.of(lists));
 
   @override
-  Stream<List<Member>> watchMembers(String listId) => _changes.watch(() => members[listId] ?? const []);
+  Stream<List<Member>> watchMembers(String listId) =>
+      _changes.watch(() => members[listId] ?? const []);
 
   @override
   Future<String> create(String name) async {
@@ -213,10 +219,12 @@ class FakeNotesRepo extends Fake implements NotesRepo {
   Stream<List<NoteRow>> watchNotes() => _changes.watch(() => List.of(notes));
 
   @override
-  Stream<NoteRow?> watchNote(String id) => _changes.watch(() => notes.where((n) => n.id == id).firstOrNull);
+  Stream<NoteRow?> watchNote(String id) =>
+      _changes.watch(() => notes.where((n) => n.id == id).firstOrNull);
 
   @override
-  Future<NoteRow?> byTitle(String title) async => notes.where((n) => n.title == title).firstOrNull;
+  Future<NoteRow?> byTitle(String title) async =>
+      notes.where((n) => n.title == title).firstOrNull;
 
   @override
   Stream<List<NoteRow>> watchTag(String tag) => _changes.watch(() {
@@ -250,21 +258,46 @@ class FakeNotesRepo extends Fake implements NotesRepo {
           Backlink(
             noteId: n.id,
             title: n.title,
-            quote: n.bodyMd.split('\n').firstWhere((l) => l.contains('[[${note.title}]]'), orElse: () => '').trim(),
+            quote: n.bodyMd
+                .split('\n')
+                .firstWhere(
+                  (l) => l.contains('[[${note.title}]]'),
+                  orElse: () => '',
+                )
+                .trim(),
           ),
     ];
   });
 
   @override
-  Future<String> create({required String listId, required String title, String body = '', String? dailyDate}) async {
+  Future<String> create({
+    required String listId,
+    required String title,
+    String body = '',
+    String? dailyDate,
+  }) async {
     final id = 'note${notes.length}';
-    notes.add(NoteRow(id: id, listId: listId, title: title, bodyMd: body, version: 1, dailyDate: dailyDate));
+    notes.add(
+      NoteRow(
+        id: id,
+        listId: listId,
+        title: title,
+        bodyMd: body,
+        version: 1,
+        dailyDate: dailyDate,
+      ),
+    );
     changed();
     return id;
   }
 
   @override
-  Future<void> save(String id, {required String body, required int? baseVersion, String? title}) async {
+  Future<void> save(
+    String id, {
+    required String body,
+    required int? baseVersion,
+    String? title,
+  }) async {
     saves.add((id: id, body: body, baseVersion: baseVersion));
     final i = notes.indexWhere((n) => n.id == id);
     notes[i] = notes[i].copyWith(
@@ -278,7 +311,8 @@ class FakeNotesRepo extends Fake implements NotesRepo {
   @override
   Future<String> dailyNote(String date, String inboxId) async {
     final existing = notes.where((n) => n.dailyDate == date).firstOrNull;
-    return existing?.id ?? create(listId: inboxId, title: 'Daily: $date', dailyDate: date);
+    return existing?.id ??
+        create(listId: inboxId, title: 'Daily: $date', dailyDate: date);
   }
 }
 
@@ -291,7 +325,8 @@ class FakeCalendarRepo extends Fake implements CalendarRepo {
   void changed() => _changes.changed();
 
   @override
-  Stream<List<CalendarRow>> watchCalendars() => _changes.watch(() => List.of(calendars));
+  Stream<List<CalendarRow>> watchCalendars() =>
+      _changes.watch(() => List.of(calendars));
 
   @override
   Future<void> setShown(String id, bool value) async {
@@ -302,30 +337,39 @@ class FakeCalendarRepo extends Fake implements CalendarRepo {
   }
 
   @override
-  Stream<CalendarRange> watchRange(DateTime start, DateTime end) => _changes.watch(() {
-    final hidden = {
-      for (final c in calendars)
-        if (!c.shown) c.name,
-    };
-    final inRange = [
-      for (final i in items)
-        if (i.end.isAfter(start) && i.start.isBefore(end) && !hidden.contains(i.calendarName)) i,
-    ]..sort((a, b) => a.start.compareTo(b.start));
-    return CalendarRange(
-      allDay: [
-        for (final i in inRange)
-          if (i.allDay) i,
-      ],
-      timed: [
-        for (final i in inRange)
-          if (!i.allDay) i,
-      ],
-    );
-  });
+  Stream<CalendarRange> watchRange(DateTime start, DateTime end) =>
+      _changes.watch(() {
+        final hidden = {
+          for (final c in calendars)
+            if (!c.shown) c.name,
+        };
+        final inRange = [
+          for (final i in items)
+            if (i.end.isAfter(start) &&
+                i.start.isBefore(end) &&
+                !hidden.contains(i.calendarName))
+              i,
+        ]..sort((a, b) => a.start.compareTo(b.start));
+        return CalendarRange(
+          allDay: [
+            for (final i in inRange)
+              if (i.allDay) i,
+          ],
+          timed: [
+            for (final i in inRange)
+              if (!i.allDay) i,
+          ],
+        );
+      });
 }
 
 class FakeSettingsRepo extends Fake implements SettingsRepo {
-  UserSettingsRow? settingsRow = const UserSettingsRow(id: 's1', userId: me, timeZone: 'UTC', weekStart: 1);
+  UserSettingsRow? settingsRow = const UserSettingsRow(
+    id: 's1',
+    userId: me,
+    timeZone: 'UTC',
+    weekStart: 1,
+  );
   GoogleStatusRow? google;
   final zones = <String>[];
   final _changes = _Changes();
@@ -352,7 +396,9 @@ class FakeSettingsRepo extends Fake implements SettingsRepo {
 class FakeGoogleApi extends Fake implements GoogleApi {
   final retried = <String>[];
   final calls = <String>[];
-  Uri connectUrl = Uri.parse('https://accounts.google.test/o/oauth2/v2/auth?state=s1');
+  Uri connectUrl = Uri.parse(
+    'https://accounts.google.test/o/oauth2/v2/auth?state=s1',
+  );
 
   @override
   Future<void> retryTask(String taskId) async => retried.add(taskId);
@@ -393,7 +439,8 @@ class FakeListsApi extends Fake implements ListsApi {
   }
 
   @override
-  Future<void> removeMember(String listId, String userId) async => calls.add('remove $listId $userId');
+  Future<void> removeMember(String listId, String userId) async =>
+      calls.add('remove $listId $userId');
 }
 
 class FakeProblems extends Fake implements ProblemStore {
@@ -401,7 +448,8 @@ class FakeProblems extends Fake implements ProblemStore {
   final _changes = _Changes();
 
   @override
-  Stream<List<UploadProblem>> watch() => _changes.watch(() => List.of(problems));
+  Stream<List<UploadProblem>> watch() =>
+      _changes.watch(() => List.of(problems));
 
   @override
   Future<void> remove(String id) async {
@@ -414,8 +462,11 @@ class FakeNotesApi extends Fake implements NotesApi {
   final resolved = <(String, String, bool)>[];
 
   @override
-  Future<void> resolveConflict(String noteId, String conflictId, {required bool keepMine}) async =>
-      resolved.add((noteId, conflictId, keepMine));
+  Future<void> resolveConflict(
+    String noteId,
+    String conflictId, {
+    required bool keepMine,
+  }) async => resolved.add((noteId, conflictId, keepMine));
 }
 
 /// The app with fake repositories, a fake sync state and a fixed clock.
@@ -433,7 +484,10 @@ class Harness {
     this.requests,
   );
 
-  static Future<Harness> create({bool loggedIn = true, Future<http.Response> Function(http.Request)? api}) async {
+  static Future<Harness> create({
+    bool loggedIn = true,
+    Future<http.Response> Function(http.Request)? api,
+  }) async {
     final store = MemoryStore();
     final session = Session(store);
     if (loggedIn) await session.save(userId: me, refreshToken: 'rt1');
@@ -442,10 +496,14 @@ class Harness {
     final auth = AuthClient(
       client: MockClient((r) async {
         requests.add(r);
-        if (r.url.path == '/api/auth/refresh') return reply(tokens(refresh: 'rt2'));
+        if (r.url.path == '/api/auth/refresh')
+          return reply(tokens(refresh: 'rt2'));
         return api == null ? reply({}) : api(r);
       }),
-      config: const AppConfig(apiUrl: 'http://api.test', powersyncUrl: 'http://ps.test'),
+      config: const AppConfig(
+        apiUrl: 'http://api.test',
+        powersyncUrl: 'http://ps.test',
+      ),
       session: session,
       isWeb: false,
       now: () => testNow,
@@ -460,7 +518,9 @@ class Harness {
     final listsApi = FakeListsApi();
     final problems = FakeProblems();
     final opened = <Uri>[];
-    final sync = ValueNotifier(const SyncState('Synced just now · 0 pending', TgSyncKind.synced));
+    final sync = ValueNotifier(
+      const SyncState('Synced just now · 0 pending', TgSyncKind.synced),
+    );
     final services = AppServices(
       config: auth.config,
       auth: auth,
@@ -478,7 +538,18 @@ class Harness {
       userId: () => session.userId,
       now: () => testNow,
     );
-    return Harness._(services, tasks, lists, notes, calendar, settings, google, notesApi, sync, requests)
+    return Harness._(
+        services,
+        tasks,
+        lists,
+        notes,
+        calendar,
+        settings,
+        google,
+        notesApi,
+        sync,
+        requests,
+      )
       ..listsApi = listsApi
       ..problems = problems
       ..opened = opened;
@@ -507,7 +578,9 @@ class Harness {
     tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(appRoot(services, buildRouter(services, initialLocation: location)));
+    await tester.pumpWidget(
+      appRoot(services, buildRouter(services, initialLocation: location)),
+    );
     await tester.pumpAndSettle();
   }
 }

@@ -6,7 +6,9 @@ import '../../data/auth/fakes.dart';
 import '../harness.dart';
 
 void main() {
-  testWidgets('not connected: Connect Google opens the URL from the api', (tester) async {
+  testWidgets('not connected: Connect Google opens the URL from the api', (
+    tester,
+  ) async {
     final h = await Harness.create();
     await h.pump(tester, location: '/settings');
     await tester.tap(find.bySemanticsLabel('Connect Google'));
@@ -15,38 +17,64 @@ void main() {
     expect(h.opened, [h.google.connectUrl]);
   });
 
-  testWidgets('connected: status, target calendar, switches, Sync now and Disconnect', (tester) async {
+  testWidgets(
+    'connected: status, target calendar, switches, Sync now and Disconnect',
+    (tester) async {
+      final h = await Harness.create();
+      h.settings.google = GoogleStatusRow(
+        id: 'g',
+        userId: me,
+        status: 'ok',
+        lastSyncedAt: DateTime(2026, 12, 6, 9, 55).toUtc().toIso8601String(),
+      );
+      h.calendar.calendars.addAll(const [
+        CalendarRow(
+          id: 'c0',
+          userId: me,
+          googleCalendarId: 'tg',
+          name: 'Todo Grande',
+          shown: true,
+          isAppCalendar: true,
+        ),
+        CalendarRow(
+          id: 'c1',
+          userId: me,
+          googleCalendarId: 'w',
+          name: 'Work',
+          shown: true,
+          isAppCalendar: false,
+        ),
+      ]);
+      await h.pump(tester, location: '/settings');
+      expect(find.text('Google: connected'), findsOneWidget);
+      expect(find.text('Tasks go to: Todo Grande'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Show Work'));
+      await tester.pumpAndSettle();
+      expect(h.calendar.shown, [('c1', false)]);
+      await tester.tap(find.bySemanticsLabel('Sync now'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Disconnect Google'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Confirm disconnect'));
+      await tester.pumpAndSettle();
+      expect(h.google.calls, ['sync-now', 'disconnect']);
+    },
+  );
+
+  testWidgets('revoked: the danger alert with Reconnect Google', (
+    tester,
+  ) async {
     final h = await Harness.create();
-    h.settings.google = GoogleStatusRow(
+    h.settings.google = const GoogleStatusRow(
       id: 'g',
       userId: me,
-      status: 'ok',
-      lastSyncedAt: DateTime(2026, 12, 6, 9, 55).toUtc().toIso8601String(),
+      status: 'revoked',
     );
-    h.calendar.calendars.addAll(const [
-      CalendarRow(id: 'c0', userId: me, googleCalendarId: 'tg', name: 'Todo Grande', shown: true, isAppCalendar: true),
-      CalendarRow(id: 'c1', userId: me, googleCalendarId: 'w', name: 'Work', shown: true, isAppCalendar: false),
-    ]);
     await h.pump(tester, location: '/settings');
-    expect(find.text('Google: connected'), findsOneWidget);
-    expect(find.text('Tasks go to: Todo Grande'), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('Show Work'));
-    await tester.pumpAndSettle();
-    expect(h.calendar.shown, [('c1', false)]);
-    await tester.tap(find.bySemanticsLabel('Sync now'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('Disconnect Google'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('Confirm disconnect'));
-    await tester.pumpAndSettle();
-    expect(h.google.calls, ['sync-now', 'disconnect']);
-  });
-
-  testWidgets('revoked: the danger alert with Reconnect Google', (tester) async {
-    final h = await Harness.create();
-    h.settings.google = const GoogleStatusRow(id: 'g', userId: me, status: 'revoked');
-    await h.pump(tester, location: '/settings');
-    expect(find.text('Google access was revoked. Tasks do not reach Google.'), findsOneWidget);
+    expect(
+      find.text('Google access was revoked. Tasks do not reach Google.'),
+      findsOneWidget,
+    );
     await tester.tap(find.bySemanticsLabel('Reconnect Google'));
     await tester.pumpAndSettle();
     expect(h.google.calls, ['connect']);
@@ -60,13 +88,18 @@ void main() {
     expect(find.text('Google access was not given.'), findsOneWidget);
   });
 
-  test('the time zone defaults to the device zone on the first start', () async {
-    final h = await Harness.create();
-    final store = MemoryStore();
-    await applyDeviceTimeZone(h.settings, () async => 'Europe/Sofia', store);
-    expect(h.settings.zones, ['Europe/Sofia']);
-    h.settings.settingsRow = h.settings.settingsRow!.copyWith(timeZone: 'America/New_York');
-    await applyDeviceTimeZone(h.settings, () async => 'Europe/Sofia', store);
-    expect(h.settings.zones, ['Europe/Sofia']);
-  });
+  test(
+    'the time zone defaults to the device zone on the first start',
+    () async {
+      final h = await Harness.create();
+      final store = MemoryStore();
+      await applyDeviceTimeZone(h.settings, () async => 'Europe/Sofia', store);
+      expect(h.settings.zones, ['Europe/Sofia']);
+      h.settings.settingsRow = h.settings.settingsRow!.copyWith(
+        timeZone: 'America/New_York',
+      );
+      await applyDeviceTimeZone(h.settings, () async => 'Europe/Sofia', store);
+      expect(h.settings.zones, ['Europe/Sofia']);
+    },
+  );
 }

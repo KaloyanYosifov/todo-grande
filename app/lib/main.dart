@@ -38,7 +38,11 @@ Future<void> main() => startApp(platformStore());
 ///
 /// The test also passes [config] with the URLs of its forwarders, and a
 /// fresh [dbPath].
-Future<void> startApp(SecureStore store, {AppConfig? config, String? dbPath}) async {
+Future<void> startApp(
+  SecureStore store, {
+  AppConfig? config,
+  String? dbPath,
+}) async {
   WidgetsFlutterBinding.ensureInitialized();
   config ??= await loadConfig();
   final session = Session(store);
@@ -54,8 +58,18 @@ Future<void> startApp(SecureStore store, {AppConfig? config, String? dbPath}) as
   final db = AppDatabase(ps);
   final problems = UploadProblems(ps);
   final updateRequired = ValueNotifier(false);
-  final connector = ApiConnector(auth: auth, config: config, problems: problems, updateRequired: updateRequired);
-  final sync = SyncStateService(db: ps, problems: problems, auth: auth, updateRequired: updateRequired);
+  final connector = ApiConnector(
+    auth: auth,
+    config: config,
+    problems: problems,
+    updateRequired: updateRequired,
+  );
+  final sync = SyncStateService(
+    db: ps,
+    problems: problems,
+    auth: auth,
+    updateRequired: updateRequired,
+  );
 
   // The sync runs while a user is logged in. A logout or a revoked session
   // deletes the local data.

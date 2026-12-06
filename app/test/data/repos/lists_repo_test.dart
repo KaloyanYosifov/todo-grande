@@ -13,7 +13,10 @@ void main() {
       ('my-inbox', 'u2', 'Inbox', 1),
       ('trip', 'u1', 'Trip', 0),
     ]) {
-      await ps.execute('INSERT INTO lists (id, owner_id, name, is_inbox) VALUES (?, ?, ?, ?)', [id, owner, name, inbox]);
+      await ps.execute(
+        'INSERT INTO lists (id, owner_id, name, is_inbox) VALUES (?, ?, ?, ?)',
+        [id, owner, name, inbox],
+      );
     }
     final lists = await repo.watchLists().first;
     expect(lists.map((l) => l.id), ['my-inbox', 'trip']);

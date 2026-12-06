@@ -6,7 +6,11 @@ import 'tasks_repo.dart' show nowIso;
 
 /// A note that links to another note, with the line of the link.
 class Backlink {
-  const Backlink({required this.noteId, required this.title, required this.quote});
+  const Backlink({
+    required this.noteId,
+    required this.title,
+    required this.quote,
+  });
 
   final String noteId;
   final String title;
@@ -27,7 +31,8 @@ class NotesRepo {
             ..orderBy([(n) => OrderingTerm.desc(n.updatedAt)]))
           .watch();
 
-  Stream<NoteRow?> watchNote(String id) => (db.select(_n)..where((n) => n.id.equals(id))).watchSingleOrNull();
+  Stream<NoteRow?> watchNote(String id) =>
+      (db.select(_n)..where((n) => n.id.equals(id))).watchSingleOrNull();
 
   Future<NoteRow?> byTitle(String title) =>
       (db.select(_n)
@@ -42,8 +47,9 @@ class NotesRepo {
     return query.watch().map((rows) => [for (final r in rows) r.readTable(_n)]);
   }
 
-  Stream<List<NoteConflictRow>> watchConflicts(String noteId) =>
-      (db.select(db.noteConflictsTable)..where((c) => c.noteId.equals(noteId))).watch();
+  Stream<List<NoteConflictRow>> watchConflicts(String noteId) => (db.select(
+    db.noteConflictsTable,
+  )..where((c) => c.noteId.equals(noteId))).watch();
 
   /// The notes that link to the note, with the line of the link.
   Stream<List<Backlink>> watchBacklinks(NoteRow note) {
@@ -66,14 +72,22 @@ class NotesRepo {
                   .readTable(_n)
                   .bodyMd
                   .split('\n')
-                  .firstWhere((line) => line.contains('[[${note.title}]]'), orElse: () => '')
+                  .firstWhere(
+                    (line) => line.contains('[[${note.title}]]'),
+                    orElse: () => '',
+                  )
                   .trim(),
             ),
       ];
     });
   }
 
-  Future<String> create({required String listId, required String title, String body = '', String? dailyDate}) async {
+  Future<String> create({
+    required String listId,
+    required String title,
+    String body = '',
+    String? dailyDate,
+  }) async {
     final id = const Uuid().v4();
     final now = nowIso(_now());
     await db
@@ -96,18 +110,24 @@ class NotesRepo {
 
   /// Saves the body with the version that the edit started from. The server
   /// turns an edit from an old version into a conflict copy.
-  Future<void> save(String id, {required String body, required int? baseVersion, String? title}) =>
-      (db.update(_n)..where((n) => n.id.equals(id))).write(
-        NotesTableCompanion(
-          bodyMd: Value(body),
-          baseVersion: Value(baseVersion),
-          // The server owns the version. The local copy moves on, so that the
-          // next save offline starts from this one and is no conflict.
-          version: baseVersion == null ? const Value.absent() : Value(baseVersion + 1),
-          title: title == null ? const Value.absent() : Value(title),
-          updatedAt: Value(nowIso(_now())),
-        ),
-      );
+  Future<void> save(
+    String id, {
+    required String body,
+    required int? baseVersion,
+    String? title,
+  }) => (db.update(_n)..where((n) => n.id.equals(id))).write(
+    NotesTableCompanion(
+      bodyMd: Value(body),
+      baseVersion: Value(baseVersion),
+      // The server owns the version. The local copy moves on, so that the
+      // next save offline starts from this one and is no conflict.
+      version: baseVersion == null
+          ? const Value.absent()
+          : Value(baseVersion + 1),
+      title: title == null ? const Value.absent() : Value(title),
+      updatedAt: Value(nowIso(_now())),
+    ),
+  );
 
   /// Opens or creates the daily note of [date] in the Inbox list.
   Future<String> dailyNote(String date, String inboxId) async {
@@ -120,5 +140,6 @@ class NotesRepo {
     return create(listId: inboxId, title: 'Daily: $date', dailyDate: date);
   }
 
-  Future<void> delete(String id) => (db.delete(_n)..where((n) => n.id.equals(id))).go();
+  Future<void> delete(String id) =>
+      (db.delete(_n)..where((n) => n.id.equals(id))).go();
 }

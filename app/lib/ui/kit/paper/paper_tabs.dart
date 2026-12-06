@@ -27,10 +27,16 @@ Widget paperTabs(BuildContext context, TgTabsProps p) {
                 onTap: () => p.onSelect(i),
                 child: Container(
                   color: i == p.selected ? c.primary : null,
-                  padding: const EdgeInsets.symmetric(horizontal: KSpace.s3, vertical: KSpace.s1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: KSpace.s3,
+                    vertical: KSpace.s1,
+                  ),
                   child: Text(
                     p.tabs[i],
-                    style: TextStyle(fontSize: KTextSize.sm, color: i == p.selected ? c.primaryText : c.text),
+                    style: TextStyle(
+                      fontSize: KTextSize.sm,
+                      color: i == p.selected ? c.primaryText : c.text,
+                    ),
                   ),
                 ),
               ),

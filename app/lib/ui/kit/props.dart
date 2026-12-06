@@ -63,7 +63,11 @@ class TgTextFieldProps {
 }
 
 class TgCheckboxProps {
-  const TgCheckboxProps({required this.value, required this.onChanged, required this.label});
+  const TgCheckboxProps({
+    required this.value,
+    required this.onChanged,
+    required this.label,
+  });
 
   final bool value;
   final ValueChanged<bool>? onChanged;
@@ -71,7 +75,11 @@ class TgCheckboxProps {
 }
 
 class TgSwitchProps {
-  const TgSwitchProps({required this.value, required this.onChanged, required this.label});
+  const TgSwitchProps({
+    required this.value,
+    required this.onChanged,
+    required this.label,
+  });
 
   final bool value;
   final ValueChanged<bool>? onChanged;
@@ -86,7 +94,11 @@ class TgBadgeProps {
 }
 
 class TgAlertProps {
-  const TgAlertProps({required this.message, this.tone = TgTone.info, this.actions = const []});
+  const TgAlertProps({
+    required this.message,
+    this.tone = TgTone.info,
+    this.actions = const [],
+  });
 
   final String message;
   final TgTone tone;
@@ -101,7 +113,12 @@ class TgEmptyProps {
 }
 
 class TgTabsProps {
-  const TgTabsProps({required this.tabs, required this.selected, required this.onSelect, required this.label});
+  const TgTabsProps({
+    required this.tabs,
+    required this.selected,
+    required this.onSelect,
+    required this.label,
+  });
 
   final List<String> tabs;
   final int selected;
@@ -148,7 +165,11 @@ class TgFormRowProps {
 }
 
 class TgSheetProps {
-  const TgSheetProps({required this.title, required this.child, this.actions = const []});
+  const TgSheetProps({
+    required this.title,
+    required this.child,
+    this.actions = const [],
+  });
 
   final String title;
   final Widget child;
@@ -178,7 +199,12 @@ class TgSyncLabelProps {
 }
 
 class TgNavItem {
-  const TgNavItem({required this.label, required this.icon, required this.onTap, this.selected = false});
+  const TgNavItem({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    this.selected = false,
+  });
 
   final String label;
   final IconData icon;
@@ -211,7 +237,12 @@ class TgNavBarProps {
 }
 
 class TgPageProps {
-  const TgPageProps({required this.title, required this.body, this.actions = const [], this.header});
+  const TgPageProps({
+    required this.title,
+    required this.body,
+    this.actions = const [],
+    this.header,
+  });
 
   final String title;
   final Widget body;
@@ -242,7 +273,11 @@ class TgEventBlockProps {
 }
 
 class TgEventChipProps {
-  const TgEventChipProps({required this.title, required this.colorKey, this.onTap});
+  const TgEventChipProps({
+    required this.title,
+    required this.colorKey,
+    this.onTap,
+  });
 
   final String title;
   final TgColorKey colorKey;

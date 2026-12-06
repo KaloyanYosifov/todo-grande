@@ -2,7 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:todo_grande/data/repos/calendar_repo.dart';
 import 'package:todo_grande/ui/calendar/layout.dart';
 
-CalendarItem item(String id, DateTime start, DateTime end, {bool allDay = false}) => CalendarItem(
+CalendarItem item(
+  String id,
+  DateTime start,
+  DateTime end, {
+  bool allDay = false,
+}) => CalendarItem(
   kind: CalendarItemKind.event,
   id: id,
   title: id,
@@ -16,11 +21,27 @@ void main() {
   DateTime at(int h, [int m = 0]) => DateTime(2026, 12, 7, h, m);
 
   test('overlapping items share the width', () {
-    final two = layoutDay([item('a', at(9), at(10)), item('b', at(9, 30), at(11))]);
-    expect([for (final p in two) (p.item.id, p.column, p.columns)], [('a', 0, 2), ('b', 1, 2)]);
-    final three = layoutDay([item('a', at(9), at(12)), item('b', at(9), at(10)), item('c', at(9, 30), at(11))]);
-    expect([for (final p in three) (p.column, p.columns)], [(0, 3), (1, 3), (2, 3)]);
-    final apart = layoutDay([item('a', at(9), at(10)), item('b', at(10), at(11))]);
+    final two = layoutDay([
+      item('a', at(9), at(10)),
+      item('b', at(9, 30), at(11)),
+    ]);
+    expect(
+      [for (final p in two) (p.item.id, p.column, p.columns)],
+      [('a', 0, 2), ('b', 1, 2)],
+    );
+    final three = layoutDay([
+      item('a', at(9), at(12)),
+      item('b', at(9), at(10)),
+      item('c', at(9, 30), at(11)),
+    ]);
+    expect(
+      [for (final p in three) (p.column, p.columns)],
+      [(0, 3), (1, 3), (2, 3)],
+    );
+    final apart = layoutDay([
+      item('a', at(9), at(10)),
+      item('b', at(10), at(11)),
+    ]);
     expect([for (final p in apart) (p.column, p.columns)], [(0, 1), (0, 1)]);
   });
 
@@ -47,7 +68,9 @@ void main() {
   });
 
   test('a day cell with 4 items shows 2 chips and +2 more', () {
-    final items = [for (var i = 0; i < 4; i++) item('e$i', at(9 + i), at(10 + i))];
+    final items = [
+      for (var i = 0; i < 4; i++) item('e$i', at(9 + i), at(10 + i)),
+    ];
     final cell = cellContent(items, maxChips: 2);
     expect(cell.shown.map((i) => i.id), ['e0', 'e1']);
     expect(cell.more, 2);

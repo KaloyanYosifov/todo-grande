@@ -57,7 +57,9 @@ void main() {
     expect(find.byKey(const ValueKey('day-view')), findsOneWidget);
   });
 
-  testWidgets('previous and next move by one unit, and Today returns', (tester) async {
+  testWidgets('previous and next move by one unit, and Today returns', (
+    tester,
+  ) async {
     final h = await seeded();
     await h.pump(tester, location: '/calendar?view=week&date=2026-12-06');
     expect(find.text('30 Nov – 6 Dec 2026'), findsOneWidget);
@@ -83,27 +85,34 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('^Standup')), findsNothing);
   });
 
-  testWidgets('a task block opens the task sheet, and an event shows Make task', (tester) async {
-    final h = await seeded();
-    await h.pump(tester, location: '/calendar?view=week&date=2026-12-06');
-    await tester.tap(find.bySemanticsLabel(RegExp('^Dentist')));
-    await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('Save task'), findsOneWidget);
-    await tester.tapAt(const Offset(5, 5));
-    await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel(RegExp('^Standup')));
-    await tester.pumpAndSettle();
-    expect(find.text('Work · 11:00 – 11:30'), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('Make task'));
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(TextField, 'Standup'), findsOneWidget);
-  });
+  testWidgets(
+    'a task block opens the task sheet, and an event shows Make task',
+    (tester) async {
+      final h = await seeded();
+      await h.pump(tester, location: '/calendar?view=week&date=2026-12-06');
+      await tester.tap(find.bySemanticsLabel(RegExp('^Dentist')));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Save task'), findsOneWidget);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel(RegExp('^Standup')));
+      await tester.pumpAndSettle();
+      expect(find.text('Work · 11:00 – 11:30'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Make task'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'Standup'), findsOneWidget);
+    },
+  );
 
-  testWidgets('dragging a task block changes its date and time', (tester) async {
+  testWidgets('dragging a task block changes its date and time', (
+    tester,
+  ) async {
     final h = await seeded();
     await h.pump(tester, location: '/calendar?view=week&date=2026-12-06');
     final block = find.bySemanticsLabel(RegExp('^Dentist'));
-    final columnWidth = tester.getSize(find.byKey(const ValueKey('day-column-2026-12-03'))).width;
+    final columnWidth = tester
+        .getSize(find.byKey(const ValueKey('day-column-2026-12-03')))
+        .width;
     await tester.drag(block, Offset(columnWidth, 44 * 2));
     await tester.pumpAndSettle();
     final row = h.tasks.rows.single;
@@ -113,7 +122,11 @@ void main() {
 
   testWidgets('a phone shows the day view with the week strip', (tester) async {
     final h = await seeded();
-    await h.pump(tester, width: 390, location: '/calendar?view=week&date=2026-12-03');
+    await h.pump(
+      tester,
+      width: 390,
+      location: '/calendar?view=week&date=2026-12-03',
+    );
     expect(find.byKey(const ValueKey('day-view')), findsOneWidget);
     expect(find.byKey(const ValueKey('week-strip')), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('^Dentist')), findsOneWidget);

@@ -20,7 +20,10 @@ Widget paperTextField(BuildContext context, TgTextFieldProps p) {
       hintText: p.showLabel ? p.hint : (p.hint ?? p.label),
       errorText: p.errorText,
       isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: KSpace.s4, vertical: KSpace.s3),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: KSpace.s4,
+        vertical: KSpace.s3,
+      ),
     ),
   );
 }

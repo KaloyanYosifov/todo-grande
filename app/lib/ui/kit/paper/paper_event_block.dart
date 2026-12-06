@@ -18,7 +18,10 @@ Widget paperEventBlock(BuildContext context, TgEventBlockProps p) {
         Container(width: 3, color: color),
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: KSpace.s1, vertical: 2),
+            padding: const EdgeInsets.symmetric(
+              horizontal: KSpace.s1,
+              vertical: 2,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -39,7 +42,10 @@ Widget paperEventBlock(BuildContext context, TgEventBlockProps p) {
                     child: Text(
                       p.subtitle!,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: KTextSize.xs, color: c.textMuted),
+                      style: TextStyle(
+                        fontSize: KTextSize.xs,
+                        color: c.textMuted,
+                      ),
                     ),
                   ),
               ],

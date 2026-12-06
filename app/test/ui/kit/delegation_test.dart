@@ -7,7 +7,9 @@ import 'samples.dart';
 
 void main() {
   for (final sample in samples()) {
-    testWidgets('${sample.method} delegates to the kit with its props', (tester) async {
+    testWidgets('${sample.method} delegates to the kit with its props', (
+      tester,
+    ) async {
       final kit = FakeKit();
       await tester.pumpWidget(
         MaterialApp(

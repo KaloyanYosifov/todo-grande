@@ -14,26 +14,37 @@ import '../widgets/when_picker.dart';
 /// Opens the task sheet: a dialog on a wide screen, a bottom sheet on a
 /// phone. With no [taskId] it makes a new task from [draft]. It returns true
 /// after a save.
-Future<bool> showTaskSheet(BuildContext context, {String? taskId, TaskDraft? draft}) async {
+Future<bool> showTaskSheet(
+  BuildContext context, {
+  String? taskId,
+  TaskDraft? draft,
+}) async {
   final sheet = TaskSheet(taskId: taskId, draft: draft);
   if (MediaQuery.sizeOf(context).width < 840) {
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => Padding(padding: MediaQuery.viewInsetsOf(context), child: sheet),
+      builder: (_) =>
+          Padding(padding: MediaQuery.viewInsetsOf(context), child: sheet),
     );
     return saved ?? false;
   }
   final saved = await showDialog<bool>(
     context: context,
-    builder: (_) => Dialog(backgroundColor: Colors.transparent, elevation: 0, child: sheet),
+    builder: (_) =>
+        Dialog(backgroundColor: Colors.transparent, elevation: 0, child: sheet),
   );
   return saved ?? false;
 }
 
 /// Asks before a destructive action. It returns true for yes.
-Future<bool> confirm(BuildContext context, String question, {String action = 'Delete', String? semanticsLabel}) async {
+Future<bool> confirm(
+  BuildContext context,
+  String question, {
+  String action = 'Delete',
+  String? semanticsLabel,
+}) async {
   final yes = await showDialog<bool>(
     context: context,
     builder: (dialog) => Dialog(
@@ -54,7 +65,8 @@ Future<bool> confirm(BuildContext context, String question, {String action = 'De
             TgButton(
               TgButtonProps(
                 label: action,
-                semanticsLabel: semanticsLabel ?? 'Confirm ${action.toLowerCase()}',
+                semanticsLabel:
+                    semanticsLabel ?? 'Confirm ${action.toLowerCase()}',
                 variant: TgButtonVariant.danger,
                 onPressed: () => Navigator.of(dialog).pop(true),
               ),
@@ -99,7 +111,8 @@ class _TaskSheetState extends State<TaskSheet> {
     final s = AppScope.of(context);
     _listsSub = s.lists.watchLists().listen((lists) {
       setState(() => _lists = lists);
-      if (_listId == null && lists.isNotEmpty && widget.taskId == null) _setList(lists.first.id);
+      if (_listId == null && lists.isNotEmpty && widget.taskId == null)
+        _setList(lists.first.id);
     });
     unawaited(_load(s));
   }
@@ -135,10 +148,13 @@ class _TaskSheetState extends State<TaskSheet> {
   void _setList(String listId) {
     _listId = listId;
     _membersSub?.cancel();
-    _membersSub = AppScope.of(context).lists.watchMembers(listId).listen((members) {
+    _membersSub = AppScope.of(context).lists.watchMembers(listId).listen((
+      members,
+    ) {
       setState(() {
         _members = members;
-        if (_assigneeId != null && !members.any((m) => m.userId == _assigneeId)) _assigneeId = null;
+        if (_assigneeId != null && !members.any((m) => m.userId == _assigneeId))
+          _assigneeId = null;
       });
     });
     setState(() {});
@@ -220,36 +236,43 @@ class _TaskSheetState extends State<TaskSheet> {
     if (mounted) Navigator.of(context).pop();
   }
 
-  Widget _googleLine(AppServices s, String taskId) => StreamBuilder<List<TaskEventRow>>(
-    stream: s.tasks.watchEvents(taskId),
-    builder: (context, snap) {
-      final events = snap.data ?? const <TaskEventRow>[];
-      if (events.isEmpty) return const SizedBox.shrink();
-      final errors = events.where((e) => e.status == 'error').toList();
-      if (errors.isNotEmpty) {
-        return TgAlert(
-          TgAlertProps(
-            message: 'Not in Google: ${errors.first.error ?? 'unknown error'}',
-            tone: TgTone.danger,
-            actions: [
-              TgButton(
-                TgButtonProps(
-                  label: 'Retry',
-                  semanticsLabel: 'Retry Google',
-                  variant: TgButtonVariant.secondary,
-                  onPressed: () => s.google.retryTask(taskId),
-                ),
+  Widget _googleLine(AppServices s, String taskId) =>
+      StreamBuilder<List<TaskEventRow>>(
+        stream: s.tasks.watchEvents(taskId),
+        builder: (context, snap) {
+          final events = snap.data ?? const <TaskEventRow>[];
+          if (events.isEmpty) return const SizedBox.shrink();
+          final errors = events.where((e) => e.status == 'error').toList();
+          if (errors.isNotEmpty) {
+            return TgAlert(
+              TgAlertProps(
+                message:
+                    'Not in Google: ${errors.first.error ?? 'unknown error'}',
+                tone: TgTone.danger,
+                actions: [
+                  TgButton(
+                    TgButtonProps(
+                      label: 'Retry',
+                      semanticsLabel: 'Retry Google',
+                      variant: TgButtonVariant.secondary,
+                      onPressed: () => s.google.retryTask(taskId),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
-        );
-      }
-      String name(String userId) => _members.where((m) => m.userId == userId).firstOrNull?.name ?? 'Someone';
-      final ok = events.where((e) => e.status == 'ok').map((e) => "${name(e.userId)}'s calendar");
-      if (ok.isEmpty) return const TgBadge(TgBadgeProps(text: 'Sending to Google'));
-      return Text('In Google · ${ok.join(', ')}');
-    },
-  );
+            );
+          }
+          String name(String userId) =>
+              _members.where((m) => m.userId == userId).firstOrNull?.name ??
+              'Someone';
+          final ok = events
+              .where((e) => e.status == 'ok')
+              .map((e) => "${name(e.userId)}'s calendar");
+          if (ok.isEmpty)
+            return const TgBadge(TgBadgeProps(text: 'Sending to Google'));
+          return Text('In Google · ${ok.join(', ')}');
+        },
+      );
 
   static const _durations = {
     15: '15 min',
@@ -275,8 +298,17 @@ class _TaskSheetState extends State<TaskSheet> {
 
   /// A menu of preset minutes. A value from quick add that is not a preset
   /// stays in the menu.
-  Widget _preset(String label, String key, int? value, Map<int, String> presets, ValueChanged<int?> set) {
-    final options = {...presets, if (value != null && !presets.containsKey(value)) value: '$value min'};
+  Widget _preset(
+    String label,
+    String key,
+    int? value,
+    Map<int, String> presets,
+    ValueChanged<int?> set,
+  ) {
+    final options = {
+      ...presets,
+      if (value != null && !presets.containsKey(value)) value: '$value min',
+    };
     final sorted = options.keys.toList()..sort();
     return TgFormRow(
       TgFormRowProps(
@@ -287,7 +319,8 @@ class _TaskSheetState extends State<TaskSheet> {
           value: value,
           items: [
             const DropdownMenuItem<int?>(value: null, child: Text('None')),
-            for (final m in sorted) DropdownMenuItem<int?>(value: m, child: Text(options[m]!)),
+            for (final m in sorted)
+              DropdownMenuItem<int?>(value: m, child: Text(options[m]!)),
           ],
           onChanged: (v) => setState(() => set(v)),
         ),
@@ -299,7 +332,11 @@ class _TaskSheetState extends State<TaskSheet> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final id = widget.taskId;
-    if (!_loaded) return const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()));
+    if (!_loaded)
+      return const SizedBox(
+        height: 120,
+        child: Center(child: CircularProgressIndicator()),
+      );
     return TgSheet(
       TgSheetProps(
         title: id == null ? 'New task' : 'Task',
@@ -314,7 +351,9 @@ class _TaskSheetState extends State<TaskSheet> {
                   controller: _title,
                   autofocus: id == null && _title.text.isEmpty,
                   errorText: _titleError,
-                  onChanged: (_) => _titleError == null ? null : setState(() => _titleError = null),
+                  onChanged: (_) => _titleError == null
+                      ? null
+                      : setState(() => _titleError = null),
                   onSubmitted: (_) => _save(),
                 ),
               ),
@@ -326,7 +365,10 @@ class _TaskSheetState extends State<TaskSheet> {
                   key: const ValueKey('task-list'),
                   isExpanded: true,
                   value: _lists.any((l) => l.id == _listId) ? _listId : null,
-                  items: [for (final l in _lists) DropdownMenuItem(value: l.id, child: Text(l.name))],
+                  items: [
+                    for (final l in _lists)
+                      DropdownMenuItem(value: l.id, child: Text(l.name)),
+                  ],
                   onChanged: (v) => v == null ? null : _setList(v),
                 ),
               ),
@@ -339,7 +381,8 @@ class _TaskSheetState extends State<TaskSheet> {
                   child: TgButton(
                     TgButtonProps(
                       label: describeWhen(_date, _time, s.now()),
-                      semanticsLabel: 'When: ${describeWhen(_date, _time, s.now())}',
+                      semanticsLabel:
+                          'When: ${describeWhen(_date, _time, s.now())}',
                       icon: Icons.event,
                       variant: TgButtonVariant.text,
                       onPressed: _pickWhen,
@@ -349,8 +392,20 @@ class _TaskSheetState extends State<TaskSheet> {
               ),
             ),
             if (_time != null) ...[
-              _preset('Duration', 'task-duration', _durationMin, _durations, (v) => _durationMin = v),
-              _preset('Reminder', 'task-reminder', _reminderMin, _reminders, (v) => _reminderMin = v),
+              _preset(
+                'Duration',
+                'task-duration',
+                _durationMin,
+                _durations,
+                (v) => _durationMin = v,
+              ),
+              _preset(
+                'Reminder',
+                'task-reminder',
+                _reminderMin,
+                _reminders,
+                (v) => _reminderMin = v,
+              ),
             ],
             // A list with one member has nobody else to assign.
             if (_members.length > 1 || _assigneeId != null)
@@ -362,14 +417,25 @@ class _TaskSheetState extends State<TaskSheet> {
                     isExpanded: true,
                     value: _assigneeId,
                     items: [
-                      const DropdownMenuItem<String?>(value: null, child: Text('Nobody')),
-                      for (final m in _members) DropdownMenuItem<String?>(value: m.userId, child: Text(m.name)),
+                      const DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text('Nobody'),
+                      ),
+                      for (final m in _members)
+                        DropdownMenuItem<String?>(
+                          value: m.userId,
+                          child: Text(m.name),
+                        ),
                     ],
                     onChanged: (v) => setState(() => _assigneeId = v),
                   ),
                 ),
               ),
-            if (id != null) Padding(padding: const EdgeInsets.all(14), child: _googleLine(s, id)),
+            if (id != null)
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: _googleLine(s, id),
+              ),
           ],
         ),
         actions: [
@@ -390,7 +456,13 @@ class _TaskSheetState extends State<TaskSheet> {
               onPressed: () => Navigator.of(context).pop(false),
             ),
           ),
-          TgButton(TgButtonProps(label: 'Save', semanticsLabel: 'Save task', onPressed: _save)),
+          TgButton(
+            TgButtonProps(
+              label: 'Save',
+              semanticsLabel: 'Save task',
+              onPressed: _save,
+            ),
+          ),
         ],
       ),
     );

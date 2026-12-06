@@ -25,14 +25,21 @@ class NoteView extends StatelessWidget {
   final ValueChanged<String> onTag;
 
   Widget _taskLine(BuildContext context, TaskRow t) {
-    final details = [t.date, if (t.assigneeId != null) memberNames[t.assigneeId] ?? 'Someone'].whereType<String>();
+    final details = [
+      t.date,
+      if (t.assigneeId != null) memberNames[t.assigneeId] ?? 'Someone',
+    ].whereType<String>();
     return TgItemRow(
       TgItemRowProps(
         title: t.title,
         subtitle: details.isEmpty ? null : details.join(' · '),
         done: t.doneAt != null,
         leading: TgCheckbox(
-          TgCheckboxProps(value: t.doneAt != null, label: 'Done: ${t.title}', onChanged: (v) => onToggle(t.id, v)),
+          TgCheckboxProps(
+            value: t.doneAt != null,
+            label: 'Done: ${t.title}',
+            onChanged: (v) => onToggle(t.id, v),
+          ),
         ),
       ),
     );
@@ -54,7 +61,10 @@ class NoteView extends StatelessWidget {
         ),
       );
     }
-    final link = TextStyle(color: theme.colorScheme.primary, decoration: TextDecoration.underline);
+    final link = TextStyle(
+      color: theme.colorScheme.primary,
+      decoration: TextDecoration.underline,
+    );
     return Wrap(
       children: [
         for (final s in lineSegments(line))
@@ -91,7 +101,9 @@ class NoteView extends StatelessWidget {
         continue;
       }
       if (inFence) {
-        children.add(Text(line, style: const TextStyle(fontFamily: 'DroidSansMono')));
+        children.add(
+          Text(line, style: const TextStyle(fontFamily: 'DroidSansMono')),
+        );
         continue;
       }
       final t = parseTaskLine(line);
@@ -108,7 +120,10 @@ class NoteView extends StatelessWidget {
     }
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
     );
   }
 }

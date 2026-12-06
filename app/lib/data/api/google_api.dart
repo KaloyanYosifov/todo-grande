@@ -15,7 +15,12 @@ class ApiException implements Exception {
 
 /// Throws an [ApiException] for a status of 300 or more, and returns the
 /// decoded body.
-Future<Map<String, dynamic>> apiCall(AuthClient auth, String method, String path, {Object? body}) async {
+Future<Map<String, dynamic>> apiCall(
+  AuthClient auth,
+  String method,
+  String path, {
+  Object? body,
+}) async {
   final res = await auth.send(method, path, body: body);
   Map<String, dynamic> json = const {};
   if (res.body.isNotEmpty) {
@@ -25,7 +30,11 @@ Future<Map<String, dynamic>> apiCall(AuthClient auth, String method, String path
       json = const {};
     }
   }
-  if (res.statusCode >= 300) throw ApiException(json['error'] as String? ?? 'http_${res.statusCode}', res.statusCode);
+  if (res.statusCode >= 300)
+    throw ApiException(
+      json['error'] as String? ?? 'http_${res.statusCode}',
+      res.statusCode,
+    );
   return json;
 }
 
@@ -36,12 +45,15 @@ class GoogleApi {
   final AuthClient auth;
 
   /// Starts the OAuth flow and returns the Google page to open.
-  Future<Uri> connect() async => Uri.parse((await apiCall(auth, 'POST', '/api/google/connect'))['url'] as String);
+  Future<Uri> connect() async => Uri.parse(
+    (await apiCall(auth, 'POST', '/api/google/connect'))['url'] as String,
+  );
 
   Future<void> disconnect() => apiCall(auth, 'POST', '/api/google/disconnect');
 
   Future<void> syncNow() => apiCall(auth, 'POST', '/api/google/sync-now');
 
   /// Pushes the task to Google again after an error.
-  Future<void> retryTask(String taskId) => apiCall(auth, 'POST', '/api/tasks/$taskId/google-retry');
+  Future<void> retryTask(String taskId) =>
+      apiCall(auth, 'POST', '/api/tasks/$taskId/google-retry');
 }

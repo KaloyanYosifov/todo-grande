@@ -5,7 +5,20 @@ import '../components/components.dart';
 import 'layout.dart';
 import 'week_view.dart';
 
-const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
 
 String monthShort(int month) => _months[month - 1];
 
@@ -34,7 +47,10 @@ class MonthView extends StatelessWidget {
       key: const ValueKey('month-view'),
       children: [
         Row(
-          children: [for (final d in grid.first) Expanded(child: Center(child: Text(dayName(d))))],
+          children: [
+            for (final d in grid.first)
+              Expanded(child: Center(child: Text(dayName(d)))),
+          ],
         ),
         for (final week in grid)
           Expanded(
@@ -50,7 +66,8 @@ class MonthView extends StatelessWidget {
                           child: TgDayCell(
                             TgDayCellProps(
                               day: d.day,
-                              semanticsLabel: '${dayName(d)} ${d.day} ${monthShort(d.month)}',
+                              semanticsLabel:
+                                  '${dayName(d)} ${d.day} ${monthShort(d.month)}',
                               isToday: d == today,
                               inMonth: d.month == month.month,
                               moreCount: cell.more,

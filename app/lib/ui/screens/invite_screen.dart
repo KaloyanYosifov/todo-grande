@@ -7,7 +7,12 @@ import 'login_screen.dart' show authErrorText;
 /// Finishes an invite: the password, the TOTP secret and code, then the
 /// recovery codes.
 class InviteScreen extends StatefulWidget {
-  const InviteScreen({super.key, required this.auth, required this.token, required this.onDone});
+  const InviteScreen({
+    super.key,
+    required this.auth,
+    required this.token,
+    required this.onDone,
+  });
 
   final AuthClient auth;
   final String token;
@@ -42,7 +47,8 @@ class _InviteScreenState extends State<InviteScreen> {
     } on AuthException catch (e) {
       if (mounted) setState(() => _error = authErrorText(e.code));
     } on Object {
-      if (mounted) setState(() => _error = 'The server cannot be reached. Try again.');
+      if (mounted)
+        setState(() => _error = 'The server cannot be reached. Try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -52,23 +58,42 @@ class _InviteScreenState extends State<InviteScreen> {
     final codes = _codes;
     if (codes != null) {
       return [
-        const Text('Save these recovery codes. Each one logs you in once without the app.'),
+        const Text(
+          'Save these recovery codes. Each one logs you in once without the app.',
+        ),
         const SizedBox(height: 12),
-        for (final code in codes) SelectableText(code, style: const TextStyle(fontFamily: 'DroidSansMono')),
+        for (final code in codes)
+          SelectableText(
+            code,
+            style: const TextStyle(fontFamily: 'DroidSansMono'),
+          ),
         const SizedBox(height: 12),
-        TgButton(TgButtonProps(label: 'Saved, continue', onPressed: widget.onDone)),
+        TgButton(
+          TgButtonProps(label: 'Saved, continue', onPressed: widget.onDone),
+        ),
       ];
     }
     final setup = _setup;
     if (setup != null) {
       return [
-        const Text('Add this key to your authenticator app, then enter the code.'),
+        const Text(
+          'Add this key to your authenticator app, then enter the code.',
+        ),
         const SizedBox(height: 8),
-        SelectableText(setup.secret, style: const TextStyle(fontFamily: 'DroidSansMono')),
+        SelectableText(
+          setup.secret,
+          style: const TextStyle(fontFamily: 'DroidSansMono'),
+        ),
         const SizedBox(height: 4),
         SelectableText(setup.otpauthUrl),
         const SizedBox(height: 12),
-        TgTextField(TgTextFieldProps(label: 'Code', controller: _code, keyboardType: TextInputType.number)),
+        TgTextField(
+          TgTextFieldProps(
+            label: 'Code',
+            controller: _code,
+            keyboardType: TextInputType.number,
+          ),
+        ),
         const SizedBox(height: 12),
         TgButton(
           TgButtonProps(
@@ -76,7 +101,10 @@ class _InviteScreenState extends State<InviteScreen> {
             onPressed: _busy
                 ? null
                 : () => _run(() async {
-                    final codes = await widget.auth.confirmInvite(widget.token, _code.text.trim());
+                    final codes = await widget.auth.confirmInvite(
+                      widget.token,
+                      _code.text.trim(),
+                    );
                     setState(() => _codes = codes);
                   }),
           ),
@@ -84,7 +112,13 @@ class _InviteScreenState extends State<InviteScreen> {
       ];
     }
     return [
-      TgTextField(TgTextFieldProps(label: 'Password', controller: _password, obscure: true)),
+      TgTextField(
+        TgTextFieldProps(
+          label: 'Password',
+          controller: _password,
+          obscure: true,
+        ),
+      ),
       const SizedBox(height: 12),
       TgButton(
         TgButtonProps(
@@ -92,7 +126,10 @@ class _InviteScreenState extends State<InviteScreen> {
           onPressed: _busy
               ? null
               : () => _run(() async {
-                  final setup = await widget.auth.acceptInvite(widget.token, _password.text);
+                  final setup = await widget.auth.acceptInvite(
+                    widget.token,
+                    _password.text,
+                  );
                   setState(() => _setup = setup);
                 }),
         ),

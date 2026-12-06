@@ -1,7 +1,11 @@
 /// Reads links, tags and task lines from the markdown of a note. It follows
 /// the server parser (api/internal/notes/parse.go), so that both agree.
 class ParsedNote {
-  const ParsedNote({required this.links, required this.tags, required this.taskIds});
+  const ParsedNote({
+    required this.links,
+    required this.tags,
+    required this.taskIds,
+  });
 
   final List<String> links;
   final List<String> tags;
@@ -61,7 +65,8 @@ List<Segment> lineSegments(String line) {
   final marks = <(int, int, Segment)>[];
   for (final m in linkRe.allMatches(line)) {
     final title = m[1]!.trim();
-    if (title.isNotEmpty) marks.add((m.start, m.end, Segment(SegmentKind.link, title)));
+    if (title.isNotEmpty)
+      marks.add((m.start, m.end, Segment(SegmentKind.link, title)));
   }
   for (final m in tagRe.allMatches(line)) {
     final start = m.start + m[1]!.length;
@@ -72,7 +77,8 @@ List<Segment> lineSegments(String line) {
   final out = <Segment>[];
   var at = 0;
   for (final (start, end, seg) in marks) {
-    if (start > at) out.add(Segment(SegmentKind.text, line.substring(at, start)));
+    if (start > at)
+      out.add(Segment(SegmentKind.text, line.substring(at, start)));
     out.add(seg);
     at = end;
   }
@@ -82,14 +88,20 @@ List<Segment> lineSegments(String line) {
 
 /// A checkbox line: `- [ ] title` with an optional ` ^t-<id>`.
 class TaskLine {
-  const TaskLine({required this.indent, required this.done, required this.title, required this.id});
+  const TaskLine({
+    required this.indent,
+    required this.done,
+    required this.title,
+    required this.id,
+  });
 
   final String indent;
   final bool done;
   final String title;
   final String? id;
 
-  String format() => '$indent- [${done ? 'x' : ' '}] $title${id == null ? '' : ' ^t-$id'}';
+  String format() =>
+      '$indent- [${done ? 'x' : ' '}] $title${id == null ? '' : ' ^t-$id'}';
 }
 
 final _checkboxRe = RegExp(r'^(\s*)- \[( |x)\] (.*?)\s*$');
@@ -106,5 +118,10 @@ TaskLine? parseTaskLine(String line) {
     id = withId[2];
   }
   if (title.trim().isEmpty) return null;
-  return TaskLine(indent: m[1]!, done: m[2] == 'x', title: title.trim(), id: id);
+  return TaskLine(
+    indent: m[1]!,
+    done: m[2] == 'x',
+    title: title.trim(),
+    id: id,
+  );
 }

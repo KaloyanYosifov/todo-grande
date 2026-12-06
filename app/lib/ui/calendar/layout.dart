@@ -32,7 +32,9 @@ List<PlacedItem> layoutDay(List<CalendarItem> timed) {
   var group = <(CalendarItem, int)>[];
   var groupEnd = DateTime(0);
   void flush() {
-    final columns = group.isEmpty ? 1 : group.map((g) => g.$2).reduce((a, b) => a > b ? a : b) + 1;
+    final columns = group.isEmpty
+        ? 1
+        : group.map((g) => g.$2).reduce((a, b) => a > b ? a : b) + 1;
     for (final (item, column) in group) {
       out.add(PlacedItem(item, column, columns));
     }
@@ -53,7 +55,8 @@ List<PlacedItem> layoutDay(List<CalendarItem> timed) {
       columnEnds[column] = item.end;
     }
     group.add((item, column));
-    if (item.end.isAfter(groupEnd) || group.length == 1) groupEnd = item.end.isAfter(groupEnd) ? item.end : groupEnd;
+    if (item.end.isAfter(groupEnd) || group.length == 1)
+      groupEnd = item.end.isAfter(groupEnd) ? item.end : groupEnd;
   }
   flush();
   return out;
@@ -67,11 +70,18 @@ class VerticalBox {
 }
 
 /// The top and height of a timed item on a day column.
-VerticalBox verticalBox(DateTime start, DateTime end, {required double hourHeight, int startHour = 0}) {
+VerticalBox verticalBox(
+  DateTime start,
+  DateTime end, {
+  required double hourHeight,
+  int startHour = 0,
+}) {
   final day = dayOf(start);
   double hours(DateTime t) => t.difference(day).inMinutes / 60;
   final top = (hours(start) - startHour) * hourHeight;
-  final endHours = end.isAfter(day.add(const Duration(days: 1))) ? 24.0 : hours(end);
+  final endHours = end.isAfter(day.add(const Duration(days: 1)))
+      ? 24.0
+      : hours(end);
   final height = (endHours - hours(start)) * hourHeight;
   return VerticalBox(top, height < hourHeight / 4 ? hourHeight / 4 : height);
 }
@@ -80,10 +90,13 @@ VerticalBox verticalBox(DateTime start, DateTime end, {required double hourHeigh
 /// week from [weekStart], or null when it is outside the week.
 ({int first, int last})? weekSpan(CalendarItem item, DateTime weekStart) {
   final weekEnd = weekStart.add(const Duration(days: 7));
-  if (!item.end.isAfter(weekStart) || !item.start.isBefore(weekEnd)) return null;
+  if (!item.end.isAfter(weekStart) || !item.start.isBefore(weekEnd))
+    return null;
   final start = item.start.isBefore(weekStart) ? weekStart : dayOf(item.start);
   final lastDay = dayOf(item.end.subtract(const Duration(minutes: 1)));
-  final end = lastDay.isBefore(weekEnd) ? lastDay : weekEnd.subtract(const Duration(days: 1));
+  final end = lastDay.isBefore(weekEnd)
+      ? lastDay
+      : weekEnd.subtract(const Duration(days: 1));
   int column(DateTime d) => dayOf(d).difference(weekStart).inDays + 1;
   return (first: column(start), last: column(end));
 }
@@ -94,8 +107,14 @@ List<List<DateTime>> monthGrid(int year, int month, int weekStart) {
   final first = weekStartDay(DateTime(year, month), weekStart);
   final last = DateTime(year, month + 1, 0);
   final rows = <List<DateTime>>[];
-  for (var d = first; !d.isAfter(last); d = DateTime(d.year, d.month, d.day + 7)) {
-    rows.add([for (var i = 0; i < 7; i++) DateTime(d.year, d.month, d.day + i)]);
+  for (
+    var d = first;
+    !d.isAfter(last);
+    d = DateTime(d.year, d.month, d.day + 7)
+  ) {
+    rows.add([
+      for (var i = 0; i < 7; i++) DateTime(d.year, d.month, d.day + i),
+    ]);
   }
   return rows;
 }
@@ -109,7 +128,9 @@ class CellContent {
 
 /// The chips of a month cell, and the count of the rest.
 CellContent cellContent(List<CalendarItem> items, {int maxChips = 2}) =>
-    items.length <= maxChips ? CellContent(items, 0) : CellContent(items.sublist(0, maxChips), items.length - maxChips);
+    items.length <= maxChips
+    ? CellContent(items, 0)
+    : CellContent(items.sublist(0, maxChips), items.length - maxChips);
 
 /// The items of [day]: all-day items that cover it and timed items that start
 /// on it.

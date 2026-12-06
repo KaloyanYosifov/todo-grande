@@ -10,7 +10,12 @@ Widget paperGroup(BuildContext context, TgGroupProps p) {
     mainAxisSize: MainAxisSize.min,
     children: [
       Container(
-        padding: const EdgeInsets.fromLTRB(KSpace.s4, KSpace.s4, KSpace.s4, KSpace.s1),
+        padding: const EdgeInsets.fromLTRB(
+          KSpace.s4,
+          KSpace.s4,
+          KSpace.s4,
+          KSpace.s1,
+        ),
         decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: c.border)),
         ),
@@ -18,7 +23,12 @@ Widget paperGroup(BuildContext context, TgGroupProps p) {
           header: true,
           child: Text(
             p.title.toUpperCase(),
-            style: TextStyle(fontSize: KTextSize.xs, color: c.textMuted, fontWeight: KWeight.bold, letterSpacing: 1),
+            style: TextStyle(
+              fontSize: KTextSize.xs,
+              color: c.textMuted,
+              fontWeight: KWeight.bold,
+              letterSpacing: 1,
+            ),
           ),
         ),
       ),

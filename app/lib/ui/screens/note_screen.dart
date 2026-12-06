@@ -69,7 +69,8 @@ class _NoteScreenState extends State<NoteScreen> {
   }
 
   List<NoteTask> _noteTasks(List<TaskRow> rows) => [
-    for (final t in rows) NoteTask(id: t.id, title: t.title, done: t.doneAt != null),
+    for (final t in rows)
+      NoteTask(id: t.id, title: t.title, done: t.doneAt != null),
   ];
 
   Future<void> _startEdit(NoteRow note) async {
@@ -90,16 +91,27 @@ class _NoteScreenState extends State<NoteScreen> {
         case NoteTaskActionKind.create:
           await s.tasks.create(
             // A new task line lands in Today.
-            TaskDraft(listId: note.listId, title: a.title!, noteId: note.id, date: formatDate(s.now())),
+            TaskDraft(
+              listId: note.listId,
+              title: a.title!,
+              noteId: note.id,
+              date: formatDate(s.now()),
+            ),
             id: a.id,
           );
           if (a.done) await s.tasks.setDone(a.id, true);
         case NoteTaskActionKind.updateTitle:
-          await s.tasks.update(a.id, TasksTableCompanion(title: Value(a.title!)));
+          await s.tasks.update(
+            a.id,
+            TasksTableCompanion(title: Value(a.title!)),
+          );
         case NoteTaskActionKind.setDone:
           await s.tasks.setDone(a.id, a.done);
         case NoteTaskActionKind.unlink:
-          await s.tasks.update(a.id, const TasksTableCompanion(noteId: Value(null)));
+          await s.tasks.update(
+            a.id,
+            const TasksTableCompanion(noteId: Value(null)),
+          );
       }
     }
     await s.notes.save(
@@ -124,17 +136,29 @@ class _NoteScreenState extends State<NoteScreen> {
       context.go(Routes.note(target.id));
       return;
     }
-    if (!await confirm(context, 'No note "$title" yet.', action: 'Create note', semanticsLabel: 'Create note')) return;
+    if (!await confirm(
+      context,
+      'No note "$title" yet.',
+      action: 'Create note',
+      semanticsLabel: 'Create note',
+    ))
+      return;
     final id = await s.notes.create(listId: from.listId, title: title);
     if (mounted) context.go(Routes.note(id));
   }
 
-  Future<void> _resolve(NoteRow note, NoteConflictRow c, {required bool keepMine}) async {
+  Future<void> _resolve(
+    NoteRow note,
+    NoteConflictRow c, {
+    required bool keepMine,
+  }) async {
     try {
-      await AppScope.of(context).notesApi.resolveConflict(note.id, c.id, keepMine: keepMine);
+      await AppScope.of(context).notesApi
+          .resolveConflict(note.id, c.id, keepMine: keepMine);
       if (mounted) setState(() => _error = null);
     } on Object {
-      if (mounted) setState(() => _error = 'The server cannot be reached. Try again.');
+      if (mounted)
+        setState(() => _error = 'The server cannot be reached. Try again.');
     }
   }
 
@@ -161,7 +185,11 @@ class _NoteScreenState extends State<NoteScreen> {
           ),
           actions: [
             TgButton(
-              TgButtonProps(label: 'Close', semanticsLabel: 'Close', onPressed: () => Navigator.of(dialog).pop()),
+              TgButtonProps(
+                label: 'Close',
+                semanticsLabel: 'Close',
+                onPressed: () => Navigator.of(dialog).pop(),
+              ),
             ),
           ],
         ),
@@ -202,29 +230,30 @@ class _NoteScreenState extends State<NoteScreen> {
     ),
   );
 
-  Widget _backlinks(AppServices s, NoteRow note) => StreamBuilder<List<Backlink>>(
-    stream: s.notes.watchBacklinks(note),
-    builder: (context, snap) {
-      final links = snap.data ?? const <Backlink>[];
-      if (links.isEmpty) return const SizedBox.shrink();
-      return TgGroup(
-        TgGroupProps(
-          title: 'Backlinks',
-          children: [
-            for (final b in links)
-              TgItemRow(
-                TgItemRowProps(
-                  title: b.title,
-                  subtitle: b.quote,
-                  semanticsLabel: 'Open ${b.title}',
-                  onTap: () => context.go(Routes.note(b.noteId)),
-                ),
-              ),
-          ],
-        ),
+  Widget _backlinks(AppServices s, NoteRow note) =>
+      StreamBuilder<List<Backlink>>(
+        stream: s.notes.watchBacklinks(note),
+        builder: (context, snap) {
+          final links = snap.data ?? const <Backlink>[];
+          if (links.isEmpty) return const SizedBox.shrink();
+          return TgGroup(
+            TgGroupProps(
+              title: 'Backlinks',
+              children: [
+                for (final b in links)
+                  TgItemRow(
+                    TgItemRowProps(
+                      title: b.title,
+                      subtitle: b.quote,
+                      semanticsLabel: 'Open ${b.title}',
+                      onTap: () => context.go(Routes.note(b.noteId)),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
       );
-    },
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -239,7 +268,9 @@ class _NoteScreenState extends State<NoteScreen> {
               title: 'Note',
               body: noteSnap.connectionState == ConnectionState.waiting
                   ? const SizedBox.shrink()
-                  : const TgEmpty(TgEmptyProps(message: 'This note does not exist.')),
+                  : const TgEmpty(
+                      TgEmptyProps(message: 'This note does not exist.'),
+                    ),
             ),
           );
         }
@@ -247,11 +278,16 @@ class _NoteScreenState extends State<NoteScreen> {
         return StreamBuilder<List<Member>>(
           stream: s.lists.watchMembers(note.listId),
           builder: (context, membersSnap) {
-            final names = {for (final m in membersSnap.data ?? const <Member>[]) m.userId: m.name};
+            final names = {
+              for (final m in membersSnap.data ?? const <Member>[])
+                m.userId: m.name,
+            };
             return StreamBuilder<List<TaskRow>>(
               stream: _tasks,
               builder: (context, tasksSnap) {
-                final tasks = {for (final t in tasksSnap.data ?? const <TaskRow>[]) t.id: t};
+                final tasks = {
+                  for (final t in tasksSnap.data ?? const <TaskRow>[]) t.id: t,
+                };
                 return TgPage(
                   TgPageProps(
                     title: note.title,
@@ -269,12 +305,17 @@ class _NoteScreenState extends State<NoteScreen> {
                     ],
                     body: ListView(
                       children: [
-                        if (_error != null) TgAlert(TgAlertProps(message: _error!, tone: TgTone.danger)),
+                        if (_error != null)
+                          TgAlert(
+                            TgAlertProps(message: _error!, tone: TgTone.danger),
+                          ),
                         StreamBuilder<List<NoteConflictRow>>(
                           stream: _conflicts,
                           builder: (context, c) => Column(
                             children: [
-                              for (final row in c.data ?? const <NoteConflictRow>[]) _conflictAlert(note, row),
+                              for (final row
+                                  in c.data ?? const <NoteConflictRow>[])
+                                _conflictAlert(note, row),
                             ],
                           ),
                         ),
@@ -284,7 +325,8 @@ class _NoteScreenState extends State<NoteScreen> {
                             key: ValueKey('editor-${note.id}'),
                             title: note.title,
                             body: _editBody ?? note.bodyMd,
-                            onSave: (title, body) => _save(_editStart ?? note, title, body),
+                            onSave: (title, body) =>
+                                _save(_editStart ?? note, title, body),
                           )
                         else
                           NoteView(
@@ -293,7 +335,9 @@ class _NoteScreenState extends State<NoteScreen> {
                             memberNames: names,
                             onToggle: (id, done) => s.tasks.setDone(id, done),
                             onLink: (title) => _openLink(note, title),
-                            onTag: (tag) => context.go('${Routes.notes}?tag=${Uri.encodeQueryComponent(tag)}'),
+                            onTag: (tag) => context.go(
+                              '${Routes.notes}?tag=${Uri.encodeQueryComponent(tag)}',
+                            ),
                           ),
                         _backlinks(s, note),
                       ],

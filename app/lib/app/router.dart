@@ -29,74 +29,90 @@ abstract final class Routes {
   static String task(String id) => '/task/$id';
 }
 
-GoRouter buildRouter(AppServices s, {String initialLocation = Routes.today}) => GoRouter(
-  initialLocation: initialLocation,
-  refreshListenable: s.auth.status,
-  redirect: (context, state) {
-    final open = state.matchedLocation == Routes.login || state.matchedLocation == Routes.invite;
-    final loggedOut = s.auth.status.value == AuthStatus.loggedOut;
-    if (loggedOut && !open) return Routes.login;
-    if (!loggedOut && state.matchedLocation == Routes.login) return Routes.today;
-    return null;
-  },
-  routes: [
-    GoRoute(
-      path: Routes.login,
-      builder: (context, _) => LoginScreen(auth: s.auth, onLoggedIn: () => context.go(Routes.today)),
-    ),
-    GoRoute(
-      path: Routes.invite,
-      builder: (context, state) => InviteScreen(
-        auth: s.auth,
-        token: state.uri.queryParameters['token'] ?? '',
-        onDone: () => context.go(Routes.today),
-      ),
-    ),
-    ShellRoute(
-      builder: (_, state, child) => Shell(location: state.matchedLocation, child: child),
+GoRouter buildRouter(AppServices s, {String initialLocation = Routes.today}) =>
+    GoRouter(
+      initialLocation: initialLocation,
+      refreshListenable: s.auth.status,
+      redirect: (context, state) {
+        final open =
+            state.matchedLocation == Routes.login ||
+            state.matchedLocation == Routes.invite;
+        final loggedOut = s.auth.status.value == AuthStatus.loggedOut;
+        if (loggedOut && !open) return Routes.login;
+        if (!loggedOut && state.matchedLocation == Routes.login)
+          return Routes.today;
+        return null;
+      },
       routes: [
-        GoRoute(path: Routes.today, builder: (_, _) => const TodayScreen()),
-        // ?view=day|week|month&date=YYYY-MM-DD
         GoRoute(
-          path: Routes.calendar,
-          builder: (_, state) =>
-              CalendarScreen(view: state.uri.queryParameters['view'], date: state.uri.queryParameters['date']),
+          path: Routes.login,
+          builder: (context, _) => LoginScreen(
+            auth: s.auth,
+            onLoggedIn: () => context.go(Routes.today),
+          ),
         ),
         GoRoute(
-          path: Routes.notes,
-          // ?tag=travel filters by a tag. ?new=1 makes a new note.
-          builder: (_, state) => NotesScreen(
-            key: ValueKey('notes-${state.uri.query}'),
-            tag: state.uri.queryParameters['tag'],
-            createNew: state.uri.queryParameters['new'] == '1',
+          path: Routes.invite,
+          builder: (context, state) => InviteScreen(
+            auth: s.auth,
+            token: state.uri.queryParameters['token'] ?? '',
+            onDone: () => context.go(Routes.today),
           ),
+        ),
+        ShellRoute(
+          builder: (_, state, child) =>
+              Shell(location: state.matchedLocation, child: child),
           routes: [
+            GoRoute(path: Routes.today, builder: (_, _) => const TodayScreen()),
+            // ?view=day|week|month&date=YYYY-MM-DD
             GoRoute(
-              path: ':id',
+              path: Routes.calendar,
+              builder: (_, state) => CalendarScreen(
+                view: state.uri.queryParameters['view'],
+                date: state.uri.queryParameters['date'],
+              ),
+            ),
+            GoRoute(
+              path: Routes.notes,
+              // ?tag=travel filters by a tag. ?new=1 makes a new note.
+              builder: (_, state) => NotesScreen(
+                key: ValueKey('notes-${state.uri.query}'),
+                tag: state.uri.queryParameters['tag'],
+                createNew: state.uri.queryParameters['new'] == '1',
+              ),
+              routes: [
+                GoRoute(
+                  path: ':id',
+                  builder: (_, state) => NoteScreen(
+                    noteId: state.pathParameters['id']!,
+                    edit: state.uri.queryParameters['edit'] == '1',
+                  ),
+                ),
+              ],
+            ),
+            GoRoute(path: Routes.lists, builder: (_, _) => const ListsScreen()),
+            GoRoute(
+              path: Routes.settings,
+              // ?google=connected or ?google=error&reason=... after the Google consent page.
+              builder: (_, state) => KeyedSubtree(
+                key: ValueKey('page-settings-${state.uri.query}'),
+                child: SettingsScreen(
+                  googleResult: state.uri.queryParameters['google'],
+                  googleReason: state.uri.queryParameters['reason'],
+                ),
+              ),
+            ),
+            GoRoute(
+              path: Routes.syncProblems,
+              builder: (_, _) => const SyncProblemsScreen(),
+            ),
+            // The task sheet opens over Today.
+            GoRoute(
+              path: '/task/:id',
               builder: (_, state) =>
-                  NoteScreen(noteId: state.pathParameters['id']!, edit: state.uri.queryParameters['edit'] == '1'),
+                  TodayScreen(openTaskId: state.pathParameters['id']),
             ),
           ],
         ),
-        GoRoute(path: Routes.lists, builder: (_, _) => const ListsScreen()),
-        GoRoute(
-          path: Routes.settings,
-          // ?google=connected or ?google=error&reason=... after the Google consent page.
-          builder: (_, state) => KeyedSubtree(
-            key: ValueKey('page-settings-${state.uri.query}'),
-            child: SettingsScreen(
-              googleResult: state.uri.queryParameters['google'],
-              googleReason: state.uri.queryParameters['reason'],
-            ),
-          ),
-        ),
-        GoRoute(path: Routes.syncProblems, builder: (_, _) => const SyncProblemsScreen()),
-        // The task sheet opens over Today.
-        GoRoute(
-          path: '/task/:id',
-          builder: (_, state) => TodayScreen(openTaskId: state.pathParameters['id']),
-        ),
       ],
-    ),
-  ],
-);
+    );

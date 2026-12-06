@@ -7,7 +7,9 @@ import 'package:todo_grande/data/repos/lists_repo.dart';
 import '../harness.dart';
 
 void main() {
-  testWidgets('create, rename and delete a list, and Inbox has no delete', (tester) async {
+  testWidgets('create, rename and delete a list, and Inbox has no delete', (
+    tester,
+  ) async {
     final h = await Harness.create();
     await h.pump(tester, height: 1600, location: '/lists');
     expect(find.bySemanticsLabel('Delete Inbox'), findsNothing);
@@ -34,13 +36,12 @@ void main() {
 
   testWidgets('Share shows the invite code with Copy', (tester) async {
     final copied = <String>[];
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String);
-        return null;
-      },
-    );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData')
+            copied.add((call.arguments as Map)['text'] as String);
+          return null;
+        });
     final h = await Harness.create();
     await h.pump(tester, height: 1600, location: '/lists');
     await tester.tap(find.bySemanticsLabel('Share Us'));
@@ -52,7 +53,9 @@ void main() {
     expect(copied, ['ABCD-1234']);
   });
 
-  testWidgets('Share right after create waits for the list upload', (tester) async {
+  testWidgets('Share right after create waits for the list upload', (
+    tester,
+  ) async {
     final h = await Harness.create();
     h.listsApi.inviteNotFound = 2;
     await h.pump(tester, height: 1600, location: '/lists');
@@ -71,7 +74,10 @@ void main() {
       final h = await Harness.create();
       h.listsApi.joinError = code;
       await h.pump(tester, height: 1600, location: '/lists');
-      await tester.enterText(find.widgetWithText(TextField, 'Invite code'), 'ABCD-1234');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Invite code'),
+        'ABCD-1234',
+      );
       await tester.tap(find.bySemanticsLabel('Join a list'));
       await tester.pumpAndSettle();
       expect(h.listsApi.calls, ['join ABCD-1234']);

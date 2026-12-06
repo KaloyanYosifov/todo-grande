@@ -9,7 +9,10 @@ Widget paperFormRow(BuildContext context, TgFormRowProps p) {
     decoration: BoxDecoration(
       border: Border(bottom: BorderSide(color: c.border)),
     ),
-    padding: const EdgeInsets.symmetric(horizontal: KSpace.s4, vertical: KSpace.s2),
+    padding: const EdgeInsets.symmetric(
+      horizontal: KSpace.s4,
+      vertical: KSpace.s2,
+    ),
     child: Row(
       children: [
         SizedBox(

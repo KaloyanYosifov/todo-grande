@@ -10,5 +10,6 @@ class TgKitScope extends InheritedWidget {
   final TgKit kit;
 
   @override
-  bool updateShouldNotify(TgKitScope oldWidget) => !identical(kit, oldWidget.kit);
+  bool updateShouldNotify(TgKitScope oldWidget) =>
+      !identical(kit, oldWidget.kit);
 }

@@ -17,7 +17,10 @@ Widget paperEventChip(BuildContext context, TgEventChipProps p) {
         margin: const EdgeInsets.only(bottom: 2),
         padding: const EdgeInsets.symmetric(horizontal: KSpace.s1),
         decoration: BoxDecoration(
-          color: Color.alphaBlend(color.withValues(alpha: 0.14), c.surfaceRaised),
+          color: Color.alphaBlend(
+            color.withValues(alpha: 0.14),
+            c.surfaceRaised,
+          ),
           border: Border(left: BorderSide(color: color, width: 3)),
         ),
         child: Text(

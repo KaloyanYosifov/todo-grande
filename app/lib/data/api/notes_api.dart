@@ -9,7 +9,11 @@ class NotesApi {
 
   /// Resolves a conflict copy. "mine" writes the copy as the next version,
   /// "theirs" deletes it.
-  Future<void> resolveConflict(String noteId, String conflictId, {required bool keepMine}) => apiCall(
+  Future<void> resolveConflict(
+    String noteId,
+    String conflictId, {
+    required bool keepMine,
+  }) => apiCall(
     auth,
     'POST',
     '/api/notes/$noteId/conflicts/$conflictId/resolve',

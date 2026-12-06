@@ -45,14 +45,22 @@ class _ListsScreenState extends State<ListsScreen> {
     super.dispose();
   }
 
-  Future<void> _api(Future<void> Function() action, {String Function(String code)? message}) async {
+  Future<void> _api(
+    Future<void> Function() action, {
+    String Function(String code)? message,
+  }) async {
     try {
       await action();
       if (mounted) setState(() => _error = null);
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = message?.call(e.code) ?? 'The server did not accept this ($e).');
+      if (mounted)
+        setState(
+          () => _error =
+              message?.call(e.code) ?? 'The server did not accept this ($e).',
+        );
     } on Object {
-      if (mounted) setState(() => _error = 'The server cannot be reached. Try again.');
+      if (mounted)
+        setState(() => _error = 'The server cannot be reached. Try again.');
     }
   }
 
@@ -61,7 +69,8 @@ class _ListsScreenState extends State<ListsScreen> {
       context: context,
       builder: (_) => _RenameDialog(name: list.name),
     );
-    if (name != null && name.isNotEmpty && mounted) await AppScope.of(context).lists.rename(list.id, name);
+    if (name != null && name.isNotEmpty && mounted)
+      await AppScope.of(context).lists.rename(list.id, name);
   }
 
   /// A new list reaches the server only after its upload, so a share right
@@ -93,13 +102,21 @@ class _ListsScreenState extends State<ListsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Give this code to the person who joins. It works once.'),
+                  const Text(
+                    'Give this code to the person who joins. It works once.',
+                  ),
                   const SizedBox(height: 8),
                   // SelectableText has no text node in the web semantics tree, so a screen reader needs the label.
                   Semantics(
                     label: invite.code,
                     excludeSemantics: true,
-                    child: SelectableText(invite.code, style: const TextStyle(fontFamily: 'DroidSansMono', fontSize: 22)),
+                    child: SelectableText(
+                      invite.code,
+                      style: const TextStyle(
+                        fontFamily: 'DroidSansMono',
+                        fontSize: 22,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -110,10 +127,16 @@ class _ListsScreenState extends State<ListsScreen> {
                   label: 'Copy',
                   semanticsLabel: 'Copy code',
                   variant: TgButtonVariant.secondary,
-                  onPressed: () => Clipboard.setData(ClipboardData(text: invite.code)),
+                  onPressed: () =>
+                      Clipboard.setData(ClipboardData(text: invite.code)),
                 ),
               ),
-              TgButton(TgButtonProps(label: 'Done', onPressed: () => Navigator.of(dialog).pop())),
+              TgButton(
+                TgButtonProps(
+                  label: 'Done',
+                  onPressed: () => Navigator.of(dialog).pop(),
+                ),
+              ),
             ],
           ),
         ),
@@ -127,7 +150,9 @@ class _ListsScreenState extends State<ListsScreen> {
       final members = snap.data ?? const <Member>[];
       final me = s.userId();
       // The member role is the truth. Before the members sync, the owner id decides.
-      final iOwn = members.isEmpty ? list.ownerId == me : members.any((m) => m.userId == me && m.isOwner);
+      final iOwn = members.isEmpty
+          ? list.ownerId == me
+          : members.any((m) => m.userId == me && m.isOwner);
       return TgGroup(
         TgGroupProps(
           title: list.name,
@@ -145,8 +170,15 @@ class _ListsScreenState extends State<ListsScreen> {
                           semanticsLabel: 'Remove ${m.name}',
                           variant: TgButtonVariant.text,
                           onPressed: () async {
-                            if (await confirm(context, 'Remove ${m.name} from ${list.name}?', action: 'Remove')) {
-                              await _api(() => s.listsApi.removeMember(list.id, m.userId));
+                            if (await confirm(
+                              context,
+                              'Remove ${m.name} from ${list.name}?',
+                              action: 'Remove',
+                            )) {
+                              await _api(
+                                () =>
+                                    s.listsApi.removeMember(list.id, m.userId),
+                              );
                             }
                           },
                         ),
@@ -158,8 +190,15 @@ class _ListsScreenState extends State<ListsScreen> {
                           semanticsLabel: 'Leave ${list.name}',
                           variant: TgButtonVariant.text,
                           onPressed: () async {
-                            if (await confirm(context, 'Leave ${list.name}?', action: 'Leave')) {
-                              await _api(() => s.listsApi.removeMember(list.id, m.userId));
+                            if (await confirm(
+                              context,
+                              'Leave ${list.name}?',
+                              action: 'Leave',
+                            )) {
+                              await _api(
+                                () =>
+                                    s.listsApi.removeMember(list.id, m.userId),
+                              );
                             }
                           },
                         ),
@@ -197,7 +236,8 @@ class _ListsScreenState extends State<ListsScreen> {
                         semanticsLabel: 'Delete ${list.name}',
                         variant: TgButtonVariant.text,
                         onPressed: () async {
-                          if (await confirm(context, 'Delete this list?')) await s.lists.delete(list.id);
+                          if (await confirm(context, 'Delete this list?'))
+                            await s.lists.delete(list.id);
                         },
                       ),
                     ),
@@ -221,13 +261,16 @@ class _ListsScreenState extends State<ListsScreen> {
           stream: _lists,
           builder: (context, snap) => ListView(
             children: [
-              if (_error != null) TgAlert(TgAlertProps(message: _error!, tone: TgTone.danger)),
+              if (_error != null)
+                TgAlert(TgAlertProps(message: _error!, tone: TgTone.danger)),
               Padding(
                 padding: const EdgeInsets.all(14),
                 child: Row(
                   children: [
                     Expanded(
-                      child: TgTextField(TgTextFieldProps(label: 'New list', controller: _name)),
+                      child: TgTextField(
+                        TgTextFieldProps(label: 'New list', controller: _name),
+                      ),
                     ),
                     const SizedBox(width: 8),
                     TgButton(
@@ -250,7 +293,12 @@ class _ListsScreenState extends State<ListsScreen> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: TgTextField(TgTextFieldProps(label: 'Invite code', controller: _code)),
+                      child: TgTextField(
+                        TgTextFieldProps(
+                          label: 'Invite code',
+                          controller: _code,
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 8),
                     TgButton(
@@ -305,17 +353,28 @@ class _RenameDialogState extends State<_RenameDialog> {
         title: 'Rename list',
         child: Padding(
           padding: const EdgeInsets.all(14),
-          child: TgTextField(TgTextFieldProps(label: 'Name', controller: _controller, autofocus: true)),
+          child: TgTextField(
+            TgTextFieldProps(
+              label: 'Name',
+              controller: _controller,
+              autofocus: true,
+            ),
+          ),
         ),
         actions: [
           TgButton(
-            TgButtonProps(label: 'Cancel', variant: TgButtonVariant.text, onPressed: () => Navigator.of(context).pop()),
+            TgButtonProps(
+              label: 'Cancel',
+              variant: TgButtonVariant.text,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
           ),
           TgButton(
             TgButtonProps(
               label: 'Save',
               semanticsLabel: 'Save name',
-              onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+              onPressed: () =>
+                  Navigator.of(context).pop(_controller.text.trim()),
             ),
           ),
         ],

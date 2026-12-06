@@ -9,7 +9,14 @@ class ListRef {
 
 /// The result of quick add. Dates are `YYYY-MM-DD` and times `HH:MM`.
 class QuickAdd {
-  const QuickAdd({required this.title, required this.listId, this.date, this.time, this.durationMin, this.reminderMin});
+  const QuickAdd({
+    required this.title,
+    required this.listId,
+    this.date,
+    this.time,
+    this.durationMin,
+    this.reminderMin,
+  });
 
   final String title;
   final String? listId;
@@ -19,7 +26,15 @@ class QuickAdd {
   final int? reminderMin;
 }
 
-const _weekdays = {'mon': 1, 'tue': 2, 'wed': 3, 'thu': 4, 'fri': 5, 'sat': 6, 'sun': 7};
+const _weekdays = {
+  'mon': 1,
+  'tue': 2,
+  'wed': 3,
+  'thu': 4,
+  'fri': 5,
+  'sat': 6,
+  'sun': 7,
+};
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
@@ -39,7 +54,11 @@ DateTime? _validDate(int y, int m, int d) {
 /// rest is the title. A list tag with no matching list stays in the title.
 QuickAdd parseQuickAdd(String text, DateTime now, List<ListRef> lists) {
   final today = DateTime(now.year, now.month, now.day);
-  final words = text.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  final words = text
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .toList();
   final title = <String>[];
   DateTime? date;
   String? time;
@@ -52,7 +71,9 @@ QuickAdd parseQuickAdd(String text, DateTime now, List<ListRef> lists) {
     final lower = word.toLowerCase();
 
     // "remind 15m before"
-    if (lower == 'remind' && i + 2 < words.length && words[i + 2].toLowerCase() == 'before') {
+    if (lower == 'remind' &&
+        i + 2 < words.length &&
+        words[i + 2].toLowerCase() == 'before') {
       final m = _minutes.firstMatch(words[i + 1].toLowerCase());
       if (m != null) {
         reminder = int.parse(m[1]!) * (m[2] == 'h' ? 60 : 1);
@@ -62,7 +83,9 @@ QuickAdd parseQuickAdd(String text, DateTime now, List<ListRef> lists) {
     }
     if (lower.startsWith('#') && lower.length > 1) {
       final name = lower.substring(1);
-      final match = lists.where((l) => l.name.toLowerCase().replaceAll(' ', '') == name);
+      final match = lists.where(
+        (l) => l.name.toLowerCase().replaceAll(' ', '') == name,
+      );
       if (match.isNotEmpty) {
         listId = match.first.id;
         continue;
@@ -84,13 +107,18 @@ QuickAdd parseQuickAdd(String text, DateTime now, List<ListRef> lists) {
       }
       final iso = _iso.firstMatch(word);
       if (iso != null) {
-        date = _validDate(int.parse(iso[1]!), int.parse(iso[2]!), int.parse(iso[3]!));
+        date = _validDate(
+          int.parse(iso[1]!),
+          int.parse(iso[2]!),
+          int.parse(iso[3]!),
+        );
         if (date != null) continue;
       }
       final dm = _dayMonth.firstMatch(word);
       if (dm != null) {
         var d = _validDate(today.year, int.parse(dm[2]!), int.parse(dm[1]!));
-        if (d != null && d.isBefore(today)) d = _validDate(today.year + 1, d.month, d.day);
+        if (d != null && d.isBefore(today))
+          d = _validDate(today.year + 1, d.month, d.day);
         if (d != null) {
           date = d;
           continue;

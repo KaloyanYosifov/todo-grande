@@ -21,7 +21,12 @@ class UploadRetryException implements Exception {
 /// Connects PowerSync to the api: the api access token is also the PowerSync
 /// token, and the local writes go to `POST /api/sync/upload`.
 class ApiConnector extends PowerSyncBackendConnector {
-  ApiConnector({required this.auth, required this.config, required this.problems, required this.updateRequired});
+  ApiConnector({
+    required this.auth,
+    required this.config,
+    required this.problems,
+    required this.updateRequired,
+  });
 
   final AuthClient auth;
   final AppConfig config;
@@ -34,12 +39,20 @@ class ApiConnector extends PowerSyncBackendConnector {
   Future<PowerSyncCredentials?> fetchCredentials() async {
     final token = await auth.accessToken();
     if (token == null) return null;
-    return PowerSyncCredentials(endpoint: config.powersyncUrl, token: token, userId: auth.session.userId);
+    return PowerSyncCredentials(
+      endpoint: config.powersyncUrl,
+      token: token,
+      userId: auth.session.userId,
+    );
   }
 
   @override
   Future<void> uploadData(PowerSyncDatabase database) async {
-    for (var tx = await database.getNextCrudTransaction(); tx != null; tx = await database.getNextCrudTransaction()) {
+    for (
+      var tx = await database.getNextCrudTransaction();
+      tx != null;
+      tx = await database.getNextCrudTransaction()
+    ) {
       await uploadTransaction(tx);
     }
   }
@@ -49,15 +62,29 @@ class ApiConnector extends PowerSyncBackendConnector {
   /// errors throw, so PowerSync retries.
   Future<void> uploadTransaction(CrudTransaction tx) async {
     final ops = [
-      for (final e in tx.crud) {'op': e.op.json, 'table': e.table, 'id': e.id, 'data': ?jsonOpData(e.table, e.opData)},
+      for (final e in tx.crud)
+        {
+          'op': e.op.json,
+          'table': e.table,
+          'id': e.id,
+          'data': ?jsonOpData(e.table, e.opData),
+        },
     ];
-    final res = await auth.send('POST', '/api/sync/upload', body: {'schema_version': kSchemaVersion, 'ops': ops});
+    final res = await auth.send(
+      'POST',
+      '/api/sync/upload',
+      body: {'schema_version': kSchemaVersion, 'ops': ops},
+    );
     final json = _decode(res.body);
     switch (res.statusCode) {
       case 200:
         for (final r in json['rejected'] as List? ?? const []) {
           final m = r as Map<String, dynamic>;
-          await _problem(tx.crud[(m['index'] as num).toInt()], m['code'] as String?, m['message'] as String?);
+          await _problem(
+            tx.crud[(m['index'] as num).toInt()],
+            m['code'] as String?,
+            m['message'] as String?,
+          );
         }
       case 426:
         updateRequired.value = true;
@@ -65,7 +92,11 @@ class ApiConnector extends PowerSyncBackendConnector {
       case 400 || 413:
         // The server never accepts this batch. Keep each op as a problem.
         for (final e in tx.crud) {
-          await _problem(e, json['error'] as String? ?? 'invalid_request', 'The server did not accept this change.');
+          await _problem(
+            e,
+            json['error'] as String? ?? 'invalid_request',
+            'The server did not accept this change.',
+          );
         }
       default:
         throw UploadRetryException(res.statusCode);
@@ -75,7 +106,10 @@ class ApiConnector extends PowerSyncBackendConnector {
 
   /// The op data with the 0 and 1 of SQLite boolean columns as JSON booleans.
   @visibleForTesting
-  static Map<String, dynamic>? jsonOpData(String table, Map<String, dynamic>? data) {
+  static Map<String, dynamic>? jsonOpData(
+    String table,
+    Map<String, dynamic>? data,
+  ) {
     final bools = kBooleanColumns[table];
     if (data == null || bools == null) return data;
     return {
@@ -84,16 +118,17 @@ class ApiConnector extends PowerSyncBackendConnector {
     };
   }
 
-  Future<void> _problem(CrudEntry e, String? code, String? message) => problems.add(
-    UploadProblem(
-      tableName: e.table,
-      rowId: e.id,
-      op: e.op.json,
-      data: jsonEncode(e.opData ?? const {}),
-      code: code ?? 'rejected',
-      message: message ?? '',
-    ),
-  );
+  Future<void> _problem(CrudEntry e, String? code, String? message) =>
+      problems.add(
+        UploadProblem(
+          tableName: e.table,
+          rowId: e.id,
+          op: e.op.json,
+          data: jsonEncode(e.opData ?? const {}),
+          code: code ?? 'rejected',
+          message: message ?? '',
+        ),
+      );
 
   static Map<String, dynamic> _decode(String body) {
     if (body.isEmpty) return const {};

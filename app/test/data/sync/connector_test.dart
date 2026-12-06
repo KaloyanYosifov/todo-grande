@@ -23,13 +23,18 @@ class FakeProblems implements ProblemSink {
 }
 
 void main() {
-  const config = AppConfig(apiUrl: 'http://api.test', powersyncUrl: 'http://ps.test');
+  const config = AppConfig(
+    apiUrl: 'http://api.test',
+    powersyncUrl: 'http://ps.test',
+  );
   late List<http.Request> requests;
   late FakeProblems problems;
   late ValueNotifier<bool> updateRequired;
   late int completed;
 
-  Future<ApiConnector> connector(Future<http.Response> Function(http.Request) upload) async {
+  Future<ApiConnector> connector(
+    Future<http.Response> Function(http.Request) upload,
+  ) async {
     requests = [];
     problems = FakeProblems();
     updateRequired = ValueNotifier(false);
@@ -38,7 +43,8 @@ void main() {
     await session.load();
     final auth = AuthClient(
       client: MockClient((r) async {
-        if (r.url.path == '/api/auth/login') return reply(tokens(access: 'at1', refresh: 'rt1'));
+        if (r.url.path == '/api/auth/login')
+          return reply(tokens(access: 'at1', refresh: 'rt1'));
         requests.add(r);
         return upload(r);
       }),
@@ -47,47 +53,60 @@ void main() {
       isWeb: false,
     );
     await auth.login('you@example.com', 'pw');
-    return ApiConnector(auth: auth, config: config, problems: problems, updateRequired: updateRequired);
+    return ApiConnector(
+      auth: auth,
+      config: config,
+      problems: problems,
+      updateRequired: updateRequired,
+    );
   }
 
   CrudTransaction tx() => CrudTransaction(
     transactionId: 1,
     complete: ({String? writeCheckpoint}) async => completed++,
     crud: [
-      CrudEntry(1, UpdateType.put, 'tasks', 't1', 1, {'title': 'Buy milk', 'list_id': 'l1'}),
-      CrudEntry(2, UpdateType.patch, 'tasks', 't2', 1, {'done_at': '2026-12-06T10:00:00Z'}),
+      CrudEntry(1, UpdateType.put, 'tasks', 't1', 1, {
+        'title': 'Buy milk',
+        'list_id': 'l1',
+      }),
+      CrudEntry(2, UpdateType.patch, 'tasks', 't2', 1, {
+        'done_at': '2026-12-06T10:00:00Z',
+      }),
       CrudEntry(3, UpdateType.delete, 'notes', 'n1', 1, null),
     ],
   );
 
-  test('a transaction is one upload with schema_version, then complete', () async {
-    final c = await connector((_) async => reply({'rejected': []}));
-    await c.uploadTransaction(tx());
-    final r = requests.single;
-    expect(r.method, 'POST');
-    expect(r.url.toString(), 'http://api.test/api/sync/upload');
-    expect(r.headers['Authorization'], 'Bearer at1');
-    expect(jsonDecode(r.body), {
-      'schema_version': kSchemaVersion,
-      'ops': [
-        {
-          'op': 'PUT',
-          'table': 'tasks',
-          'id': 't1',
-          'data': {'title': 'Buy milk', 'list_id': 'l1'},
-        },
-        {
-          'op': 'PATCH',
-          'table': 'tasks',
-          'id': 't2',
-          'data': {'done_at': '2026-12-06T10:00:00Z'},
-        },
-        {'op': 'DELETE', 'table': 'notes', 'id': 'n1'},
-      ],
-    });
-    expect(completed, 1);
-    expect(problems.added, isEmpty);
-  });
+  test(
+    'a transaction is one upload with schema_version, then complete',
+    () async {
+      final c = await connector((_) async => reply({'rejected': []}));
+      await c.uploadTransaction(tx());
+      final r = requests.single;
+      expect(r.method, 'POST');
+      expect(r.url.toString(), 'http://api.test/api/sync/upload');
+      expect(r.headers['Authorization'], 'Bearer at1');
+      expect(jsonDecode(r.body), {
+        'schema_version': kSchemaVersion,
+        'ops': [
+          {
+            'op': 'PUT',
+            'table': 'tasks',
+            'id': 't1',
+            'data': {'title': 'Buy milk', 'list_id': 'l1'},
+          },
+          {
+            'op': 'PATCH',
+            'table': 'tasks',
+            'id': 't2',
+            'data': {'done_at': '2026-12-06T10:00:00Z'},
+          },
+          {'op': 'DELETE', 'table': 'notes', 'id': 'n1'},
+        ],
+      });
+      expect(completed, 1);
+      expect(problems.added, isEmpty);
+    },
+  );
 
   test('boolean columns go up as JSON booleans', () async {
     final c = await connector((_) async => reply({'rejected': []}));
@@ -96,13 +115,21 @@ void main() {
         transactionId: 2,
         complete: ({String? writeCheckpoint}) async => completed++,
         crud: [
-          CrudEntry(1, UpdateType.put, 'lists', 'l1', 1, {'name': 'Trip', 'is_inbox': 0, 'color': null}),
+          CrudEntry(1, UpdateType.put, 'lists', 'l1', 1, {
+            'name': 'Trip',
+            'is_inbox': 0,
+            'color': null,
+          }),
           CrudEntry(2, UpdateType.patch, 'calendars', 'c1', 1, {'shown': 1}),
         ],
       ),
     );
     final ops = (jsonDecode(requests.single.body) as Map)['ops'] as List;
-    expect((ops[0] as Map)['data'], {'name': 'Trip', 'is_inbox': false, 'color': null});
+    expect((ops[0] as Map)['data'], {
+      'name': 'Trip',
+      'is_inbox': false,
+      'color': null,
+    });
     expect((ops[1] as Map)['data'], {'shown': true});
   });
 
@@ -110,7 +137,11 @@ void main() {
     final c = await connector(
       (_) async => reply({
         'rejected': [
-          {'index': 1, 'code': 'forbidden', 'message': 'the user is not a member of the list'},
+          {
+            'index': 1,
+            'code': 'forbidden',
+            'message': 'the user is not a member of the list',
+          },
         ],
       }),
     );
@@ -132,22 +163,29 @@ void main() {
   });
 
   test('a 503 throws', () async {
-    final c = await connector((_) async => reply({'error': 'unavailable'}, 503));
+    final c = await connector(
+      (_) async => reply({'error': 'unavailable'}, 503),
+    );
     await expectLater(c.uploadTransaction(tx()), throwsA(anything));
     expect(completed, 0);
   });
 
   test('a 426 sets updateRequired and throws', () async {
-    final c = await connector((_) async => reply({'error': 'upgrade_required'}, 426));
+    final c = await connector(
+      (_) async => reply({'error': 'upgrade_required'}, 426),
+    );
     await expectLater(c.uploadTransaction(tx()), throwsA(anything));
     expect(updateRequired.value, isTrue);
     expect(completed, 0);
   });
 
-  test('fetchCredentials returns the access token and the PowerSync URL', () async {
-    final c = await connector((_) async => reply({}));
-    final creds = await c.fetchCredentials();
-    expect(creds!.token, 'at1');
-    expect(creds.endpoint, 'http://ps.test');
-  });
+  test(
+    'fetchCredentials returns the access token and the PowerSync URL',
+    () async {
+      final c = await connector((_) async => reply({}));
+      final creds = await c.fetchCredentials();
+      expect(creds!.token, 'at1');
+      expect(creds.endpoint, 'http://ps.test');
+    },
+  );
 }

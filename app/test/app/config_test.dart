@@ -14,7 +14,10 @@ void main() {
     });
     expect(config.apiUrl, 'http://localhost:28080');
     expect(config.powersyncUrl, 'http://localhost:28081');
-    expect(config.api('/api/sync/upload').toString(), 'http://localhost:28080/api/sync/upload');
+    expect(
+      config.api('/api/sync/upload').toString(),
+      'http://localhost:28080/api/sync/upload',
+    );
   });
 
   test('fromDefines with no defines gives the same origin', () {
@@ -27,9 +30,18 @@ void main() {
     Uri? asked;
     final client = MockClient((req) async {
       asked = req.url;
-      return http.Response(jsonEncode({'apiUrl': '', 'powersyncUrl': 'https://todo-sync.kyosifov.com'}), 200);
+      return http.Response(
+        jsonEncode({
+          'apiUrl': '',
+          'powersyncUrl': 'https://todo-sync.kyosifov.com',
+        }),
+        200,
+      );
     });
-    final config = await loadWebConfig(client, Uri.parse('https://todo.kyosifov.com'));
+    final config = await loadWebConfig(
+      client,
+      Uri.parse('https://todo.kyosifov.com'),
+    );
     expect(asked.toString(), 'https://todo.kyosifov.com/config.json');
     expect(config.apiUrl, '');
     expect(config.powersyncUrl, 'https://todo-sync.kyosifov.com');
@@ -37,6 +49,9 @@ void main() {
 
   test('the web loader fails on an error status', () async {
     final client = MockClient((_) async => http.Response('no', 404));
-    expect(loadWebConfig(client, Uri.parse('https://todo.kyosifov.com')), throwsStateError);
+    expect(
+      loadWebConfig(client, Uri.parse('https://todo.kyosifov.com')),
+      throwsStateError,
+    );
   });
 }

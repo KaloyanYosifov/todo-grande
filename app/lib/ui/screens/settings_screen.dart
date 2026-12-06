@@ -14,13 +14,18 @@ const _tzMarker = 'todo_grande.timeZoneSet';
 
 /// Sets the time zone of the user to the device zone once per user on this
 /// device. Later changes are the user's choice.
-Future<void> applyDeviceTimeZone(SettingsRepo repo, Future<String> Function() deviceZone, SecureStore store) async {
+Future<void> applyDeviceTimeZone(
+  SettingsRepo repo,
+  Future<String> Function() deviceZone,
+  SecureStore store,
+) async {
   final settings = await repo.settings();
   if (settings == null) return;
   final marker = '$_tzMarker.${settings.userId}';
   if (await store.read(marker) != null) return;
   final zone = await deviceZone();
-  if (zone.isNotEmpty && zone != settings.timeZone) await repo.setTimeZone(zone);
+  if (zone.isNotEmpty && zone != settings.timeZone)
+    await repo.setTimeZone(zone);
   await store.write(marker, zone);
 }
 
@@ -49,15 +54,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await action();
       if (mounted) setState(() => _error = null);
     } on Object {
-      if (mounted) setState(() => _error = 'The server cannot be reached. Try again.');
+      if (mounted)
+        setState(() => _error = 'The server cannot be reached. Try again.');
     }
   }
 
-  Future<void> _connect(AppServices s) => _run(() async => s.openUrl(await s.google.connect()));
+  Future<void> _connect(AppServices s) =>
+      _run(() async => s.openUrl(await s.google.connect()));
 
   Widget _google(AppServices s, GoogleStatusRow? status) {
     final connectButton = TgButton(
-      TgButtonProps(label: 'Connect Google', semanticsLabel: 'Connect Google', onPressed: () => _connect(s)),
+      TgButtonProps(
+        label: 'Connect Google',
+        semanticsLabel: 'Connect Google',
+        onPressed: () => _connect(s),
+      ),
     );
     switch (status?.status) {
       case 'revoked':
@@ -90,11 +101,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   TgItemRow(
                     TgItemRowProps(
                       title: 'Google: connected',
-                      subtitle: last == null ? null : 'Last sync ${last.toString().substring(0, 16)}',
+                      subtitle: last == null
+                          ? null
+                          : 'Last sync ${last.toString().substring(0, 16)}',
                     ),
                   ),
-                  TgItemRow(TgItemRowProps(title: 'Tasks go to: ${app?.name ?? 'Todo Grande'}')),
-                  if (status?.error != null) TgAlert(TgAlertProps(message: status!.error!, tone: TgTone.warning)),
+                  TgItemRow(
+                    TgItemRowProps(
+                      title: 'Tasks go to: ${app?.name ?? 'Todo Grande'}',
+                    ),
+                  ),
+                  if (status?.error != null)
+                    TgAlert(
+                      TgAlertProps(
+                        message: status!.error!,
+                        tone: TgTone.warning,
+                      ),
+                    ),
                   for (final c in calendars.where((c) => !c.isAppCalendar))
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -125,7 +148,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             semanticsLabel: 'Disconnect Google',
                             variant: TgButtonVariant.text,
                             onPressed: () async {
-                              if (await confirm(context, 'Disconnect Google?', action: 'Disconnect')) {
+                              if (await confirm(
+                                context,
+                                'Disconnect Google?',
+                                action: 'Disconnect',
+                              )) {
                                 await _run(s.google.disconnect);
                               }
                             },
@@ -144,7 +171,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           TgGroupProps(
             title: 'Google Calendar',
             children: [
-              const TgItemRow(TgItemRowProps(title: 'Dated tasks can go to your Google calendar.')),
+              const TgItemRow(
+                TgItemRowProps(
+                  title: 'Dated tasks can go to your Google calendar.',
+                ),
+              ),
               Padding(padding: const EdgeInsets.all(14), child: connectButton),
             ],
           ),
@@ -162,10 +193,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
         body: ListView(
           children: [
             if (widget.googleResult == 'connected')
-              const TgAlert(TgAlertProps(message: 'Google connected', tone: TgTone.success)),
+              const TgAlert(
+                TgAlertProps(message: 'Google connected', tone: TgTone.success),
+              ),
             if (widget.googleResult == 'error')
-              TgAlert(TgAlertProps(message: _googleReason(widget.googleReason), tone: TgTone.danger)),
-            if (_error != null) TgAlert(TgAlertProps(message: _error!, tone: TgTone.danger)),
+              TgAlert(
+                TgAlertProps(
+                  message: _googleReason(widget.googleReason),
+                  tone: TgTone.danger,
+                ),
+              ),
+            if (_error != null)
+              TgAlert(TgAlertProps(message: _error!, tone: TgTone.danger)),
             StreamBuilder<GoogleStatusRow?>(
               stream: s.settings.watchGoogleStatus(),
               builder: (context, snap) => _google(s, snap.data),
@@ -176,7 +215,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 TgGroupProps(
                   title: 'Account',
                   children: [
-                    TgItemRow(TgItemRowProps(title: 'Time zone', trailing: snap.data?.timeZone ?? '')),
+                    TgItemRow(
+                      TgItemRowProps(
+                        title: 'Time zone',
+                        trailing: snap.data?.timeZone ?? '',
+                      ),
+                    ),
                     TgItemRow(
                       TgItemRowProps(
                         title: 'Sync problems',
@@ -185,7 +229,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     TgItemRow(
-                      TgItemRowProps(title: 'Log out', semanticsLabel: 'Log out', onTap: () => s.auth.logout()),
+                      TgItemRowProps(
+                        title: 'Log out',
+                        semanticsLabel: 'Log out',
+                        onTap: () => s.auth.logout(),
+                      ),
                     ),
                   ],
                 ),

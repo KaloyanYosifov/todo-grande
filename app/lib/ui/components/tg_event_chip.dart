@@ -10,5 +10,6 @@ class TgEventChip extends StatelessWidget {
   final TgEventChipProps props;
 
   @override
-  Widget build(BuildContext context) => TgKit.of(context).eventChip(context, props);
+  Widget build(BuildContext context) =>
+      TgKit.of(context).eventChip(context, props);
 }

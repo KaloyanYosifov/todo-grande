@@ -9,7 +9,9 @@ abstract class SecureStore {
 class FlutterSecureStore implements SecureStore {
   // The legacy macOS keychain needs no keychain-access-groups entitlement or provisioning profile.
   const FlutterSecureStore([
-    this._storage = const FlutterSecureStorage(mOptions: MacOsOptions(usesDataProtectionKeychain: false)),
+    this._storage = const FlutterSecureStorage(
+      mOptions: MacOsOptions(usesDataProtectionKeychain: false),
+    ),
   ]);
 
   final FlutterSecureStorage _storage;
@@ -18,7 +20,8 @@ class FlutterSecureStore implements SecureStore {
   Future<String?> read(String key) => _storage.read(key: key);
 
   @override
-  Future<void> write(String key, String value) => _storage.write(key: key, value: value);
+  Future<void> write(String key, String value) =>
+      _storage.write(key: key, value: value);
 
   @override
   Future<void> delete(String key) => _storage.delete(key: key);

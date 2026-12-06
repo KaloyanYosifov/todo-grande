@@ -14,7 +14,9 @@ import 'helpers.dart';
 /// the test text input does not reach the field on macOS, so this calls
 /// onSubmitted like the Enter key does.
 Future<void> quickAdd(WidgetTester tester, String text) async {
-  final field = tester.widget<TextField>(find.widgetWithText(TextField, 'Quick add'));
+  final field = tester.widget<TextField>(
+    find.widgetWithText(TextField, 'Quick add'),
+  );
   field.controller!.text = text;
   field.onSubmitted!(text);
   await tester.pump();
@@ -23,7 +25,9 @@ Future<void> quickAdd(WidgetTester tester, String text) async {
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('log in, add tasks offline, sync, and see the calendar', (tester) async {
+  testWidgets('log in, add tasks offline, sync, and see the calendar', (
+    tester,
+  ) async {
     final secret = await acceptInvite();
     final api = await GatewayForwarder.open(Uri.parse(apiUrl));
     final sync = await GatewayForwarder.open(Uri.parse(powersyncUrl));
@@ -39,36 +43,80 @@ void main() {
       config: AppConfig(apiUrl: api.url, powersyncUrl: sync.url),
       dbPath: '$folder/e2e-${DateTime.now().microsecondsSinceEpoch}.db',
     );
-    await waitFor(tester, 'login screen', () => find.text('Log in').evaluate().isNotEmpty);
+    await waitFor(
+      tester,
+      'login screen',
+      () => find.text('Log in').evaluate().isNotEmpty,
+    );
 
     // 1. Log in with TOTP. The invite used the current step.
-    await tester.enterText(find.widgetWithText(TextField, 'Email'), inviteEmail);
-    await tester.enterText(find.widgetWithText(TextField, 'Password'), password);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Email'),
+      inviteEmail,
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Password'),
+      password,
+    );
     await tester.tap(find.text('Log in'));
-    await waitFor(tester, 'TOTP step', () => find.widgetWithText(TextField, 'Code').evaluate().isNotEmpty);
+    await waitFor(
+      tester,
+      'TOTP step',
+      () => find.widgetWithText(TextField, 'Code').evaluate().isNotEmpty,
+    );
     await nextStep();
-    await tester.enterText(find.widgetWithText(TextField, 'Code'), totp(secret, DateTime.now()));
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Code'),
+      totp(secret, DateTime.now()),
+    );
     await tester.tap(find.text('Verify'));
-    await waitFor(tester, 'Today', () => find.widgetWithText(TextField, 'Quick add').evaluate().isNotEmpty);
-    await waitFor(tester, 'first sync', () => find.textContaining('Synced').evaluate().isNotEmpty);
+    await waitFor(
+      tester,
+      'Today',
+      () => find.widgetWithText(TextField, 'Quick add').evaluate().isNotEmpty,
+    );
+    await waitFor(
+      tester,
+      'first sync',
+      () => find.textContaining('Synced').evaluate().isNotEmpty,
+    );
 
     // 2. Quick add.
     await quickAdd(tester, 'Buy milk 09:00');
-    await waitFor(tester, 'Buy milk in Today', () => find.text('Buy milk').evaluate().isNotEmpty);
+    await waitFor(
+      tester,
+      'Buy milk in Today',
+      () => find.text('Buy milk').evaluate().isNotEmpty,
+    );
 
     await waitFor(
       tester,
       'Buy milk uploaded',
-      () => find.textContaining(RegExp(r'^Synced .* · 0 pending$')).evaluate().isNotEmpty,
+      () => find
+          .textContaining(RegExp(r'^Synced .* · 0 pending$'))
+          .evaluate()
+          .isNotEmpty,
     );
 
     // 3. Offline.
     await api.stop();
     await sync.stop();
-    await waitFor(tester, 'offline label', () => find.text('Offline · 0 pending').evaluate().isNotEmpty);
+    await waitFor(
+      tester,
+      'offline label',
+      () => find.text('Offline · 0 pending').evaluate().isNotEmpty,
+    );
     await quickAdd(tester, 'Call landlord');
-    await waitFor(tester, 'Call landlord in Today', () => find.text('Call landlord').evaluate().isNotEmpty);
-    await waitFor(tester, 'one pending', () => find.text('Offline · 1 pending').evaluate().isNotEmpty);
+    await waitFor(
+      tester,
+      'Call landlord in Today',
+      () => find.text('Call landlord').evaluate().isNotEmpty,
+    );
+    await waitFor(
+      tester,
+      'one pending',
+      () => find.text('Offline · 1 pending').evaluate().isNotEmpty,
+    );
 
     // 4. Online again.
     await api.start();
@@ -94,6 +142,10 @@ void main() {
           find.byKey(const ValueKey('week-view')).evaluate().isNotEmpty ||
           find.byKey(const ValueKey('day-view')).evaluate().isNotEmpty,
     );
-    await waitFor(tester, 'Buy milk block', () => find.bySemanticsLabel(RegExp('^Buy milk')).evaluate().isNotEmpty);
+    await waitFor(
+      tester,
+      'Buy milk block',
+      () => find.bySemanticsLabel(RegExp('^Buy milk')).evaluate().isNotEmpty,
+    );
   });
 }

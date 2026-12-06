@@ -22,7 +22,11 @@ Widget paperSheet(BuildContext context, TgSheetProps p) {
             header: true,
             child: Text(
               p.title,
-              style: TextStyle(fontSize: KTextSize.lg, fontWeight: KWeight.medium, color: c.text),
+              style: TextStyle(
+                fontSize: KTextSize.lg,
+                fontWeight: KWeight.medium,
+                color: c.text,
+              ),
             ),
           ),
         ),
@@ -30,7 +34,12 @@ Widget paperSheet(BuildContext context, TgSheetProps p) {
         if (p.actions.isNotEmpty)
           Padding(
             padding: const EdgeInsets.all(KSpace.s3),
-            child: Wrap(alignment: WrapAlignment.end, spacing: KSpace.s2, runSpacing: KSpace.s2, children: p.actions),
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              spacing: KSpace.s2,
+              runSpacing: KSpace.s2,
+              children: p.actions,
+            ),
           ),
       ],
     ),

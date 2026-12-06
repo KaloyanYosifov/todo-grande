@@ -25,13 +25,48 @@ void main() {
   );
 
   final cases = <(String, SyncInputs, String, TgSyncKind)>[
-    ('update first', base(updateRequired: true, authFailed: true, problems: 2), 'Update required', TgSyncKind.error),
-    ('auth next', base(authFailed: true, problems: 2, connected: false), 'Log in again', TgSyncKind.error),
-    ('problems', base(problems: 2, connected: false), 'Needs attention · 2 problems', TgSyncKind.attention),
-    ('one problem', base(problems: 1), 'Needs attention · 1 problem', TgSyncKind.attention),
-    ('offline', base(connected: false, pending: 1, uploading: true), 'Offline · 1 pending', TgSyncKind.offline),
-    ('uploading', base(uploading: true, pending: 3), 'Syncing · 3 pending', TgSyncKind.syncing),
-    ('downloading', base(downloading: true, lastSyncedAt: now), 'Syncing · 0 pending', TgSyncKind.syncing),
+    (
+      'update first',
+      base(updateRequired: true, authFailed: true, problems: 2),
+      'Update required',
+      TgSyncKind.error,
+    ),
+    (
+      'auth next',
+      base(authFailed: true, problems: 2, connected: false),
+      'Log in again',
+      TgSyncKind.error,
+    ),
+    (
+      'problems',
+      base(problems: 2, connected: false),
+      'Needs attention · 2 problems',
+      TgSyncKind.attention,
+    ),
+    (
+      'one problem',
+      base(problems: 1),
+      'Needs attention · 1 problem',
+      TgSyncKind.attention,
+    ),
+    (
+      'offline',
+      base(connected: false, pending: 1, uploading: true),
+      'Offline · 1 pending',
+      TgSyncKind.offline,
+    ),
+    (
+      'uploading',
+      base(uploading: true, pending: 3),
+      'Syncing · 3 pending',
+      TgSyncKind.syncing,
+    ),
+    (
+      'downloading',
+      base(downloading: true, lastSyncedAt: now),
+      'Syncing · 0 pending',
+      TgSyncKind.syncing,
+    ),
     (
       'synced',
       base(lastSyncedAt: now.subtract(const Duration(minutes: 5)), pending: 0),

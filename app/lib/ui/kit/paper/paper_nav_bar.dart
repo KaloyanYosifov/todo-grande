@@ -31,11 +31,17 @@ Widget paperNavBar(BuildContext context, TgNavBarProps p) {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(item.icon, color: item.selected ? c.primary : c.textMuted),
+                          Icon(
+                            item.icon,
+                            color: item.selected ? c.primary : c.textMuted,
+                          ),
                           Text(
                             item.label,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: KTextSize.xs, color: item.selected ? c.primary : c.textMuted),
+                            style: TextStyle(
+                              fontSize: KTextSize.xs,
+                              color: item.selected ? c.primary : c.textMuted,
+                            ),
                           ),
                         ],
                       ),

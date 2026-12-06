@@ -10,5 +10,6 @@ class TgSummaryBoard extends StatelessWidget {
   final TgSummaryBoardProps props;
 
   @override
-  Widget build(BuildContext context) => TgKit.of(context).summaryBoard(context, props);
+  Widget build(BuildContext context) =>
+      TgKit.of(context).summaryBoard(context, props);
 }

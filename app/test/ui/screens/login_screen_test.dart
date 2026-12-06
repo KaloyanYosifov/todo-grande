@@ -17,7 +17,10 @@ import '../../data/auth/fakes.dart';
 void main() {
   late bool loggedIn;
 
-  Future<void> pumpLogin(WidgetTester tester, Future<http.Response> Function(http.Request) handler) async {
+  Future<void> pumpLogin(
+    WidgetTester tester,
+    Future<http.Response> Function(http.Request) handler,
+  ) async {
     loggedIn = false;
     final session = Session(MemoryStore());
     await session.load();
@@ -39,19 +42,30 @@ void main() {
   }
 
   Future<void> fill(WidgetTester tester) async {
-    await tester.enterText(find.widgetWithText(TextField, 'Email'), 'you@example.com');
-    await tester.enterText(find.widgetWithText(TextField, 'Password'), 'secret password');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Email'),
+      'you@example.com',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Password'),
+      'secret password',
+    );
     await tester.tap(find.text('Log in'));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('empty fields show a message and send no request', (tester) async {
+  testWidgets('empty fields show a message and send no request', (
+    tester,
+  ) async {
     var calls = 0;
     await pumpLogin(tester, (r) async {
       calls++;
       return reply({});
     });
-    await tester.enterText(find.widgetWithText(TextField, 'Email'), 'you@example.com');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Email'),
+      'you@example.com',
+    );
     await tester.tap(find.text('Log in'));
     await tester.pumpAndSettle();
     expect(find.text('Enter your email and password.'), findsOneWidget);
@@ -74,7 +88,10 @@ void main() {
   });
 
   testWidgets('a wrong password shows the error', (tester) async {
-    await pumpLogin(tester, (_) async => reply({'error': 'invalid_credentials'}, 401));
+    await pumpLogin(
+      tester,
+      (_) async => reply({'error': 'invalid_credentials'}, 401),
+    );
     await fill(tester);
     expect(find.text('Wrong email or password.'), findsOneWidget);
   });

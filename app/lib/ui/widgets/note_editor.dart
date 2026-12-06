@@ -4,7 +4,12 @@ import '../components/components.dart';
 
 /// Edits the title and the markdown of a note.
 class NoteEditor extends StatefulWidget {
-  const NoteEditor({super.key, required this.title, required this.body, required this.onSave});
+  const NoteEditor({
+    super.key,
+    required this.title,
+    required this.body,
+    required this.onSave,
+  });
 
   final String title;
   final String body;
@@ -29,7 +34,10 @@ class _NoteEditorState extends State<NoteEditor> {
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
-      await widget.onSave(_title.text.trim().isEmpty ? widget.title : _title.text.trim(), _body.text);
+      await widget.onSave(
+        _title.text.trim().isEmpty ? widget.title : _title.text.trim(),
+        _body.text,
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -56,7 +64,13 @@ class _NoteEditorState extends State<NoteEditor> {
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerRight,
-          child: TgButton(TgButtonProps(label: 'Save', semanticsLabel: 'Save note', onPressed: _saving ? null : _save)),
+          child: TgButton(
+            TgButtonProps(
+              label: 'Save',
+              semanticsLabel: 'Save note',
+              onPressed: _saving ? null : _save,
+            ),
+          ),
         ),
       ],
     ),

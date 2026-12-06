@@ -10,5 +10,6 @@ class TgDayCell extends StatelessWidget {
   final TgDayCellProps props;
 
   @override
-  Widget build(BuildContext context) => TgKit.of(context).dayCell(context, props);
+  Widget build(BuildContext context) =>
+      TgKit.of(context).dayCell(context, props);
 }

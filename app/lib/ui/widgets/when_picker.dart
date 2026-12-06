@@ -17,7 +17,8 @@ class When {
 
 String _two(int n) => n.toString().padLeft(2, '0');
 
-DateTime? _parseDate(String? date) => date == null ? null : DateTime.tryParse(date);
+DateTime? _parseDate(String? date) =>
+    date == null ? null : DateTime.tryParse(date);
 
 /// The words for a date and time, for example "Tomorrow, 18:00" or "Mon 7 Dec".
 String describeWhen(String? date, String? time, DateTime now) {
@@ -29,7 +30,8 @@ String describeWhen(String? date, String? time, DateTime now) {
     0 => 'Today',
     1 => 'Tomorrow',
     -1 => 'Yesterday',
-    _ => '${dayName(d)} ${d.day} ${monthShort(d.month)}${d.year == now.year ? '' : ' ${d.year}'}',
+    _ =>
+      '${dayName(d)} ${d.day} ${monthShort(d.month)}${d.year == now.year ? '' : ' ${d.year}'}',
   };
   return time == null ? day : '$day, $time';
 }
@@ -71,14 +73,20 @@ class _WeekStartDelegate extends LocalizationsDelegate<MaterialLocalizations> {
   bool isSupported(Locale locale) => true;
 
   @override
-  Future<MaterialLocalizations> load(Locale locale) => SynchronousFuture(_WeekStartLocalizations(weekStart));
+  Future<MaterialLocalizations> load(Locale locale) =>
+      SynchronousFuture(_WeekStartLocalizations(weekStart));
 
   @override
   bool shouldReload(_WeekStartDelegate old) => old.weekStart != weekStart;
 }
 
 class _WhenPicker extends StatefulWidget {
-  const _WhenPicker({required this.date, required this.time, required this.now, required this.weekStart});
+  const _WhenPicker({
+    required this.date,
+    required this.time,
+    required this.now,
+    required this.weekStart,
+  });
 
   final String? date;
   final String? time;
@@ -94,7 +102,8 @@ class _WhenPickerState extends State<_WhenPicker> {
   int? _hour;
   int? _minute;
 
-  DateTime get _today => DateTime(widget.now.year, widget.now.month, widget.now.day);
+  DateTime get _today =>
+      DateTime(widget.now.year, widget.now.month, widget.now.day);
 
   @override
   void initState() {
@@ -118,13 +127,19 @@ class _WhenPickerState extends State<_WhenPicker> {
     });
   }
 
-  When _result() =>
-      When(formatDate(_day), _hour == null || _minute == null ? null : '${_two(_hour!)}:${_two(_minute!)}');
+  When _result() => When(
+    formatDate(_day),
+    _hour == null || _minute == null
+        ? null
+        : '${_two(_hour!)}:${_two(_minute!)}',
+  );
 
   Widget _shortcut(String label, DateTime day) => TgButton(
     TgButtonProps(
       label: label,
-      variant: day == _day ? TgButtonVariant.primary : TgButtonVariant.secondary,
+      variant: day == _day
+          ? TgButtonVariant.primary
+          : TgButtonVariant.secondary,
       onPressed: () => setState(() => _day = day),
     ),
   );
@@ -135,10 +150,17 @@ class _WhenPickerState extends State<_WhenPicker> {
     if (hour == null || minute == null) {
       return Align(
         alignment: Alignment.centerLeft,
-        child: TgButton(TgButtonProps(label: '+ Add time', variant: TgButtonVariant.text, onPressed: _addTime)),
+        child: TgButton(
+          TgButtonProps(
+            label: '+ Add time',
+            variant: TgButtonVariant.text,
+            onPressed: _addTime,
+          ),
+        ),
       );
     }
-    final minutes = {for (var m = 0; m < 60; m += 5) m, minute}.toList()..sort();
+    final minutes = {for (var m = 0; m < 60; m += 5) m, minute}.toList()
+      ..sort();
     return Row(
       children: [
         const Icon(Icons.schedule, size: 20),
@@ -148,17 +170,26 @@ class _WhenPickerState extends State<_WhenPicker> {
           child: DropdownButton<int>(
             key: const ValueKey('when-hour'),
             value: hour,
-            items: [for (var h = 0; h < 24; h++) DropdownMenuItem(value: h, child: Text(_two(h)))],
+            items: [
+              for (var h = 0; h < 24; h++)
+                DropdownMenuItem(value: h, child: Text(_two(h))),
+            ],
             onChanged: (v) => setState(() => _hour = v),
           ),
         ),
-        const Padding(padding: EdgeInsets.symmetric(horizontal: 6), child: Text(':')),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 6),
+          child: Text(':'),
+        ),
         Semantics(
           label: 'Minute',
           child: DropdownButton<int>(
             key: const ValueKey('when-minute'),
             value: minute,
-            items: [for (final m in minutes) DropdownMenuItem(value: m, child: Text(_two(m)))],
+            items: [
+              for (final m in minutes)
+                DropdownMenuItem(value: m, child: Text(_two(m))),
+            ],
             onChanged: (v) => setState(() => _minute = v),
           ),
         ),
@@ -211,11 +242,14 @@ class _WhenPickerState extends State<_WhenPicker> {
                   child: CalendarDatePicker(
                     // A shortcut changes the day, and the calendar only reads it once.
                     key: ValueKey(_day),
-                    initialDate: _day.isBefore(first) || _day.isAfter(last) ? today : _day,
+                    initialDate: _day.isBefore(first) || _day.isAfter(last)
+                        ? today
+                        : _day,
                     firstDate: first,
                     lastDate: last,
                     currentDate: today,
-                    onDateChanged: (d) => setState(() => _day = DateTime(d.year, d.month, d.day)),
+                    onDateChanged: (d) =>
+                        setState(() => _day = DateTime(d.year, d.month, d.day)),
                   ),
                 ),
                 _time(),
@@ -228,7 +262,8 @@ class _WhenPickerState extends State<_WhenPicker> {
                 label: 'No date',
                 semanticsLabel: 'Remove date',
                 variant: TgButtonVariant.text,
-                onPressed: () => Navigator.of(context).pop(const When(null, null)),
+                onPressed: () =>
+                    Navigator.of(context).pop(const When(null, null)),
               ),
             ),
             TgButton(

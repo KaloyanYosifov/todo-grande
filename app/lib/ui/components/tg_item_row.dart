@@ -10,5 +10,6 @@ class TgItemRow extends StatelessWidget {
   final TgItemRowProps props;
 
   @override
-  Widget build(BuildContext context) => TgKit.of(context).itemRow(context, props);
+  Widget build(BuildContext context) =>
+      TgKit.of(context).itemRow(context, props);
 }

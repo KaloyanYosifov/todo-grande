@@ -10,5 +10,6 @@ class TgCheckbox extends StatelessWidget {
   final TgCheckboxProps props;
 
   @override
-  Widget build(BuildContext context) => TgKit.of(context).checkbox(context, props);
+  Widget build(BuildContext context) =>
+      TgKit.of(context).checkbox(context, props);
 }

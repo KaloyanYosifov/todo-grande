@@ -10,5 +10,6 @@ class TgButton extends StatelessWidget {
   final TgButtonProps props;
 
   @override
-  Widget build(BuildContext context) => TgKit.of(context).button(context, props);
+  Widget build(BuildContext context) =>
+      TgKit.of(context).button(context, props);
 }

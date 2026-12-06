@@ -9,14 +9,18 @@ void main() {
   test('a new line gets an id and gives one create action', () {
     final r = syncNoteTasks('# Trip\n- [ ] Buy tickets', const [], newId);
     expect(r.body, '# Trip\n- [ ] Buy tickets ^t-$a');
-    expect(r.actions, [const NoteTaskAction.create(a, 'Buy tickets', done: false)]);
+    expect(r.actions, [
+      const NoteTaskAction.create(a, 'Buy tickets', done: false),
+    ]);
   });
 
   test('a changed text gives update title', () {
     final r = syncNoteTasks('- [ ] Buy train tickets ^t-$a', const [
       NoteTask(id: a, title: 'Buy tickets', done: false),
     ], newId);
-    expect(r.actions, [const NoteTaskAction.updateTitle(a, 'Buy train tickets')]);
+    expect(r.actions, [
+      const NoteTaskAction.updateTitle(a, 'Buy train tickets'),
+    ]);
   });
 
   test('a ticked line marks done, and the reverse marks not done', () {
@@ -31,7 +35,9 @@ void main() {
   });
 
   test('a removed line unlinks the task and does not delete it', () {
-    final r = syncNoteTasks('nothing here', const [NoteTask(id: a, title: 'Buy tickets', done: false)], newId);
+    final r = syncNoteTasks('nothing here', const [
+      NoteTask(id: a, title: 'Buy tickets', done: false),
+    ], newId);
     expect(r.actions, [const NoteTaskAction.unlink(a)]);
   });
 
@@ -43,7 +49,9 @@ void main() {
 
   test('saving twice gives no second create', () {
     final first = syncNoteTasks('- [ ] Buy tickets', const [], newId);
-    final second = syncNoteTasks(first.body, const [NoteTask(id: a, title: 'Buy tickets', done: false)], newId);
+    final second = syncNoteTasks(first.body, const [
+      NoteTask(id: a, title: 'Buy tickets', done: false),
+    ], newId);
     expect(second.body, first.body);
     expect(second.actions, isEmpty);
   });

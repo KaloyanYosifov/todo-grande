@@ -33,8 +33,11 @@ class _NotesScreenState extends State<NotesScreen> {
     if (_notes != null && _tag == widget.tag) return;
     final s = AppScope.of(context);
     _tag = widget.tag;
-    _notes = widget.tag == null ? s.notes.watchNotes() : s.notes.watchTag(widget.tag!);
-    if (widget.createNew) WidgetsBinding.instance.addPostFrameCallback((_) => _newNote());
+    _notes = widget.tag == null
+        ? s.notes.watchNotes()
+        : s.notes.watchTag(widget.tag!);
+    if (widget.createNew)
+      WidgetsBinding.instance.addPostFrameCallback((_) => _newNote());
   }
 
   @override
@@ -45,7 +48,8 @@ class _NotesScreenState extends State<NotesScreen> {
 
   Future<String?> _inboxId() async {
     final lists = await AppScope.of(context).lists.watchLists().first;
-    return lists.where((l) => l.isInbox).firstOrNull?.id ?? lists.firstOrNull?.id;
+    return lists.where((l) => l.isInbox).firstOrNull?.id ??
+        lists.firstOrNull?.id;
   }
 
   Future<void> _todaysNote() async {
@@ -81,20 +85,32 @@ class _NotesScreenState extends State<NotesScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          TgButton(TgButtonProps(label: '+ Note', semanticsLabel: 'New note', onPressed: _newNote)),
+          TgButton(
+            TgButtonProps(
+              label: '+ Note',
+              semanticsLabel: 'New note',
+              onPressed: _newNote,
+            ),
+          ),
         ],
         body: StreamBuilder<List<NoteRow>>(
           stream: _notes,
           builder: (context, snap) {
             final notes = snap.data ?? const <NoteRow>[];
-            if (notes.isEmpty && snap.hasData) return const TgEmpty(TgEmptyProps(message: 'No notes yet'));
+            if (notes.isEmpty && snap.hasData)
+              return const TgEmpty(TgEmptyProps(message: 'No notes yet'));
             return ListView(
               children: [
                 for (final n in notes)
                   TgItemRow(
                     TgItemRowProps(
                       title: n.title,
-                      subtitle: n.bodyMd.split('\n').firstWhere((l) => l.trim().isNotEmpty, orElse: () => ''),
+                      subtitle: n.bodyMd
+                          .split('\n')
+                          .firstWhere(
+                            (l) => l.trim().isNotEmpty,
+                            orElse: () => '',
+                          ),
                       semanticsLabel: 'Open ${n.title}',
                       onTap: () => context.go(Routes.note(n.id)),
                     ),

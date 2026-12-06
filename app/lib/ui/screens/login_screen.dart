@@ -55,7 +55,8 @@ class _LoginScreenState extends State<LoginScreen> {
     } on AuthException catch (e) {
       if (mounted) setState(() => _error = authErrorText(e.code));
     } on Object {
-      if (mounted) setState(() => _error = 'The server cannot be reached. Try again.');
+      if (mounted)
+        setState(() => _error = 'The server cannot be reached. Try again.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -97,16 +98,31 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            TgButton(TgButtonProps(label: 'Verify', onPressed: _busy ? null : _verify)),
+            TgButton(
+              TgButtonProps(label: 'Verify', onPressed: _busy ? null : _verify),
+            ),
           ]
         : [
-            TgTextField(TgTextFieldProps(label: 'Email', controller: _email, keyboardType: TextInputType.emailAddress)),
-            const SizedBox(height: 12),
             TgTextField(
-              TgTextFieldProps(label: 'Password', controller: _password, obscure: true, onSubmitted: (_) => _login()),
+              TgTextFieldProps(
+                label: 'Email',
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+              ),
             ),
             const SizedBox(height: 12),
-            TgButton(TgButtonProps(label: 'Log in', onPressed: _busy ? null : _login)),
+            TgTextField(
+              TgTextFieldProps(
+                label: 'Password',
+                controller: _password,
+                obscure: true,
+                onSubmitted: (_) => _login(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TgButton(
+              TgButtonProps(label: 'Log in', onPressed: _busy ? null : _login),
+            ),
           ];
     return TgPage(
       TgPageProps(
@@ -120,7 +136,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (_error != null) ...[
-                    TgAlert(TgAlertProps(message: _error!, tone: TgTone.danger)),
+                    TgAlert(
+                      TgAlertProps(message: _error!, tone: TgTone.danger),
+                    ),
                     const SizedBox(height: 12),
                   ],
                   ...fields,

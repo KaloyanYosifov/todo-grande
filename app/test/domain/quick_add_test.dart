@@ -4,7 +4,10 @@ import 'package:todo_grande/domain/quick_add.dart';
 void main() {
   // Sunday.
   final now = DateTime(2026, 12, 6, 10);
-  const lists = [ListRef(id: 'inbox', name: 'Inbox', isInbox: true), ListRef(id: 'us', name: 'Us')];
+  const lists = [
+    ListRef(id: 'inbox', name: 'Inbox', isInbox: true),
+    ListRef(id: 'us', name: 'Us'),
+  ];
 
   QuickAdd parse(String text) => parseQuickAdd(text, now, lists);
 

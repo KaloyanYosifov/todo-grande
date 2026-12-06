@@ -10,5 +10,6 @@ class TgFormRow extends StatelessWidget {
   final TgFormRowProps props;
 
   @override
-  Widget build(BuildContext context) => TgKit.of(context).formRow(context, props);
+  Widget build(BuildContext context) =>
+      TgKit.of(context).formRow(context, props);
 }

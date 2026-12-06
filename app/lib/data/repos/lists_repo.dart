@@ -16,7 +16,8 @@ class Member {
 }
 
 class ListsRepo {
-  ListsRepo(this.db, {required this.userId, DateTime Function()? now}) : _now = now ?? DateTime.now;
+  ListsRepo(this.db, {required this.userId, DateTime Function()? now})
+    : _now = now ?? DateTime.now;
 
   final AppDatabase db;
   final String? Function() userId;
@@ -26,16 +27,24 @@ class ListsRepo {
   /// so that the Inbox of a former user on this device never gets new tasks.
   Stream<List<ListRow>> watchLists() =>
       (db.select(db.listsTable)
-            ..where((l) => l.deletedAt.isNull() & (l.isInbox.not() | l.ownerId.equals(userId() ?? '')))
-            ..orderBy([(l) => OrderingTerm.desc(l.isInbox), (l) => OrderingTerm(expression: l.name)]))
+            ..where(
+              (l) =>
+                  l.deletedAt.isNull() &
+                  (l.isInbox.not() | l.ownerId.equals(userId() ?? '')),
+            )
+            ..orderBy([
+              (l) => OrderingTerm.desc(l.isInbox),
+              (l) => OrderingTerm(expression: l.name),
+            ]))
           .watch();
 
   Stream<List<Member>> watchMembers(String listId) {
     final m = db.listMembersTable;
     final p = db.profilesTable;
-    final query = db.select(m).join([leftOuterJoin(p, p.userId.equalsExp(m.userId))])
-      ..where(m.listId.equals(listId))
-      ..orderBy([OrderingTerm.desc(m.role)]);
+    final query =
+        db.select(m).join([leftOuterJoin(p, p.userId.equalsExp(m.userId))])
+          ..where(m.listId.equals(listId))
+          ..orderBy([OrderingTerm.desc(m.role)]);
     return query.watch().map(
       (rows) => [
         for (final r in rows)
@@ -66,9 +75,14 @@ class ListsRepo {
     return id;
   }
 
-  Future<void> rename(String id, String name) => (db.update(
-    db.listsTable,
-  )..where((l) => l.id.equals(id))).write(ListsTableCompanion(name: Value(name), updatedAt: Value(nowIso(_now()))));
+  Future<void> rename(String id, String name) =>
+      (db.update(db.listsTable)..where((l) => l.id.equals(id))).write(
+        ListsTableCompanion(
+          name: Value(name),
+          updatedAt: Value(nowIso(_now())),
+        ),
+      );
 
-  Future<void> delete(String id) => (db.delete(db.listsTable)..where((l) => l.id.equals(id))).go();
+  Future<void> delete(String id) =>
+      (db.delete(db.listsTable)..where((l) => l.id.equals(id))).go();
 }

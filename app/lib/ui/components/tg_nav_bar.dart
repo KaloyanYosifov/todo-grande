@@ -10,5 +10,6 @@ class TgNavBar extends StatelessWidget {
   final TgNavBarProps props;
 
   @override
-  Widget build(BuildContext context) => TgKit.of(context).navBar(context, props);
+  Widget build(BuildContext context) =>
+      TgKit.of(context).navBar(context, props);
 }

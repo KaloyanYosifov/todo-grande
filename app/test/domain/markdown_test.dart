@@ -5,8 +5,20 @@ import 'package:todo_grande/domain/markdown.dart';
 void main() {
   const taskId = '8f2c1a3b-4d5e-4f60-8a71-92b3c4d5e6f7';
   final cases = <(String, String, List<String>, List<String>, List<String>)>[
-    ('links', 'see [[Trip to Plovdiv]] and [[Gift list]]', ['Trip to Plovdiv', 'Gift list'], [], []),
-    ('tags without duplicates', '#travel #travel and #home-2', [], ['travel', 'home-2'], []),
+    (
+      'links',
+      'see [[Trip to Plovdiv]] and [[Gift list]]',
+      ['Trip to Plovdiv', 'Gift list'],
+      [],
+      [],
+    ),
+    (
+      'tags without duplicates',
+      '#travel #travel and #home-2',
+      [],
+      ['travel', 'home-2'],
+      [],
+    ),
     ('heading is no tag', '# Heading', [], [], []),
     ('inline code is no tag', '`#code`', [], [], []),
     ('task line', '- [ ] Buy tickets ^t-$taskId', [], [], [taskId]),

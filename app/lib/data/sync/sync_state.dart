@@ -37,7 +37,8 @@ class SyncState {
   final TgSyncKind kind;
 
   @override
-  bool operator ==(Object other) => other is SyncState && other.label == label && other.kind == kind;
+  bool operator ==(Object other) =>
+      other is SyncState && other.label == label && other.kind == kind;
 
   @override
   int get hashCode => Object.hash(label, kind);
@@ -53,7 +54,8 @@ String _ago(Duration d) {
 /// The sync label, ported from money-tracker `syncState.ts`. The first rule
 /// that matches wins.
 SyncState deriveSyncState(SyncInputs s, DateTime now) {
-  if (s.updateRequired) return const SyncState('Update required', TgSyncKind.error);
+  if (s.updateRequired)
+    return const SyncState('Update required', TgSyncKind.error);
   if (s.authFailed) return const SyncState('Log in again', TgSyncKind.error);
   if (s.problems > 0) {
     return SyncState(
@@ -61,10 +63,16 @@ SyncState deriveSyncState(SyncInputs s, DateTime now) {
       TgSyncKind.attention,
     );
   }
-  if (!s.connected) return SyncState('Offline · ${s.pending} pending', TgSyncKind.offline);
-  if (s.uploading || s.downloading) return SyncState('Syncing · ${s.pending} pending', TgSyncKind.syncing);
+  if (!s.connected)
+    return SyncState('Offline · ${s.pending} pending', TgSyncKind.offline);
+  if (s.uploading || s.downloading)
+    return SyncState('Syncing · ${s.pending} pending', TgSyncKind.syncing);
   final last = s.lastSyncedAt;
-  if (last != null) return SyncState('Synced ${_ago(now.difference(last))} · ${s.pending} pending', TgSyncKind.synced);
+  if (last != null)
+    return SyncState(
+      'Synced ${_ago(now.difference(last))} · ${s.pending} pending',
+      TgSyncKind.synced,
+    );
   return const SyncState('Not synced yet', TgSyncKind.notSynced);
 }
 
@@ -101,7 +109,9 @@ class SyncStateService {
   late final Timer _timer;
   int _problems = 0;
 
-  final state = ValueNotifier(const SyncState('Not synced yet', TgSyncKind.notSynced));
+  final state = ValueNotifier(
+    const SyncState('Not synced yet', TgSyncKind.notSynced),
+  );
 
   Future<void> _refresh() async {
     final status = db.currentStatus;

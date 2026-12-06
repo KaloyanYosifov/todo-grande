@@ -16,9 +16,11 @@ import '../widgets/when_picker.dart';
 import 'task_sheet.dart';
 
 /// The HH:MM part of a task time.
-String? _clock(String? time) => time == null || time.length < 5 ? time : time.substring(0, 5);
+String? _clock(String? time) =>
+    time == null || time.length < 5 ? time : time.substring(0, 5);
 
-String hhmm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+String hhmm(DateTime d) =>
+    '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
 /// Today: a summary, quick add, and the overdue, today and done rows.
 class TodayScreen extends StatefulWidget {
@@ -70,7 +72,8 @@ class _TodayScreenState extends State<TodayScreen> {
     if (text.isEmpty) return;
     final s = AppScope.of(context);
     final q = parseQuickAdd(text, s.now(), [
-      for (final l in lists) ListRef(id: l.id, name: l.name, isInbox: l.isInbox),
+      for (final l in lists)
+        ListRef(id: l.id, name: l.name, isInbox: l.isInbox),
     ]);
     final listId = q.listId;
     if (listId == null || q.title.isEmpty) return;
@@ -107,7 +110,11 @@ class _TodayScreenState extends State<TodayScreen> {
         semanticsLabel: 'Open ${t.title}',
         onTap: () => showTaskSheet(context, taskId: t.id),
         leading: TgCheckbox(
-          TgCheckboxProps(value: done, label: 'Done: ${t.title}', onChanged: (v) => s.tasks.setDone(t.id, v)),
+          TgCheckboxProps(
+            value: done,
+            label: 'Done: ${t.title}',
+            onChanged: (v) => s.tasks.setDone(t.id, v),
+          ),
         ),
       ),
     );
@@ -132,7 +139,9 @@ class _TodayScreenState extends State<TodayScreen> {
                 title: e.title,
                 date: formatDate(e.start),
                 time: e.allDay ? null : hhmm(e.start),
-                durationMin: e.allDay ? null : e.end.difference(e.start).inMinutes,
+                durationMin: e.allDay
+                    ? null
+                    : e.end.difference(e.start).inMinutes,
               ),
             ),
           ),
@@ -154,12 +163,22 @@ class _TodayScreenState extends State<TodayScreen> {
           builder: (context, tasksSnap) => StreamBuilder<CalendarRange>(
             stream: _events,
             builder: (context, eventsSnap) {
-              final t = tasksSnap.data ?? const TodayTasks(overdue: [], today: [], done: []);
-              final range = eventsSnap.data ?? const CalendarRange(allDay: [], timed: []);
-              final events = [...range.allDay, ...range.timed].where((e) => e.kind == CalendarItemKind.event).toList();
+              final t =
+                  tasksSnap.data ??
+                  const TodayTasks(overdue: [], today: [], done: []);
+              final range =
+                  eventsSnap.data ?? const CalendarRange(allDay: [], timed: []);
+              final events = [
+                ...range.allDay,
+                ...range.timed,
+              ].where((e) => e.kind == CalendarItemKind.event).toList();
               final now = s.now();
               final next = range.timed
-                  .where((e) => e.kind == CalendarItemKind.event && e.start.isAfter(now))
+                  .where(
+                    (e) =>
+                        e.kind == CalendarItemKind.event &&
+                        e.start.isAfter(now),
+                  )
                   .firstOrNull;
               final empty = t.total == 0 && events.isEmpty;
               return TgPage(
@@ -171,15 +190,23 @@ class _TodayScreenState extends State<TodayScreen> {
                       TgSummaryBoard(
                         TgSummaryBoardProps(
                           lines: [
-                            TgSummaryLine('Done', '${t.done.length} of ${t.total} done', tone: TgTone.success),
+                            TgSummaryLine(
+                              'Done',
+                              '${t.done.length} of ${t.total} done',
+                              tone: TgTone.success,
+                            ),
                             TgSummaryLine(
                               'Overdue',
                               '${t.overdue.length} overdue',
-                              tone: t.overdue.isEmpty ? TgTone.neutral : TgTone.danger,
+                              tone: t.overdue.isEmpty
+                                  ? TgTone.neutral
+                                  : TgTone.danger,
                             ),
                             TgSummaryLine(
                               'Next',
-                              next == null ? 'Nothing' : '${hhmm(next.start)} ${next.title}',
+                              next == null
+                                  ? 'Nothing'
+                                  : '${hhmm(next.start)} ${next.title}',
                               tone: TgTone.info,
                             ),
                           ],
@@ -214,10 +241,18 @@ class _TodayScreenState extends State<TodayScreen> {
                           ],
                         ),
                       ),
-                      if (empty) const TgEmpty(TgEmptyProps(message: 'Nothing for today')),
+                      if (empty)
+                        const TgEmpty(
+                          TgEmptyProps(message: 'Nothing for today'),
+                        ),
                       if (t.overdue.isNotEmpty)
                         TgGroup(
-                          TgGroupProps(title: 'Overdue', children: [for (final r in t.overdue) _taskRow(r, listNames)]),
+                          TgGroupProps(
+                            title: 'Overdue',
+                            children: [
+                              for (final r in t.overdue) _taskRow(r, listNames),
+                            ],
+                          ),
                         ),
                       if (t.today.isNotEmpty || events.isNotEmpty)
                         TgGroup(
@@ -231,18 +266,31 @@ class _TodayScreenState extends State<TodayScreen> {
                         ),
                       if (t.done.isNotEmpty)
                         TgGroup(
-                          TgGroupProps(title: 'Done', children: [for (final r in t.done) _taskRow(r, listNames)]),
+                          TgGroupProps(
+                            title: 'Done',
+                            children: [
+                              for (final r in t.done) _taskRow(r, listNames),
+                            ],
+                          ),
                         ),
                       if (t.upcoming.isNotEmpty)
                         TgGroup(
                           TgGroupProps(
                             title: 'Upcoming',
-                            children: [for (final r in t.upcoming) _taskRow(r, listNames)],
+                            children: [
+                              for (final r in t.upcoming)
+                                _taskRow(r, listNames),
+                            ],
                           ),
                         ),
                       if (t.noDate.isNotEmpty)
                         TgGroup(
-                          TgGroupProps(title: 'No date', children: [for (final r in t.noDate) _taskRow(r, listNames)]),
+                          TgGroupProps(
+                            title: 'No date',
+                            children: [
+                              for (final r in t.noDate) _taskRow(r, listNames),
+                            ],
+                          ),
                         ),
                     ],
                   ),

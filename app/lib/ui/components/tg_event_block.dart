@@ -10,5 +10,6 @@ class TgEventBlock extends StatelessWidget {
   final TgEventBlockProps props;
 
   @override
-  Widget build(BuildContext context) => TgKit.of(context).eventBlock(context, props);
+  Widget build(BuildContext context) =>
+      TgKit.of(context).eventBlock(context, props);
 }

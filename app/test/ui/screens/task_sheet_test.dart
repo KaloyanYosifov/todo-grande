@@ -5,7 +5,11 @@ import 'package:todo_grande/data/db/app_database.dart';
 import '../harness.dart';
 
 void main() {
-  Future<Harness> open(WidgetTester tester, {TaskEventRow? event, TaskRow? row}) async {
+  Future<Harness> open(
+    WidgetTester tester, {
+    TaskEventRow? event,
+    TaskRow? row,
+  }) async {
     final h = await Harness.create();
     h.tasks.rows.add(row ?? task('t1', 'Buy milk', date: '2026-12-06'));
     if (event != null) h.tasks.events.add(event);
@@ -18,9 +22,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('it edits all fields and Save writes through the repository', (tester) async {
+  testWidgets('it edits all fields and Save writes through the repository', (
+    tester,
+  ) async {
     final h = await open(tester);
-    await tester.enterText(find.widgetWithText(TextField, 'Buy milk'), 'Buy oat milk');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Buy milk'),
+      'Buy oat milk',
+    );
     await tapAndSettle(tester, find.byKey(const ValueKey('task-list')));
     await tapAndSettle(tester, find.text('Us').last);
     await tapAndSettle(tester, find.byKey(const ValueKey('task-assignee')));
@@ -53,12 +62,15 @@ void main() {
     expect(row.reminderMin, 15);
   });
 
-  testWidgets('a task with no time hides duration and reminder, and Inbox hides the assignee', (tester) async {
-    await open(tester);
-    expect(find.byKey(const ValueKey('task-duration')), findsNothing);
-    expect(find.byKey(const ValueKey('task-reminder')), findsNothing);
-    expect(find.byKey(const ValueKey('task-assignee')), findsNothing);
-  });
+  testWidgets(
+    'a task with no time hides duration and reminder, and Inbox hides the assignee',
+    (tester) async {
+      await open(tester);
+      expect(find.byKey(const ValueKey('task-duration')), findsNothing);
+      expect(find.byKey(const ValueKey('task-reminder')), findsNothing);
+      expect(find.byKey(const ValueKey('task-assignee')), findsNothing);
+    },
+  );
 
   testWidgets('No date clears the date and the time', (tester) async {
     final h = await open(
@@ -79,14 +91,18 @@ void main() {
     await tapAndSettle(tester, find.bySemanticsLabel('When: Today'));
     // The week starts on Monday, as in the app calendar.
     final monday = tester.getTopLeft(find.text('M')).dx;
-    final weekend = [for (var i = 0; i < 2; i++) tester.getTopLeft(find.text('S').at(i)).dx];
+    final weekend = [
+      for (var i = 0; i < 2; i++) tester.getTopLeft(find.text('S').at(i)).dx,
+    ];
     expect(weekend.every((x) => x > monday), isTrue);
     await tapAndSettle(tester, find.text('Tomorrow'));
     await tapAndSettle(tester, find.text('Cancel').last);
     expect(find.bySemanticsLabel('When: Today'), findsOneWidget);
   });
 
-  testWidgets('Save with no title shows an error and saves nothing', (tester) async {
+  testWidgets('Save with no title shows an error and saves nothing', (
+    tester,
+  ) async {
     final h = await open(tester);
     await tester.enterText(find.widgetWithText(TextField, 'Buy milk'), '');
     await tapAndSettle(tester, find.bySemanticsLabel('Save task'));
@@ -94,10 +110,17 @@ void main() {
     expect(h.tasks.updates, isEmpty);
   });
 
-  testWidgets('the Google line shows the calendar for status ok', (tester) async {
+  testWidgets('the Google line shows the calendar for status ok', (
+    tester,
+  ) async {
     await open(
       tester,
-      event: const TaskEventRow(id: 'x', taskId: 't1', userId: me, status: 'ok'),
+      event: const TaskEventRow(
+        id: 'x',
+        taskId: 't1',
+        userId: me,
+        status: 'ok',
+      ),
     );
     expect(find.text("In Google · Kaloyan's calendar"), findsOneWidget);
   });
@@ -105,7 +128,13 @@ void main() {
   testWidgets('the Google line shows the error with Retry', (tester) async {
     final h = await open(
       tester,
-      event: const TaskEventRow(id: 'x', taskId: 't1', userId: me, status: 'error', error: 'quota'),
+      event: const TaskEventRow(
+        id: 'x',
+        taskId: 't1',
+        userId: me,
+        status: 'error',
+        error: 'quota',
+      ),
     );
     expect(find.text('Not in Google: quota'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Retry Google'));

@@ -18,7 +18,11 @@ Widget paperSummaryBoard(BuildContext context, TgSummaryBoardProps p) {
     padding: const EdgeInsets.all(KSpace.s4),
     decoration: BoxDecoration(
       color: c.chalkBg,
-      image: const DecorationImage(image: AssetImage(KAssets.chalk), fit: BoxFit.cover, opacity: 0.25),
+      image: const DecorationImage(
+        image: AssetImage(KAssets.chalk),
+        fit: BoxFit.cover,
+        opacity: 0.25,
+      ),
     ),
     child: Wrap(
       spacing: KSpace.s6,
@@ -32,7 +36,10 @@ Widget paperSummaryBoard(BuildContext context, TgSummaryBoardProps p) {
               Text(line.label, style: style.copyWith(fontSize: KTextSize.xs)),
               Text(
                 line.value,
-                style: style.copyWith(fontSize: KTextSize.lg, color: tone(line.tone)),
+                style: style.copyWith(
+                  fontSize: KTextSize.lg,
+                  color: tone(line.tone),
+                ),
               ),
             ],
           ),

@@ -16,7 +16,11 @@ Widget paperSwitch(BuildContext context, TgSwitchProps p) {
       child: Row(
         children: [
           Expanded(child: Text(p.label, overflow: TextOverflow.ellipsis)),
-          Switch(value: p.value, activeTrackColor: c.primary, onChanged: p.onChanged),
+          Switch(
+            value: p.value,
+            activeTrackColor: c.primary,
+            onChanged: p.onChanged,
+          ),
         ],
       ),
     ),

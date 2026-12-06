@@ -17,13 +17,16 @@ class FakeKit extends TgKit {
   Widget button(BuildContext context, TgButtonProps p) => _record('button', p);
 
   @override
-  Widget textField(BuildContext context, TgTextFieldProps p) => _record('textField', p);
+  Widget textField(BuildContext context, TgTextFieldProps p) =>
+      _record('textField', p);
 
   @override
-  Widget checkbox(BuildContext context, TgCheckboxProps p) => _record('checkbox', p);
+  Widget checkbox(BuildContext context, TgCheckboxProps p) =>
+      _record('checkbox', p);
 
   @override
-  Widget switch_(BuildContext context, TgSwitchProps p) => _record('switch_', p);
+  Widget switch_(BuildContext context, TgSwitchProps p) =>
+      _record('switch_', p);
 
   @override
   Widget badge(BuildContext context, TgBadgeProps p) => _record('badge', p);
@@ -38,25 +41,30 @@ class FakeKit extends TgKit {
   Widget tabs(BuildContext context, TgTabsProps p) => _record('tabs', p);
 
   @override
-  Widget itemRow(BuildContext context, TgItemRowProps p) => _record('itemRow', p);
+  Widget itemRow(BuildContext context, TgItemRowProps p) =>
+      _record('itemRow', p);
 
   @override
   Widget group(BuildContext context, TgGroupProps p) => _record('group', p);
 
   @override
-  Widget formRow(BuildContext context, TgFormRowProps p) => _record('formRow', p);
+  Widget formRow(BuildContext context, TgFormRowProps p) =>
+      _record('formRow', p);
 
   @override
   Widget sheet(BuildContext context, TgSheetProps p) => _record('sheet', p);
 
   @override
-  Widget summaryBoard(BuildContext context, TgSummaryBoardProps p) => _record('summaryBoard', p);
+  Widget summaryBoard(BuildContext context, TgSummaryBoardProps p) =>
+      _record('summaryBoard', p);
 
   @override
-  Widget syncLabel(BuildContext context, TgSyncLabelProps p) => _record('syncLabel', p);
+  Widget syncLabel(BuildContext context, TgSyncLabelProps p) =>
+      _record('syncLabel', p);
 
   @override
-  Widget sideBar(BuildContext context, TgSideBarProps p) => _record('sideBar', p);
+  Widget sideBar(BuildContext context, TgSideBarProps p) =>
+      _record('sideBar', p);
 
   @override
   Widget navBar(BuildContext context, TgNavBarProps p) => _record('navBar', p);
@@ -65,11 +73,14 @@ class FakeKit extends TgKit {
   Widget page(BuildContext context, TgPageProps p) => _record('page', p);
 
   @override
-  Widget eventBlock(BuildContext context, TgEventBlockProps p) => _record('eventBlock', p);
+  Widget eventBlock(BuildContext context, TgEventBlockProps p) =>
+      _record('eventBlock', p);
 
   @override
-  Widget eventChip(BuildContext context, TgEventChipProps p) => _record('eventChip', p);
+  Widget eventChip(BuildContext context, TgEventChipProps p) =>
+      _record('eventChip', p);
 
   @override
-  Widget dayCell(BuildContext context, TgDayCellProps p) => _record('dayCell', p);
+  Widget dayCell(BuildContext context, TgDayCellProps p) =>
+      _record('dayCell', p);
 }

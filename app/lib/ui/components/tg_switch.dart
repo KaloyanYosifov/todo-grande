@@ -10,5 +10,6 @@ class TgSwitch extends StatelessWidget {
   final TgSwitchProps props;
 
   @override
-  Widget build(BuildContext context) => TgKit.of(context).switch_(context, props);
+  Widget build(BuildContext context) =>
+      TgKit.of(context).switch_(context, props);
 }

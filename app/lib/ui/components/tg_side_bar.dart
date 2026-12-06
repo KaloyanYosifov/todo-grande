@@ -10,5 +10,6 @@ class TgSideBar extends StatelessWidget {
   final TgSideBarProps props;
 
   @override
-  Widget build(BuildContext context) => TgKit.of(context).sideBar(context, props);
+  Widget build(BuildContext context) =>
+      TgKit.of(context).sideBar(context, props);
 }

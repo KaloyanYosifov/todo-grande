@@ -16,12 +16,20 @@ class ListsApi {
 
   Future<Invite> createInvite(String listId) async {
     final json = await apiCall(auth, 'POST', '/api/lists/$listId/invites');
-    return Invite(code: json['code'] as String, expiresAt: DateTime.tryParse(json['expires_at'] as String? ?? ''));
+    return Invite(
+      code: json['code'] as String,
+      expiresAt: DateTime.tryParse(json['expires_at'] as String? ?? ''),
+    );
   }
 
   /// Joins the list of the code and returns its id.
   Future<String> join(String code) async {
-    final json = await apiCall(auth, 'POST', '/api/lists/join', body: {'code': code});
+    final json = await apiCall(
+      auth,
+      'POST',
+      '/api/lists/join',
+      body: {'code': code},
+    );
     return json['list_id'] as String;
   }
 

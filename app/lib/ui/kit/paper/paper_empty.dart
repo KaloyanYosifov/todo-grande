@@ -16,7 +16,10 @@ Widget paperEmpty(BuildContext context, TgEmptyProps p) {
             textAlign: TextAlign.center,
             style: TextStyle(color: c.textMuted, fontSize: KTextSize.md),
           ),
-          if (p.action != null) ...[const SizedBox(height: KSpace.s3), p.action!],
+          if (p.action != null) ...[
+            const SizedBox(height: KSpace.s3),
+            p.action!,
+          ],
         ],
       ),
     ),

@@ -27,7 +27,8 @@ class SettingsRepo {
           .getSingleOrNull();
 
   /// Sets the IANA time zone of the user. The server makes the row.
-  Future<void> setTimeZone(String zone) => (db.update(
-    db.userSettingsTable,
-  )..where((s) => s.userId.equals(userId() ?? ''))).write(UserSettingsTableCompanion(timeZone: Value(zone)));
+  Future<void> setTimeZone(String zone) =>
+      (db.update(db.userSettingsTable)
+            ..where((s) => s.userId.equals(userId() ?? '')))
+          .write(UserSettingsTableCompanion(timeZone: Value(zone)));
 }

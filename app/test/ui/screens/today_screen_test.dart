@@ -30,7 +30,9 @@ void main() {
     return h;
   }
 
-  testWidgets('the summary board shows done, overdue and the next event', (tester) async {
+  testWidgets('the summary board shows done, overdue and the next event', (
+    tester,
+  ) async {
     final h = await seeded();
     await h.pump(tester);
     expect(find.text('2 of 5 done'), findsOneWidget);
@@ -45,25 +47,37 @@ void main() {
     final today = tester.getTopLeft(find.text('TODAY')).dy;
     final done = tester.getTopLeft(find.text('DONE')).dy;
     expect(overdue < today && today < done, isTrue);
-    expect(tester.getTopLeft(find.text('Old bill')).dy, inInclusiveRange(overdue, today));
-    expect(tester.getTopLeft(find.text('Buy milk')).dy, inInclusiveRange(today, done));
+    expect(
+      tester.getTopLeft(find.text('Old bill')).dy,
+      inInclusiveRange(overdue, today),
+    );
+    expect(
+      tester.getTopLeft(find.text('Buy milk')).dy,
+      inInclusiveRange(today, done),
+    );
     expect(tester.getTopLeft(find.text('Walk')).dy, greaterThan(done));
   });
 
-  testWidgets('a Google event is read only and Make task opens the sheet filled in', (tester) async {
-    final h = await seeded();
-    await h.pump(tester);
-    expect(find.text('read only'), findsOneWidget);
-    await tester.tap(find.bySemanticsLabel('Make task: Standup'));
-    await tester.pumpAndSettle();
-    expect(find.widgetWithText(TextField, 'Standup'), findsOneWidget);
-    expect(find.bySemanticsLabel('When: Today, 11:00'), findsOneWidget);
-  });
+  testWidgets(
+    'a Google event is read only and Make task opens the sheet filled in',
+    (tester) async {
+      final h = await seeded();
+      await h.pump(tester);
+      expect(find.text('read only'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Make task: Standup'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(TextField, 'Standup'), findsOneWidget);
+      expect(find.bySemanticsLabel('When: Today, 11:00'), findsOneWidget);
+    },
+  );
 
   testWidgets('quick add creates the task on Enter', (tester) async {
     final h = await Harness.create();
     await h.pump(tester);
-    await tester.enterText(find.widgetWithText(TextField, 'Quick add'), 'Pay rent 16.12 #us');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Quick add'),
+      'Pay rent 16.12 #us',
+    );
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     final d = h.tasks.created.single;
@@ -76,19 +90,31 @@ void main() {
     expect(field.focusNode.hasFocus, isTrue);
   });
 
-  testWidgets('later tasks show under Upcoming, and tasks with no date under No date', (tester) async {
-    final h = await seeded();
-    h.tasks.rows.addAll([task('t6', 'Dentist', date: '2026-12-07', time: '15:00'), task('t7', 'Fix bike')]);
-    await h.pump(tester);
-    final upcoming = tester.getTopLeft(find.text('UPCOMING')).dy;
-    final noDate = tester.getTopLeft(find.text('NO DATE')).dy;
-    expect(tester.getTopLeft(find.text('DONE')).dy < upcoming && upcoming < noDate, isTrue);
-    expect(tester.getTopLeft(find.text('Dentist')).dy, inInclusiveRange(upcoming, noDate));
-    expect(find.text('Tomorrow, 15:00'), findsOneWidget);
-    expect(tester.getTopLeft(find.text('Fix bike')).dy, greaterThan(noDate));
-    // An overdue row shows its day, not the raw date.
-    expect(find.text('Tue 1 Dec'), findsOneWidget);
-  });
+  testWidgets(
+    'later tasks show under Upcoming, and tasks with no date under No date',
+    (tester) async {
+      final h = await seeded();
+      h.tasks.rows.addAll([
+        task('t6', 'Dentist', date: '2026-12-07', time: '15:00'),
+        task('t7', 'Fix bike'),
+      ]);
+      await h.pump(tester);
+      final upcoming = tester.getTopLeft(find.text('UPCOMING')).dy;
+      final noDate = tester.getTopLeft(find.text('NO DATE')).dy;
+      expect(
+        tester.getTopLeft(find.text('DONE')).dy < upcoming && upcoming < noDate,
+        isTrue,
+      );
+      expect(
+        tester.getTopLeft(find.text('Dentist')).dy,
+        inInclusiveRange(upcoming, noDate),
+      );
+      expect(find.text('Tomorrow, 15:00'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('Fix bike')).dy, greaterThan(noDate));
+      // An overdue row shows its day, not the raw date.
+      expect(find.text('Tue 1 Dec'), findsOneWidget);
+    },
+  );
 
   testWidgets('a phone has a + Task button next to quick add', (tester) async {
     final h = await Harness.create();

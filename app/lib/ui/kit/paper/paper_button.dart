@@ -15,13 +15,20 @@ Widget paperButton(BuildContext context, TgButtonProps p) {
     TgButtonVariant.secondary =>
       icon == null
           ? OutlinedButton(onPressed: p.onPressed, child: child)
-          : OutlinedButton.icon(onPressed: p.onPressed, icon: icon, label: child),
+          : OutlinedButton.icon(
+              onPressed: p.onPressed,
+              icon: icon,
+              label: child,
+            ),
     TgButtonVariant.text =>
       icon == null
           ? TextButton(onPressed: p.onPressed, child: child)
           : TextButton.icon(onPressed: p.onPressed, icon: icon, label: child),
     TgButtonVariant.danger => FilledButton(
-      style: FilledButton.styleFrom(backgroundColor: c.danger, foregroundColor: c.knob),
+      style: FilledButton.styleFrom(
+        backgroundColor: c.danger,
+        foregroundColor: c.knob,
+      ),
       onPressed: p.onPressed,
       child: child,
     ),

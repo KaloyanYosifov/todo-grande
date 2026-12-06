@@ -12,7 +12,10 @@ Widget paperSideBar(BuildContext context, TgSideBarProps p) {
       decoration: BoxDecoration(
         color: c.surface,
         boxShadow: KShadow.side,
-        image: const DecorationImage(image: AssetImage(KAssets.paper), repeat: ImageRepeat.repeat),
+        image: const DecorationImage(
+          image: AssetImage(KAssets.paper),
+          repeat: ImageRepeat.repeat,
+        ),
       ),
       child: Container(
         color: c.paperTint,
@@ -23,7 +26,11 @@ Widget paperSideBar(BuildContext context, TgSideBarProps p) {
               padding: const EdgeInsets.all(KSpace.s4),
               child: Text(
                 p.title,
-                style: TextStyle(fontSize: KTextSize.lg, fontWeight: KWeight.bold, color: c.text),
+                style: TextStyle(
+                  fontSize: KTextSize.lg,
+                  fontWeight: KWeight.bold,
+                  color: c.text,
+                ),
               ),
             ),
             Expanded(
@@ -35,7 +42,11 @@ Widget paperSideBar(BuildContext context, TgSideBarProps p) {
                   if (p.actions.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.all(KSpace.s3),
-                      child: Wrap(spacing: KSpace.s2, runSpacing: KSpace.s2, children: p.actions),
+                      child: Wrap(
+                        spacing: KSpace.s2,
+                        runSpacing: KSpace.s2,
+                        children: p.actions,
+                      ),
                     ),
                 ],
               ),
@@ -66,10 +77,17 @@ class _PaperNavTile extends StatelessWidget {
         onTap: item.onTap,
         child: Container(
           color: item.selected ? c.hover : null,
-          padding: const EdgeInsets.symmetric(horizontal: KSpace.s4, vertical: KSpace.s2),
+          padding: const EdgeInsets.symmetric(
+            horizontal: KSpace.s4,
+            vertical: KSpace.s2,
+          ),
           child: Row(
             children: [
-              Icon(item.icon, size: KTextSize.lg, color: item.selected ? c.primary : c.textMuted),
+              Icon(
+                item.icon,
+                size: KTextSize.lg,
+                color: item.selected ? c.primary : c.textMuted,
+              ),
               const SizedBox(width: KSpace.s3),
               Expanded(
                 child: Text(

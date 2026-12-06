@@ -33,5 +33,6 @@ class AppDatabase extends _$AppDatabase {
   int get schemaVersion => 1;
 
   @override
-  MigrationStrategy get migration => MigrationStrategy(onCreate: (_) async {}, onUpgrade: (_, _, _) async {});
+  MigrationStrategy get migration =>
+      MigrationStrategy(onCreate: (_) async {}, onUpgrade: (_, _, _) async {});
 }

@@ -10,5 +10,6 @@ class TgTextField extends StatelessWidget {
   final TgTextFieldProps props;
 
   @override
-  Widget build(BuildContext context) => TgKit.of(context).textField(context, props);
+  Widget build(BuildContext context) =>
+      TgKit.of(context).textField(context, props);
 }

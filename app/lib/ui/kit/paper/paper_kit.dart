@@ -29,16 +29,20 @@ class PaperKit extends TgKit {
   const PaperKit();
 
   @override
-  Widget button(BuildContext context, TgButtonProps p) => paperButton(context, p);
+  Widget button(BuildContext context, TgButtonProps p) =>
+      paperButton(context, p);
 
   @override
-  Widget textField(BuildContext context, TgTextFieldProps p) => paperTextField(context, p);
+  Widget textField(BuildContext context, TgTextFieldProps p) =>
+      paperTextField(context, p);
 
   @override
-  Widget checkbox(BuildContext context, TgCheckboxProps p) => paperCheckbox(context, p);
+  Widget checkbox(BuildContext context, TgCheckboxProps p) =>
+      paperCheckbox(context, p);
 
   @override
-  Widget switch_(BuildContext context, TgSwitchProps p) => paperSwitch(context, p);
+  Widget switch_(BuildContext context, TgSwitchProps p) =>
+      paperSwitch(context, p);
 
   @override
   Widget badge(BuildContext context, TgBadgeProps p) => paperBadge(context, p);
@@ -53,38 +57,47 @@ class PaperKit extends TgKit {
   Widget tabs(BuildContext context, TgTabsProps p) => paperTabs(context, p);
 
   @override
-  Widget itemRow(BuildContext context, TgItemRowProps p) => paperItemRow(context, p);
+  Widget itemRow(BuildContext context, TgItemRowProps p) =>
+      paperItemRow(context, p);
 
   @override
   Widget group(BuildContext context, TgGroupProps p) => paperGroup(context, p);
 
   @override
-  Widget formRow(BuildContext context, TgFormRowProps p) => paperFormRow(context, p);
+  Widget formRow(BuildContext context, TgFormRowProps p) =>
+      paperFormRow(context, p);
 
   @override
   Widget sheet(BuildContext context, TgSheetProps p) => paperSheet(context, p);
 
   @override
-  Widget summaryBoard(BuildContext context, TgSummaryBoardProps p) => paperSummaryBoard(context, p);
+  Widget summaryBoard(BuildContext context, TgSummaryBoardProps p) =>
+      paperSummaryBoard(context, p);
 
   @override
-  Widget syncLabel(BuildContext context, TgSyncLabelProps p) => paperSyncLabel(context, p);
+  Widget syncLabel(BuildContext context, TgSyncLabelProps p) =>
+      paperSyncLabel(context, p);
 
   @override
-  Widget sideBar(BuildContext context, TgSideBarProps p) => paperSideBar(context, p);
+  Widget sideBar(BuildContext context, TgSideBarProps p) =>
+      paperSideBar(context, p);
 
   @override
-  Widget navBar(BuildContext context, TgNavBarProps p) => paperNavBar(context, p);
+  Widget navBar(BuildContext context, TgNavBarProps p) =>
+      paperNavBar(context, p);
 
   @override
   Widget page(BuildContext context, TgPageProps p) => paperPage(context, p);
 
   @override
-  Widget eventBlock(BuildContext context, TgEventBlockProps p) => paperEventBlock(context, p);
+  Widget eventBlock(BuildContext context, TgEventBlockProps p) =>
+      paperEventBlock(context, p);
 
   @override
-  Widget eventChip(BuildContext context, TgEventChipProps p) => paperEventChip(context, p);
+  Widget eventChip(BuildContext context, TgEventChipProps p) =>
+      paperEventChip(context, p);
 
   @override
-  Widget dayCell(BuildContext context, TgDayCellProps p) => paperDayCell(context, p);
+  Widget dayCell(BuildContext context, TgDayCellProps p) =>
+      paperDayCell(context, p);
 }

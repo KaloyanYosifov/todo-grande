@@ -26,7 +26,11 @@ class AuthException implements Exception {
 
 /// The invite step after the password: the TOTP secret to add to an app.
 class InviteSetup {
-  const InviteSetup({required this.secret, required this.otpauthUrl, required this.totpRequired});
+  const InviteSetup({
+    required this.secret,
+    required this.otpauthUrl,
+    required this.totpRequired,
+  });
 
   final String secret;
   final String otpauthUrl;
@@ -77,8 +81,15 @@ class AuthClient {
     if (isWeb) 'X-Requested-With': csrfValue else 'X-Client': 'native',
   };
 
-  Future<Map<String, dynamic>> _post(String path, [Map<String, Object?>? body]) async {
-    final res = await _http.post(config.api(path), headers: _headers, body: body == null ? null : jsonEncode(body));
+  Future<Map<String, dynamic>> _post(
+    String path, [
+    Map<String, Object?>? body,
+  ]) async {
+    final res = await _http.post(
+      config.api(path),
+      headers: _headers,
+      body: body == null ? null : jsonEncode(body),
+    );
     Map<String, dynamic> json = const {};
     if (res.body.isNotEmpty) {
       try {
@@ -88,14 +99,19 @@ class AuthClient {
       }
     }
     if (res.statusCode >= 300) {
-      throw AuthException(json['error'] as String? ?? 'http_${res.statusCode}', res.statusCode);
+      throw AuthException(
+        json['error'] as String? ?? 'http_${res.statusCode}',
+        res.statusCode,
+      );
     }
     return json;
   }
 
   Future<void> _takeTokens(Map<String, dynamic> json) async {
     _accessToken = json['access_token'] as String;
-    _expiresAt = _now().add(Duration(seconds: (json['expires_in'] as num?)?.toInt() ?? 900));
+    _expiresAt = _now().add(
+      Duration(seconds: (json['expires_in'] as num?)?.toInt() ?? 900),
+    );
     await session.save(
       userId: json['user_id'] as String?,
       refreshToken: isWeb ? null : json['refresh_token'] as String?,
@@ -105,7 +121,11 @@ class AuthClient {
 
   /// Logs in. It returns [LoginStep.totp] when the account needs a code.
   Future<LoginStep> login(String email, String password) async {
-    final json = await _post('/api/auth/login', {'email': email, 'password': password, 'device_name': deviceName});
+    final json = await _post('/api/auth/login', {
+      'email': email,
+      'password': password,
+      'device_name': deviceName,
+    });
     final mfa = json['mfa_token'] as String?;
     if (mfa != null) {
       _mfaToken = mfa;
@@ -128,7 +148,10 @@ class AuthClient {
 
   /// Sets the password of an invite and returns the TOTP secret.
   Future<InviteSetup> acceptInvite(String token, String password) async {
-    final json = await _post('/api/auth/invite/accept', {'token': token, 'password': password});
+    final json = await _post('/api/auth/invite/accept', {
+      'token': token,
+      'password': password,
+    });
     return InviteSetup(
       secret: json['secret'] as String,
       otpauthUrl: json['otpauth_url'] as String,
@@ -139,17 +162,27 @@ class AuthClient {
   /// Confirms the invite with a TOTP code. It logs in and returns the
   /// recovery codes.
   Future<List<String>> confirmInvite(String token, String code) async {
-    final json = await _post('/api/auth/invite/confirm', {'token': token, 'code': code, 'device_name': deviceName});
+    final json = await _post('/api/auth/invite/confirm', {
+      'token': token,
+      'code': code,
+      'device_name': deviceName,
+    });
     await _takeTokens(json);
-    return [for (final c in json['recovery_codes'] as List? ?? const []) c as String];
+    return [
+      for (final c in json['recovery_codes'] as List? ?? const []) c as String,
+    ];
   }
 
   /// Gets a new access token. Only one refresh runs at a time.
-  Future<void> refresh() => _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
+  Future<void> refresh() =>
+      _refreshing ??= _refresh().whenComplete(() => _refreshing = null);
 
   Future<void> _refresh() async {
     try {
-      final json = await _post('/api/auth/refresh', isWeb ? null : {'refresh_token': session.refreshToken});
+      final json = await _post(
+        '/api/auth/refresh',
+        isWeb ? null : {'refresh_token': session.refreshToken},
+      );
       await _takeTokens(json);
     } on AuthException catch (e) {
       if (e.code == 'session_revoked') {
@@ -166,7 +199,9 @@ class AuthClient {
   /// The access token. It refreshes when 30 s or less remain.
   Future<String?> accessToken() async {
     final expires = _expiresAt;
-    if (_accessToken == null || expires == null || expires.difference(_now()) <= const Duration(seconds: 30)) {
+    if (_accessToken == null ||
+        expires == null ||
+        expires.difference(_now()) <= const Duration(seconds: 30)) {
       await refresh();
     }
     return _accessToken;
@@ -174,7 +209,10 @@ class AuthClient {
 
   Future<void> logout() async {
     try {
-      await _post('/api/auth/logout', isWeb ? null : {'refresh_token': session.refreshToken});
+      await _post(
+        '/api/auth/logout',
+        isWeb ? null : {'refresh_token': session.refreshToken},
+      );
     } on Object {
       // The local logout runs also when the server cannot be reached.
     }

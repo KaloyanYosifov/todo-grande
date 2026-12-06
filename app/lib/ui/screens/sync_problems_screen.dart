@@ -46,7 +46,8 @@ class SyncProblemsScreen extends StatelessWidget {
     final s = AppScope.of(context);
     switch (p.tableName) {
       case 'tasks':
-        if (await showTaskSheet(context, taskId: p.rowId)) await s.problems.remove(p.id);
+        if (await showTaskSheet(context, taskId: p.rowId))
+          await s.problems.remove(p.id);
       case 'notes':
         await s.problems.remove(p.id);
         if (context.mounted) context.go('${Routes.note(p.rowId)}?edit=1');
@@ -67,14 +68,16 @@ class SyncProblemsScreen extends StatelessWidget {
           stream: s.problems.watch(),
           builder: (context, snap) {
             final problems = snap.data ?? const <UploadProblem>[];
-            if (problems.isEmpty) return const TgEmpty(TgEmptyProps(message: 'No sync problems'));
+            if (problems.isEmpty)
+              return const TgEmpty(TgEmptyProps(message: 'No sync problems'));
             return ListView(
               children: [
                 for (final p in problems)
                   TgItemRow(
                     TgItemRowProps(
                       title: _rowTitle(p),
-                      subtitle: '${_tableName(p.tableName)} · ${problemText(p)}',
+                      subtitle:
+                          '${_tableName(p.tableName)} · ${problemText(p)}',
                       actions: [
                         TgButton(
                           TgButtonProps(

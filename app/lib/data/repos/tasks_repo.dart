@@ -69,7 +69,8 @@ TodayTasks splitToday(Iterable<TaskRow> rows, DateTime now) {
   return TodayTasks(
     overdue: [
       for (final r in live)
-        if (r.doneAt == null && r.date != null && r.date!.compareTo(today) < 0) r,
+        if (r.doneAt == null && r.date != null && r.date!.compareTo(today) < 0)
+          r,
     ],
     today: [
       for (final r in live)
@@ -81,7 +82,8 @@ TodayTasks splitToday(Iterable<TaskRow> rows, DateTime now) {
     ],
     upcoming: [
       for (final r in live)
-        if (r.doneAt == null && r.date != null && r.date!.compareTo(today) > 0) r,
+        if (r.doneAt == null && r.date != null && r.date!.compareTo(today) > 0)
+          r,
     ],
     noDate: [
       for (final r in live)
@@ -91,7 +93,8 @@ TodayTasks splitToday(Iterable<TaskRow> rows, DateTime now) {
 }
 
 class TasksRepo {
-  TasksRepo(this.db, {required this.userId, DateTime Function()? now}) : _now = now ?? DateTime.now;
+  TasksRepo(this.db, {required this.userId, DateTime Function()? now})
+    : _now = now ?? DateTime.now;
 
   final AppDatabase db;
   final String? Function() userId;
@@ -112,16 +115,20 @@ class TasksRepo {
     return query.watch().map((rows) => splitToday(rows, now));
   }
 
-  Stream<TaskRow?> watchTask(String id) => (db.select(_t)..where((t) => t.id.equals(id))).watchSingleOrNull();
+  Stream<TaskRow?> watchTask(String id) =>
+      (db.select(_t)..where((t) => t.id.equals(id))).watchSingleOrNull();
 
-  Stream<List<TaskRow>> watchByNote(String noteId) =>
-      (db.select(_t)..where((t) => t.noteId.equals(noteId) & t.deletedAt.isNull())).watch();
+  Stream<List<TaskRow>> watchByNote(String noteId) => (db.select(
+    _t,
+  )..where((t) => t.noteId.equals(noteId) & t.deletedAt.isNull())).watch();
 
-  Future<List<TaskRow>> byNote(String noteId) =>
-      (db.select(_t)..where((t) => t.noteId.equals(noteId) & t.deletedAt.isNull())).get();
+  Future<List<TaskRow>> byNote(String noteId) => (db.select(
+    _t,
+  )..where((t) => t.noteId.equals(noteId) & t.deletedAt.isNull())).get();
 
-  Stream<List<TaskEventRow>> watchEvents(String taskId) =>
-      (db.select(db.taskEventsTable)..where((e) => e.taskId.equals(taskId))).watch();
+  Stream<List<TaskEventRow>> watchEvents(String taskId) => (db.select(
+    db.taskEventsTable,
+  )..where((e) => e.taskId.equals(taskId))).watch();
 
   Future<String> _nextSortKey(String listId) async {
     final max = _t.sortKey.max();
@@ -162,15 +169,22 @@ class TasksRepo {
 
   /// Writes the changed fields of a task.
   Future<void> update(String id, TasksTableCompanion changes) =>
-      (db.update(_t)..where((t) => t.id.equals(id))).write(changes.copyWith(updatedAt: Value(nowIso(_now()))));
+      (db.update(_t)..where((t) => t.id.equals(id))).write(
+        changes.copyWith(updatedAt: Value(nowIso(_now()))),
+      );
 
-  Future<void> setDone(String id, bool done) =>
-      update(id, TasksTableCompanion(doneAt: Value(done ? nowIso(_now()) : null)));
+  Future<void> setDone(String id, bool done) => update(
+    id,
+    TasksTableCompanion(doneAt: Value(done ? nowIso(_now()) : null)),
+  );
 
   Future<void> toggleDone(String id) async {
-    final row = await (db.select(_t)..where((t) => t.id.equals(id))).getSingle();
+    final row = await (db.select(
+      _t,
+    )..where((t) => t.id.equals(id))).getSingle();
     await setDone(id, row.doneAt == null);
   }
 
-  Future<void> delete(String id) => (db.delete(_t)..where((t) => t.id.equals(id))).go();
+  Future<void> delete(String id) =>
+      (db.delete(_t)..where((t) => t.id.equals(id))).go();
 }

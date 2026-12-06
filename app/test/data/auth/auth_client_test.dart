@@ -10,13 +10,19 @@ import 'package:todo_grande/data/auth/session.dart';
 import 'fakes.dart';
 
 void main() {
-  const config = AppConfig(apiUrl: 'http://api.test', powersyncUrl: 'http://ps.test');
+  const config = AppConfig(
+    apiUrl: 'http://api.test',
+    powersyncUrl: 'http://ps.test',
+  );
   late List<http.Request> requests;
   late MemoryStore store;
   late Session session;
   var now = DateTime.utc(2026, 12, 6, 10);
 
-  AuthClient client(Future<http.Response> Function(http.Request) handler, {bool web = false}) {
+  AuthClient client(
+    Future<http.Response> Function(http.Request) handler, {
+    bool web = false,
+  }) {
     requests = [];
     return AuthClient(
       client: MockClient((r) {
@@ -62,7 +68,9 @@ void main() {
 
   test('native refresh sends X-Client and the refresh token, then stores the new one', () async {
     await session.save(userId: 'u1', refreshToken: 'rt1');
-    final auth = client((_) async => reply(tokens(access: 'at2', refresh: 'rt2')));
+    final auth = client(
+      (_) async => reply(tokens(access: 'at2', refresh: 'rt2')),
+    );
     await auth.refresh();
     final r = requests.single;
     expect(r.url.toString(), 'http://api.test/api/auth/refresh');

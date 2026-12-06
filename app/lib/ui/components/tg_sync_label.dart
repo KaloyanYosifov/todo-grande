@@ -10,5 +10,6 @@ class TgSyncLabel extends StatelessWidget {
   final TgSyncLabelProps props;
 
   @override
-  Widget build(BuildContext context) => TgKit.of(context).syncLabel(context, props);
+  Widget build(BuildContext context) =>
+      TgKit.of(context).syncLabel(context, props);
 }

@@ -13,7 +13,11 @@ String dayName(DateTime d) => _dayNames[d.weekday - 1];
 
 /// Calls back with an item: a tap, or a task that moved to a new start.
 class CalendarCallbacks {
-  const CalendarCallbacks({required this.onTap, required this.onMove, required this.now});
+  const CalendarCallbacks({
+    required this.onTap,
+    required this.onMove,
+    required this.now,
+  });
 
   final ValueChanged<CalendarItem> onTap;
   final void Function(CalendarItem task, DateTime newStart) onMove;
@@ -22,14 +26,21 @@ class CalendarCallbacks {
   /// A task that Google moved in the last 24 hours has a dashed border.
   bool dashed(CalendarItem i) {
     final moved = i.movedAt;
-    return i.kind == CalendarItemKind.task && moved != null && now.difference(moved) < const Duration(hours: 24);
+    return i.kind == CalendarItemKind.task &&
+        moved != null &&
+        now.difference(moved) < const Duration(hours: 24);
   }
 }
 
 /// The hour grid of some days, from 00:00 to 24:00. It opens at 08:00. A task
 /// block moves with a drag: across days and in steps of 15 minutes.
 class TimeGrid extends StatefulWidget {
-  const TimeGrid({super.key, required this.days, required this.range, required this.callbacks});
+  const TimeGrid({
+    super.key,
+    required this.days,
+    required this.range,
+    required this.callbacks,
+  });
 
   final List<DateTime> days;
   final CalendarRange range;
@@ -63,7 +74,11 @@ class _TimeGridState extends State<TimeGrid> {
             Expanded(
               flex: last - span.first + 1,
               child: TgEventChip(
-                TgEventChipProps(title: item.title, colorKey: item.colorKey, onTap: () => widget.callbacks.onTap(item)),
+                TgEventChipProps(
+                  title: item.title,
+                  colorKey: item.colorKey,
+                  onTap: () => widget.callbacks.onTap(item),
+                ),
               ),
             ),
             if (last < count) Spacer(flex: count - last),
@@ -82,7 +97,9 @@ class _TimeGridState extends State<TimeGrid> {
     final block = TgEventBlock(
       TgEventBlockProps(
         title: item.title,
-        subtitle: item.allDay ? null : '${_hhmm(item.start)} – ${_hhmm(item.end)}',
+        subtitle: item.allDay
+            ? null
+            : '${_hhmm(item.start)} – ${_hhmm(item.end)}',
         colorKey: item.colorKey,
         dashed: widget.callbacks.dashed(item),
         done: item.done,
@@ -106,13 +123,22 @@ class _TimeGridState extends State<TimeGrid> {
             final days = (delta.dx / columnWidth).round();
             final minutes = (delta.dy / hourHeight * 4).round() * 15;
             if (days == 0 && minutes == 0) return;
-            widget.callbacks.onMove(item, item.start.add(Duration(days: days, minutes: minutes)));
+            widget.callbacks.onMove(
+              item,
+              item.start.add(Duration(days: days, minutes: minutes)),
+            );
           },
           feedback: Material(
             type: MaterialType.transparency,
             child: SizedBox(
-              width: (blockContext.findRenderObject() as RenderBox?)?.size.width ?? columnWidth,
-              height: (blockContext.findRenderObject() as RenderBox?)?.size.height ?? hourHeight,
+              width:
+                  (blockContext.findRenderObject() as RenderBox?)?.size.width ??
+                  columnWidth,
+              height:
+                  (blockContext.findRenderObject() as RenderBox?)
+                      ?.size
+                      .height ??
+                  hourHeight,
               child: Opacity(opacity: 0.8, child: block),
             ),
           ),
@@ -140,12 +166,19 @@ class _TimeGridState extends State<TimeGrid> {
                 top: h * hourHeight,
                 left: 0,
                 right: 0,
-                child: Divider(height: 1, color: Theme.of(context).dividerColor),
+                child: Divider(
+                  height: 1,
+                  color: Theme.of(context).dividerColor,
+                ),
               ),
             for (final p in layoutDay(timed))
               Builder(
                 builder: (_) {
-                  final v = verticalBox(p.item.start, p.item.end, hourHeight: hourHeight);
+                  final v = verticalBox(
+                    p.item.start,
+                    p.item.end,
+                    hourHeight: hourHeight,
+                  );
                   return Positioned(
                     top: v.top,
                     height: v.height,
@@ -174,7 +207,11 @@ class _TimeGridState extends State<TimeGrid> {
                 child: Center(
                   child: Text(
                     '${dayName(d)} ${d.day}',
-                    style: TextStyle(fontWeight: d == today ? FontWeight.w700 : FontWeight.w400),
+                    style: TextStyle(
+                      fontWeight: d == today
+                          ? FontWeight.w700
+                          : FontWeight.w400,
+                    ),
                   ),
                 ),
               ),
@@ -197,7 +234,10 @@ class _TimeGridState extends State<TimeGrid> {
                           Positioned(
                             top: h * hourHeight + 2,
                             left: 4,
-                            child: Text('${h.toString().padLeft(2, '0')}:00', style: const TextStyle(fontSize: 11)),
+                            child: Text(
+                              '${h.toString().padLeft(2, '0')}:00',
+                              style: const TextStyle(fontSize: 11),
+                            ),
                           ),
                       ],
                     ),
@@ -213,11 +253,17 @@ class _TimeGridState extends State<TimeGrid> {
   }
 }
 
-String _hhmm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+String _hhmm(DateTime d) =>
+    '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
 /// The week view: seven days on the hour grid.
 class WeekView extends StatelessWidget {
-  const WeekView({super.key, required this.weekStart, required this.range, required this.callbacks});
+  const WeekView({
+    super.key,
+    required this.weekStart,
+    required this.range,
+    required this.callbacks,
+  });
 
   final DateTime weekStart;
   final CalendarRange range;
@@ -226,7 +272,10 @@ class WeekView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TimeGrid(
     key: const ValueKey('week-view'),
-    days: [for (var i = 0; i < 7; i++) DateTime(weekStart.year, weekStart.month, weekStart.day + i)],
+    days: [
+      for (var i = 0; i < 7; i++)
+        DateTime(weekStart.year, weekStart.month, weekStart.day + i),
+    ],
     range: range,
     callbacks: callbacks,
   );

@@ -2,7 +2,9 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
-export 'config_io.dart' if (dart.library.js_interop) 'config_web.dart' show loadConfig;
+export 'config_io.dart'
+    if (dart.library.js_interop) 'config_web.dart'
+    show loadConfig;
 
 /// The server URLs of the app. An empty [apiUrl] means the same origin as the
 /// page, which is the case of the web build behind the nginx proxy.
@@ -12,10 +14,15 @@ class AppConfig {
   /// The native builds get the URLs from `--dart-define=API_URL=...` and
   /// `--dart-define=POWERSYNC_URL=...`. Tests pass [defines].
   factory AppConfig.fromDefines([Map<String, String>? defines]) {
-    String read(String name, String compiled) => defines == null ? compiled : (defines[name] ?? '');
+    String read(String name, String compiled) =>
+        defines == null ? compiled : (defines[name] ?? '');
     return AppConfig(
-      apiUrl: _trimSlash(read('API_URL', const String.fromEnvironment('API_URL'))),
-      powersyncUrl: _trimSlash(read('POWERSYNC_URL', const String.fromEnvironment('POWERSYNC_URL'))),
+      apiUrl: _trimSlash(
+        read('API_URL', const String.fromEnvironment('API_URL')),
+      ),
+      powersyncUrl: _trimSlash(
+        read('POWERSYNC_URL', const String.fromEnvironment('POWERSYNC_URL')),
+      ),
     );
   }
 
@@ -30,7 +37,8 @@ class AppConfig {
   /// The URL of an api path, for example `/api/sync/upload`.
   Uri api(String path) => Uri.parse('$apiUrl$path');
 
-  static String _trimSlash(String s) => s.endsWith('/') ? s.substring(0, s.length - 1) : s;
+  static String _trimSlash(String s) =>
+      s.endsWith('/') ? s.substring(0, s.length - 1) : s;
 }
 
 /// Reads `/config.json` from the origin of the page. The web image serves it

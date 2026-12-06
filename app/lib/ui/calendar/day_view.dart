@@ -36,7 +36,10 @@ class DayView extends StatelessWidget {
           if (itemsOnDay(range, day).contains(i)) i,
       ],
     );
-    final days = [for (var i = 0; i < 7; i++) DateTime(weekStart.year, weekStart.month, weekStart.day + i)];
+    final days = [
+      for (var i = 0; i < 7; i++)
+        DateTime(weekStart.year, weekStart.month, weekStart.day + i),
+    ];
     return Column(
       key: const ValueKey('day-view'),
       children: [
@@ -50,7 +53,9 @@ class DayView extends StatelessWidget {
                     TgButtonProps(
                       label: '${dayName(d).substring(0, 1)} ${d.day}',
                       semanticsLabel: '${dayName(d)} ${d.day}',
-                      variant: d == day ? TgButtonVariant.primary : TgButtonVariant.text,
+                      variant: d == day
+                          ? TgButtonVariant.primary
+                          : TgButtonVariant.text,
                       onPressed: () => onPickDay(d),
                     ),
                   ),

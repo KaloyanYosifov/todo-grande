@@ -30,26 +30,38 @@ void main() {
     return h;
   }
 
-  testWidgets('each problem shows the table, the title and a message from its code', (tester) async {
-    final h = await seeded();
-    await h.pump(tester, location: '/sync-problems');
-    expect(find.text('Buy milk'), findsOneWidget);
-    expect(find.text('Task · The assignee is not a member of the list.'), findsOneWidget);
-    expect(find.text('Secret'), findsOneWidget);
-    expect(find.text('List · You are not a member of this list.'), findsOneWidget);
-  });
+  testWidgets(
+    'each problem shows the table, the title and a message from its code',
+    (tester) async {
+      final h = await seeded();
+      await h.pump(tester, location: '/sync-problems');
+      expect(find.text('Buy milk'), findsOneWidget);
+      expect(
+        find.text('Task · The assignee is not a member of the list.'),
+        findsOneWidget,
+      );
+      expect(find.text('Secret'), findsOneWidget);
+      expect(
+        find.text('List · You are not a member of this list.'),
+        findsOneWidget,
+      );
+    },
+  );
 
-  testWidgets('Edit and retry opens the item and removes the problem after save', (tester) async {
-    final h = await seeded();
-    await h.pump(tester, location: '/sync-problems');
-    await tester.tap(find.bySemanticsLabel('Edit and retry Buy milk'));
-    await tester.pumpAndSettle();
-    expect(h.problems.problems, hasLength(2));
-    await tester.tap(find.bySemanticsLabel('Save task'));
-    await tester.pumpAndSettle();
-    expect(h.problems.problems.map((p) => p.id), ['p2']);
-    expect(h.tasks.updates, hasLength(1));
-  });
+  testWidgets(
+    'Edit and retry opens the item and removes the problem after save',
+    (tester) async {
+      final h = await seeded();
+      await h.pump(tester, location: '/sync-problems');
+      await tester.tap(find.bySemanticsLabel('Edit and retry Buy milk'));
+      await tester.pumpAndSettle();
+      expect(h.problems.problems, hasLength(2));
+      await tester.tap(find.bySemanticsLabel('Save task'));
+      await tester.pumpAndSettle();
+      expect(h.problems.problems.map((p) => p.id), ['p2']);
+      expect(h.tasks.updates, hasLength(1));
+    },
+  );
 
   testWidgets('Discard removes the problem', (tester) async {
     final h = await seeded();

@@ -9,11 +9,17 @@ Widget paperItemRow(BuildContext context, TgItemRowProps p) {
     decoration: BoxDecoration(
       border: Border(bottom: BorderSide(color: c.border)),
     ),
-    padding: const EdgeInsets.symmetric(horizontal: KSpace.s4, vertical: KSpace.s2),
+    padding: const EdgeInsets.symmetric(
+      horizontal: KSpace.s4,
+      vertical: KSpace.s2,
+    ),
     constraints: const BoxConstraints(minHeight: KSpace.s8),
     child: Row(
       children: [
-        if (p.leading != null) ...[p.leading!, const SizedBox(width: KSpace.s2)],
+        if (p.leading != null) ...[
+          p.leading!,
+          const SizedBox(width: KSpace.s2),
+        ],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -40,7 +46,11 @@ Widget paperItemRow(BuildContext context, TgItemRowProps p) {
           const SizedBox(width: KSpace.s2),
           Text(
             p.trailing!,
-            style: TextStyle(fontFamily: kMonoFont, fontSize: KTextSize.sm, color: c.textMuted),
+            style: TextStyle(
+              fontFamily: kMonoFont,
+              fontSize: KTextSize.sm,
+              color: c.textMuted,
+            ),
           ),
         ],
         ...p.actions,

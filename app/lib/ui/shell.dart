@@ -11,7 +11,8 @@ import 'screens/task_sheet.dart';
 /// The width up to which the app uses the phone layout.
 const phoneMaxWidth = 840.0;
 
-bool isPhone(BuildContext context) => MediaQuery.sizeOf(context).width < phoneMaxWidth;
+bool isPhone(BuildContext context) =>
+    MediaQuery.sizeOf(context).width < phoneMaxWidth;
 
 /// The sync label from the app services.
 class SyncLabel extends StatelessWidget {
@@ -26,7 +27,9 @@ class SyncLabel extends StatelessWidget {
         TgSyncLabelProps(
           text: s.label,
           kind: s.kind,
-          onTap: s.kind == TgSyncKind.attention ? () => context.go(Routes.syncProblems) : null,
+          onTap: s.kind == TgSyncKind.attention
+              ? () => context.go(Routes.syncProblems)
+              : null,
         ),
       ),
     );
@@ -39,7 +42,8 @@ class PhoneSyncLabel extends StatelessWidget {
   const PhoneSyncLabel({super.key});
 
   @override
-  Widget build(BuildContext context) => isPhone(context) ? const SyncLabel() : const SizedBox.shrink();
+  Widget build(BuildContext context) =>
+      isPhone(context) ? const SyncLabel() : const SizedBox.shrink();
 }
 
 /// The frame around the screens: the side bar on a wide screen, the bottom
@@ -51,8 +55,12 @@ class Shell extends StatelessWidget {
   final Widget child;
 
   List<TgNavItem> _items(BuildContext context, {required bool phone}) {
-    TgNavItem item(String label, IconData icon, String path) =>
-        TgNavItem(label: label, icon: icon, selected: location.startsWith(path), onTap: () => context.go(path));
+    TgNavItem item(String label, IconData icon, String path) => TgNavItem(
+      label: label,
+      icon: icon,
+      selected: location.startsWith(path),
+      onTap: () => context.go(path),
+    );
     return [
       item('Today', Icons.today, Routes.today),
       item('Calendar', Icons.calendar_month, Routes.calendar),
@@ -129,7 +137,10 @@ class Shell extends StatelessWidget {
                       onTap: () => context.go(Routes.settings),
                     ),
                   ),
-                  const Padding(padding: EdgeInsets.all(12), child: SyncLabel()),
+                  const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: SyncLabel(),
+                  ),
                 ],
               ),
             ),
