@@ -44,7 +44,8 @@ class SyncState {
   int get hashCode => Object.hash(label, kind);
 }
 
-String _ago(Duration d) {
+/// "just now", "5m ago", "2h ago" or "3d ago".
+String timeAgo(Duration d) {
   if (d.inSeconds < 60) return 'just now';
   if (d.inMinutes < 60) return '${d.inMinutes}m ago';
   if (d.inHours < 24) return '${d.inHours}h ago';
@@ -70,7 +71,7 @@ SyncState deriveSyncState(SyncInputs s, DateTime now) {
   final last = s.lastSyncedAt;
   if (last != null)
     return SyncState(
-      'Synced ${_ago(now.difference(last))} · ${s.pending} pending',
+      'Synced ${timeAgo(now.difference(last))} · ${s.pending} pending',
       TgSyncKind.synced,
     );
   return const SyncState('Not synced yet', TgSyncKind.notSynced);

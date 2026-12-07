@@ -401,7 +401,7 @@ class _TodayScreenState extends State<TodayScreen> {
                 TgPageProps(
                   title: _title(day, today),
                   header: const PhoneSyncLabel(),
-                  maxWidth: phone ? null : 680,
+                  maxWidth: pageWidth(context),
                   navigation: [
                     TgButton(
                       TgButtonProps(
@@ -452,12 +452,7 @@ class _TodayScreenState extends State<TodayScreen> {
                         ),
                       ),
                   ],
-                  body: phone
-                      ? body
-                      : Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-                          child: TgPanel(TgPanelProps(child: body)),
-                        ),
+                  body: pageBody(context, body),
                 ),
               );
             },

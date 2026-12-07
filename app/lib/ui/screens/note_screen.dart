@@ -289,7 +289,6 @@ class _NoteScreenState extends State<NoteScreen> {
                 final tasks = {
                   for (final t in tasksSnap.data ?? const <TaskRow>[]) t.id: t,
                 };
-                final phone = isPhone(context);
                 final body = ListView(
                   children: [
                     if (_error != null)
@@ -342,7 +341,7 @@ class _NoteScreenState extends State<NoteScreen> {
                   TgPageProps(
                     title: note.title,
                     header: const PhoneSyncLabel(),
-                    maxWidth: phone ? null : 680,
+                    maxWidth: pageWidth(context),
                     navigation: [
                       StreamBuilder<List<ListRow>>(
                         stream: s.lists.watchLists(),
@@ -369,12 +368,7 @@ class _NoteScreenState extends State<NoteScreen> {
                           ),
                         ),
                     ],
-                    body: phone
-                        ? body
-                        : Padding(
-                            padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-                            child: TgPanel(TgPanelProps(child: body)),
-                          ),
+                    body: pageBody(context, body),
                   ),
                 );
               },

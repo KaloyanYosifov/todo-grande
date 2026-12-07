@@ -75,8 +75,8 @@ void main() {
     (tester) async {
       final h = await seeded();
       await h.pump(tester, location: '/notes/n1');
-      expect(find.text('Buy tickets'), findsOneWidget);
-      expect(find.text('Fri 11 Dec · Maria'), findsOneWidget);
+      expect(find.textContaining('Buy tickets'), findsOneWidget);
+      expect(find.textContaining('Fri 11 Dec · Maria'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('Done: Buy tickets'));
       await tester.pumpAndSettle();
       expect(h.tasks.rows.single.doneAt, isNotNull);
@@ -209,7 +209,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Cancel edit'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('note-editor')), findsNothing);
-    expect(find.text('Buy tickets'), findsOneWidget);
+    expect(find.textContaining('Buy tickets'), findsOneWidget);
     expect(h.notes.saves, isEmpty);
   });
 

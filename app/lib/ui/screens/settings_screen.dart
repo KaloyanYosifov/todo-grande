@@ -314,18 +314,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ],
     );
-    final phone = isPhone(context);
     return TgPage(
       TgPageProps(
         title: 'Settings',
         header: const PhoneSyncLabel(),
-        maxWidth: phone ? null : 680,
-        body: phone
-            ? body
-            : Padding(
-                padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-                child: TgPanel(TgPanelProps(child: body)),
-              ),
+        maxWidth: pageWidth(context),
+        body: pageBody(context, body),
       ),
     );
   }

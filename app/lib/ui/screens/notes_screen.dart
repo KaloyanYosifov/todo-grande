@@ -93,7 +93,7 @@ class _NotesScreenState extends State<NotesScreen> {
             ),
           ),
         ],
-        maxWidth: isPhone(context) ? null : 680,
+        maxWidth: pageWidth(context),
         body: StreamBuilder<List<NoteRow>>(
           stream: _notes,
           builder: (context, snap) {
@@ -116,11 +116,7 @@ class _NotesScreenState extends State<NotesScreen> {
                   ),
               ],
             );
-            if (isPhone(context)) return list;
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
-              child: TgPanel(TgPanelProps(child: list)),
-            );
+            return pageBody(context, list);
           },
         ),
       ),

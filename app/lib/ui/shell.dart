@@ -15,6 +15,53 @@ const phoneMaxWidth = 840.0;
 bool isPhone(BuildContext context) =>
     MediaQuery.sizeOf(context).width < phoneMaxWidth;
 
+/// The width of the content column on a wide screen; a phone uses the full
+/// width.
+double? pageWidth(BuildContext context) => isPhone(context) ? null : 680;
+
+/// The body of a screen: a card on a wide screen, the bare body on a phone.
+Widget pageBody(BuildContext context, Widget body) => isPhone(context)
+    ? body
+    : Padding(
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+        child: TgPanel(TgPanelProps(child: body)),
+      );
+
+/// The Google sync line under the app sync label in the side bar.
+class GoogleSyncLabel extends StatelessWidget {
+  const GoogleSyncLabel({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    return StreamBuilder<GoogleStatusRow?>(
+      stream: s.settings.watchGoogleStatus(),
+      builder: (context, snap) {
+        final status = snap.data;
+        final last = DateTime.tryParse(status?.lastSyncedAt ?? '')?.toLocal();
+        return switch (status?.status) {
+          'ok' => TgSyncLabel(
+            TgSyncLabelProps(
+              text: last == null
+                  ? 'Google connected'
+                  : 'Google synced ${timeAgo(s.now().difference(last))}',
+              kind: TgSyncKind.synced,
+            ),
+          ),
+          'revoked' => TgSyncLabel(
+            TgSyncLabelProps(
+              text: 'Google access revoked',
+              kind: TgSyncKind.error,
+              onTap: () => context.go(Routes.settings),
+            ),
+          ),
+          _ => const SizedBox.shrink(),
+        };
+      },
+    );
+  }
+}
+
 /// The sync label from the app services.
 class SyncLabel extends StatelessWidget {
   const SyncLabel({super.key});
@@ -236,8 +283,12 @@ class Shell extends StatelessWidget {
                     ],
                     footer: [
                       const Padding(
-                        padding: EdgeInsets.fromLTRB(20, 4, 12, 14),
+                        padding: EdgeInsets.fromLTRB(20, 4, 12, 4),
                         child: SyncLabel(),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(20, 0, 12, 14),
+                        child: GoogleSyncLabel(),
                       ),
                     ],
                   ),

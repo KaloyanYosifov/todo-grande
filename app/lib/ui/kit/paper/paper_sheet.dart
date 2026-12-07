@@ -53,7 +53,19 @@ Widget paperSheet(BuildContext context, TgSheetProps p) {
                   ),
                 ),
               ),
-              ?p.headerAction,
+              if (p.headerAction != null)
+                TextButtonTheme(
+                  data: TextButtonThemeData(
+                    style: TextButton.styleFrom(
+                      foregroundColor: c.primary,
+                      textStyle: const TextStyle(
+                        fontWeight: KWeight.bold,
+                        letterSpacing: 1,
+                      ),
+                    ),
+                  ),
+                  child: p.headerAction!,
+                ),
             ],
           ),
         ),

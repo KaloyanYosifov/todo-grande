@@ -8,45 +8,55 @@ Widget paperItemRow(BuildContext context, TgItemRowProps p) {
   final trailingColor = p.trailingTone == TgTone.neutral
       ? c.text
       : paperToneColor(c, p.trailingTone);
+  final titleStyle = TextStyle(
+    fontSize: p.inline ? KTextSize.md + 1 : KTextSize.lg,
+    color: p.done ? c.textMuted : c.text,
+    decoration: p.done ? TextDecoration.lineThrough : null,
+  );
+  final subtitleStyle = TextStyle(fontSize: KTextSize.xs, color: c.textMuted);
+  final Widget text = p.inline
+      ? Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: p.title, style: titleStyle),
+              if (p.subtitle != null)
+                TextSpan(
+                  text: '   ${p.subtitle}',
+                  style: subtitleStyle.copyWith(fontSize: KTextSize.sm),
+                ),
+            ],
+          ),
+        )
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(p.title, overflow: TextOverflow.ellipsis, style: titleStyle),
+            if (p.subtitle != null)
+              Text(
+                p.subtitle!,
+                overflow: TextOverflow.ellipsis,
+                style: subtitleStyle,
+              ),
+          ],
+        );
   final row = Container(
     decoration: BoxDecoration(
       color: p.selected ? c.hover : null,
-      border: Border(bottom: BorderSide(color: c.border)),
+      border: p.inline ? null : Border(bottom: BorderSide(color: c.border)),
     ),
-    padding: const EdgeInsets.symmetric(
-      horizontal: KSpace.s4,
-      vertical: KSpace.s2 + 2,
+    padding: EdgeInsets.symmetric(
+      horizontal: p.inline ? 0 : KSpace.s4,
+      vertical: p.inline ? 0 : KSpace.s2 + 2,
     ),
-    constraints: const BoxConstraints(minHeight: KSpace.s8),
+    constraints: BoxConstraints(minHeight: p.inline ? 40 : KSpace.s8),
     child: Row(
       children: [
         if (p.leading != null) ...[
           p.leading!,
           const SizedBox(width: KSpace.s3),
         ],
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                p.title,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: KTextSize.lg,
-                  color: p.done ? c.textMuted : c.text,
-                  decoration: p.done ? TextDecoration.lineThrough : null,
-                ),
-              ),
-              if (p.subtitle != null)
-                Text(
-                  p.subtitle!,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: KTextSize.xs, color: c.textMuted),
-                ),
-            ],
-          ),
-        ),
+        Expanded(child: text),
         if (p.trailing != null) ...[
           const SizedBox(width: KSpace.s2),
           Text(

@@ -64,41 +64,45 @@ class SyncProblemsScreen extends StatelessWidget {
       TgPageProps(
         title: 'Sync problems',
         header: const PhoneSyncLabel(),
+        maxWidth: pageWidth(context),
         body: StreamBuilder<List<UploadProblem>>(
           stream: s.problems.watch(),
           builder: (context, snap) {
             final problems = snap.data ?? const <UploadProblem>[];
             if (problems.isEmpty)
               return const TgEmpty(TgEmptyProps(message: 'No sync problems'));
-            return ListView(
-              children: [
-                for (final p in problems)
-                  TgItemRow(
-                    TgItemRowProps(
-                      title: _rowTitle(p),
-                      subtitle:
-                          '${_tableName(p.tableName)} · ${problemText(p)}',
-                      actions: [
-                        TgButton(
-                          TgButtonProps(
-                            label: 'Edit and retry',
-                            semanticsLabel: 'Edit and retry ${_rowTitle(p)}',
-                            variant: TgButtonVariant.secondary,
-                            onPressed: () => _retry(context, p),
+            return pageBody(
+              context,
+              ListView(
+                children: [
+                  for (final p in problems)
+                    TgItemRow(
+                      TgItemRowProps(
+                        title: _rowTitle(p),
+                        subtitle:
+                            '${_tableName(p.tableName)} · ${problemText(p)}',
+                        actions: [
+                          TgButton(
+                            TgButtonProps(
+                              label: 'Edit and retry',
+                              semanticsLabel: 'Edit and retry ${_rowTitle(p)}',
+                              variant: TgButtonVariant.secondary,
+                              onPressed: () => _retry(context, p),
+                            ),
                           ),
-                        ),
-                        TgButton(
-                          TgButtonProps(
-                            label: 'Discard',
-                            semanticsLabel: 'Discard ${_rowTitle(p)}',
-                            variant: TgButtonVariant.text,
-                            onPressed: () => s.problems.remove(p.id),
+                          TgButton(
+                            TgButtonProps(
+                              label: 'Discard',
+                              semanticsLabel: 'Discard ${_rowTitle(p)}',
+                              variant: TgButtonVariant.text,
+                              onPressed: () => s.problems.remove(p.id),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             );
           },
         ),

@@ -37,6 +37,7 @@ class NoteView extends StatelessWidget {
         title: t.title,
         subtitle: details.isEmpty ? null : details.join(' · '),
         done: t.doneAt != null,
+        inline: true,
         leading: TgCheckbox(
           TgCheckboxProps(
             value: t.doneAt != null,
@@ -65,7 +66,7 @@ class NoteView extends StatelessWidget {
       );
     }
     final link = TextStyle(
-      color: theme.colorScheme.primary,
+      color: theme.colorScheme.tertiary,
       decoration: TextDecoration.underline,
     );
     return Wrap(

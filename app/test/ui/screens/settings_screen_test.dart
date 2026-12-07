@@ -48,6 +48,8 @@ void main() {
       await h.pump(tester, location: '/settings');
       expect(find.text('Connected · synced 09:55'), findsOneWidget);
       expect(find.text('Todo Grande (made by the app)'), findsOneWidget);
+      // The side bar shows the Google sync under the app sync.
+      expect(find.text('Google synced 5m ago'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('Show Work'));
       await tester.pumpAndSettle();
       expect(h.calendar.shown, [('c1', false)]);

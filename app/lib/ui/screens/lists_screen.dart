@@ -275,72 +275,80 @@ class _ListsScreenState extends State<ListsScreen> {
               ),
             ),
         ],
+        maxWidth: pageWidth(context),
         body: StreamBuilder<List<ListRow>>(
           stream: _lists,
-          builder: (context, snap) => ListView(
-            children: [
-              if (_error != null)
-                TgAlert(TgAlertProps(message: _error!, tone: TgTone.danger)),
-              Padding(
-                padding: const EdgeInsets.all(14),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TgTextField(
-                        TgTextFieldProps(label: 'New list', controller: _name),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    SizedBox(
-                      width: _actionWidth,
-                      child: TgButton(
-                        TgButtonProps(
-                          label: 'Create',
-                          semanticsLabel: 'Create list',
-                          onPressed: () async {
-                            final name = _name.text.trim();
-                            if (name.isEmpty) return;
-                            await s.lists.create(name);
-                            _name.clear();
-                          },
+          builder: (context, snap) => pageBody(
+            context,
+            ListView(
+              children: [
+                if (_error != null)
+                  TgAlert(TgAlertProps(message: _error!, tone: TgTone.danger)),
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TgTextField(
+                          TgTextFieldProps(
+                            label: 'New list',
+                            controller: _name,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        width: _actionWidth,
+                        child: TgButton(
+                          TgButtonProps(
+                            label: 'Create',
+                            semanticsLabel: 'Create list',
+                            onPressed: () async {
+                              final name = _name.text.trim();
+                              if (name.isEmpty) return;
+                              await s.lists.create(name);
+                              _name.clear();
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TgTextField(
-                        TgTextFieldProps(
-                          label: 'Invite code',
-                          controller: _code,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TgTextField(
+                          TgTextFieldProps(
+                            label: 'Invite code',
+                            controller: _code,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    SizedBox(
-                      width: _actionWidth,
-                      child: TgButton(
-                        TgButtonProps(
-                          label: 'Join',
-                          semanticsLabel: 'Join a list',
-                          variant: TgButtonVariant.secondary,
-                          onPressed: () => _api(() async {
-                            await s.listsApi.join(_code.text.trim());
-                            _code.clear();
-                          }, message: joinErrorText),
+                      const SizedBox(width: 8),
+                      SizedBox(
+                        width: _actionWidth,
+                        child: TgButton(
+                          TgButtonProps(
+                            label: 'Join',
+                            semanticsLabel: 'Join a list',
+                            variant: TgButtonVariant.secondary,
+                            onPressed: () => _api(() async {
+                              await s.listsApi.join(_code.text.trim());
+                              _code.clear();
+                            }, message: joinErrorText),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              for (final list in snap.data ?? const <ListRow>[]) _list(s, list),
-            ],
+                for (final list in snap.data ?? const <ListRow>[])
+                  _list(s, list),
+              ],
+            ),
           ),
         ),
       ),

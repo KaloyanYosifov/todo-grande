@@ -165,10 +165,15 @@ class TgItemRowProps {
     this.done = false,
     this.selected = false,
     this.actions = const [],
+    this.inline = false,
   });
 
   final String title;
   final String? subtitle;
+
+  /// An inline row has no line under it and shows the subtitle after the
+  /// title, for example a task line in a note.
+  final bool inline;
   final String? trailing;
 
   /// The color of the trailing text, for example danger for an overdue date.

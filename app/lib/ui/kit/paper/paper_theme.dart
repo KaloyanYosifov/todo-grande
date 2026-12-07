@@ -22,6 +22,9 @@ ThemeData _build(KColors c, Brightness brightness) {
     onPrimary: c.primaryText,
     secondary: c.primary,
     onSecondary: c.primaryText,
+    // The color of the links in a note.
+    tertiary: c.info,
+    onTertiary: c.knob,
     error: c.danger,
     onError: c.knob,
     surface: c.surface,

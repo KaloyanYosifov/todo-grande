@@ -181,7 +181,7 @@ class _PaperNavTile extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 5),
                       decoration: BoxDecoration(
-                        color: c.control,
+                        color: c.hover,
                         borderRadius: BorderRadius.circular(KRadius.sm),
                       ),
                       child: Text(
