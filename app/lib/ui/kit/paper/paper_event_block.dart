@@ -9,7 +9,7 @@ Widget paperEventBlock(BuildContext context, TgEventBlockProps p) {
   final block = Container(
     clipBehavior: Clip.hardEdge,
     decoration: BoxDecoration(
-      color: Color.alphaBlend(color.withValues(alpha: 0.14), c.surfaceRaised),
+      color: paperCalendarFill(c, p.colorKey),
       borderRadius: BorderRadius.circular(KRadius.sm),
     ),
     child: Row(
@@ -18,57 +18,56 @@ Widget paperEventBlock(BuildContext context, TgEventBlockProps p) {
         Container(width: 3, color: color),
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: KSpace.s1,
-              vertical: 2,
-            ),
+            padding: const EdgeInsets.fromLTRB(6, 2, KSpace.s1, 2),
             // A block too short for two lines puts the subtitle after the title.
             child: LayoutBuilder(
               builder: (context, box) {
                 final titleStyle = TextStyle(
                   fontSize: KTextSize.xs,
+                  height: 1.25,
                   color: c.text,
-                  fontWeight: KWeight.medium,
+                  fontWeight: KWeight.bold,
                   decoration: p.done ? TextDecoration.lineThrough : null,
                 );
-                final subtitleStyle = TextStyle(
+                final lineStyle = TextStyle(
                   fontSize: KTextSize.xs,
-                  color: c.textMuted,
+                  height: 1.25,
+                  color: c.text,
+                );
+                final title = TextSpan(
+                  children: [
+                    if (p.task) paperTaskMark(p.done, c.text),
+                    TextSpan(text: p.title, style: titleStyle),
+                  ],
                 );
                 if (box.maxHeight < 30) {
                   return Text.rich(
                     TextSpan(
                       children: [
-                        TextSpan(text: p.title, style: titleStyle),
+                        title,
                         if (p.subtitle != null)
-                          TextSpan(
-                            text: '  ${p.subtitle}',
-                            style: subtitleStyle,
-                          ),
+                          TextSpan(text: '  ${p.subtitle}', style: lineStyle),
                       ],
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   );
                 }
+                Widget line(InlineSpan text) => Flexible(
+                  child: Text.rich(
+                    text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                );
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Flexible(
-                      child: Text(
-                        p.title,
-                        overflow: TextOverflow.ellipsis,
-                        style: titleStyle,
-                      ),
-                    ),
+                    line(title),
                     if (p.subtitle != null)
-                      Flexible(
-                        child: Text(
-                          p.subtitle!,
-                          overflow: TextOverflow.ellipsis,
-                          style: subtitleStyle,
-                        ),
-                      ),
+                      line(TextSpan(text: p.subtitle, style: lineStyle)),
+                    if (p.detail != null)
+                      line(TextSpan(text: p.detail, style: lineStyle)),
                   ],
                 );
               },

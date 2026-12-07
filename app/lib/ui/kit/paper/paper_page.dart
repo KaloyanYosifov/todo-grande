@@ -33,17 +33,27 @@ Widget paperPage(BuildContext context, TgPageProps p) {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Semantics(
-                        header: true,
-                        child: Text(
-                          p.title,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: KTextSize.xl,
-                            fontWeight: KWeight.medium,
-                            color: c.text,
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                p.title,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: KTextSize.xl,
+                                  fontWeight: KWeight.medium,
+                                  color: c.text,
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
+                          for (final n in p.navigation) ...[
+                            const SizedBox(width: KSpace.s2),
+                            n,
+                          ],
+                        ],
                       ),
                     ),
                     ...p.actions,

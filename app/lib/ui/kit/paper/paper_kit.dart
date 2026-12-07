@@ -5,6 +5,7 @@ import '../tg_kit.dart';
 import 'paper_alert.dart';
 import 'paper_badge.dart';
 import 'paper_button.dart';
+import 'paper_calendar_toggle.dart';
 import 'paper_checkbox.dart';
 import 'paper_day_cell.dart';
 import 'paper_empty.dart';
@@ -15,12 +16,14 @@ import 'paper_group.dart';
 import 'paper_item_row.dart';
 import 'paper_nav_bar.dart';
 import 'paper_page.dart';
+import 'paper_panel.dart';
 import 'paper_sheet.dart';
 import 'paper_side_bar.dart';
 import 'paper_summary_board.dart';
 import 'paper_switch.dart';
 import 'paper_sync_label.dart';
 import 'paper_tabs.dart';
+import 'paper_week_strip.dart';
 import 'paper_text_field.dart';
 
 /// The paper look of the money tracker: paper texture, 1 px lines, a
@@ -100,4 +103,15 @@ class PaperKit extends TgKit {
   @override
   Widget dayCell(BuildContext context, TgDayCellProps p) =>
       paperDayCell(context, p);
+
+  @override
+  Widget panel(BuildContext context, TgPanelProps p) => paperPanel(context, p);
+
+  @override
+  Widget weekStrip(BuildContext context, TgWeekStripProps p) =>
+      paperWeekStrip(context, p);
+
+  @override
+  Widget calendarToggle(BuildContext context, TgCalendarToggleProps p) =>
+      paperCalendarToggle(context, p);
 }

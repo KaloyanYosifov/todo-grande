@@ -84,25 +84,34 @@ class _CalendarScreenState extends State<CalendarScreen> {
         CalendarViewKind.month => DateTime(anchor.year, anchor.month + by, 1),
       };
 
-  String _title(CalendarViewKind view, DateTime anchor, int weekStart) {
+  /// The day view names the day. The week and month views name the month;
+  /// a week across two months names both.
+  String _title(
+    CalendarViewKind view,
+    DateTime anchor,
+    int weekStart, {
+    required bool phone,
+  }) {
+    const names = [
+      'January', 'February', 'March', 'April', 'May', 'June', //
+      'July', 'August', 'September', 'October', 'November', 'December',
+    ];
     switch (view) {
       case CalendarViewKind.day:
-        return '${dayName(anchor)} ${anchor.day} ${monthShort(anchor.month)} ${anchor.year}';
+        final day =
+            '${dayName(anchor)} ${anchor.day} ${monthShort(anchor.month)}';
+        return phone ? day : '$day ${anchor.year}';
       case CalendarViewKind.month:
-        const names = [
-          'January', 'February', 'March', 'April', 'May', 'June', //
-          'July', 'August', 'September', 'October', 'November', 'December',
-        ];
         return '${names[anchor.month - 1]} ${anchor.year}';
       case CalendarViewKind.week:
         final a = weekStartDay(anchor, weekStart);
         final b = a.add(const Duration(days: 6));
         if (a.year != b.year) {
-          return '${a.day} ${monthShort(a.month)} ${a.year} – ${b.day} ${monthShort(b.month)} ${b.year}';
+          return '${monthShort(a.month)} ${a.year} – ${monthShort(b.month)} ${b.year}';
         }
         if (a.month != b.month)
-          return '${a.day} ${monthShort(a.month)} – ${b.day} ${monthShort(b.month)} ${b.year}';
-        return '${a.day} – ${b.day} ${monthShort(b.month)} ${b.year}';
+          return '${monthShort(a.month)} – ${monthShort(b.month)} ${b.year}';
+        return '${names[b.month - 1]} ${b.year}';
     }
   }
 
@@ -178,44 +187,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
         ),
       );
 
-  Widget _calendars(AppServices s) => SizedBox(
-    width: 200,
-    child: StreamBuilder<List<CalendarRow>>(
-      stream: s.calendar.watchCalendars(),
-      builder: (context, snap) => ListView(
-        children: [
-          TgGroup(
-            TgGroupProps(
-              title: 'Calendars',
-              children: [
-                if (snap.data?.isEmpty ?? true)
-                  TgItemRow(
-                    TgItemRowProps(
-                      title: 'No Google calendars',
-                      subtitle: 'Connect Google in Settings',
-                      semanticsLabel: 'Connect Google in Settings',
-                      onTap: () => context.go(Routes.settings),
-                    ),
-                  ),
-                for (final c in snap.data ?? const <CalendarRow>[])
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: TgSwitch(
-                      TgSwitchProps(
-                        value: c.shown,
-                        label: 'Show ${c.name}',
-                        onChanged: (v) => s.calendar.setShown(c.id, v),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
@@ -238,10 +209,52 @@ class _CalendarScreenState extends State<CalendarScreen> {
         );
         return TgPage(
           TgPageProps(
-            title: _title(view, anchor, weekStart),
+            title: _title(view, anchor, weekStart, phone: phone),
             header: const PhoneSyncLabel(),
+            navigation: [
+              TgButton(
+                TgButtonProps(
+                  label: '‹',
+                  semanticsLabel: 'Previous',
+                  variant: TgButtonVariant.round,
+                  onPressed: () => _go(view, _step(view, anchor, -1)),
+                ),
+              ),
+              TgButton(
+                TgButtonProps(
+                  label: '›',
+                  semanticsLabel: 'Next',
+                  variant: TgButtonVariant.round,
+                  onPressed: () => _go(view, _step(view, anchor, 1)),
+                ),
+              ),
+              TgButton(
+                TgButtonProps(
+                  label: 'Today',
+                  semanticsLabel: 'Go to today',
+                  variant: TgButtonVariant.secondary,
+                  onPressed: () => _go(view, s.now()),
+                ),
+              ),
+            ],
             actions: [
-              if (!phone)
+              if (phone)
+                TgButton(
+                  TgButtonProps(
+                    label: '+',
+                    semanticsLabel: 'Add task',
+                    variant: TgButtonVariant.round,
+                    onPressed: () => showTaskSheet(
+                      context,
+                      draft: TaskDraft(
+                        listId: '',
+                        title: '',
+                        date: formatDate(anchor),
+                      ),
+                    ),
+                  ),
+                )
+              else
                 TgTabs(
                   TgTabsProps(
                     tabs: const ['Day', 'Week', 'Month'],
@@ -250,30 +263,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     onSelect: (i) => _go(CalendarViewKind.values[i], anchor),
                   ),
                 ),
-              TgButton(
-                TgButtonProps(
-                  label: '‹',
-                  semanticsLabel: 'Previous',
-                  variant: TgButtonVariant.text,
-                  onPressed: () => _go(view, _step(view, anchor, -1)),
-                ),
-              ),
-              TgButton(
-                TgButtonProps(
-                  label: 'Today',
-                  semanticsLabel: 'Go to today',
-                  variant: TgButtonVariant.text,
-                  onPressed: () => _go(view, s.now()),
-                ),
-              ),
-              TgButton(
-                TgButtonProps(
-                  label: '›',
-                  semanticsLabel: 'Next',
-                  variant: TgButtonVariant.text,
-                  onPressed: () => _go(view, _step(view, anchor, 1)),
-                ),
-              ),
             ],
             body: StreamBuilder<CalendarRange>(
               stream: _range,
@@ -303,12 +292,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   ),
                 };
                 if (phone) return body;
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _calendars(s),
-                    Expanded(child: body),
-                  ],
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+                  child: TgPanel(TgPanelProps(child: body)),
                 );
               },
             ),

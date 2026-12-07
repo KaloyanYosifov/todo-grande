@@ -83,4 +83,15 @@ class FakeKit extends TgKit {
   @override
   Widget dayCell(BuildContext context, TgDayCellProps p) =>
       _record('dayCell', p);
+
+  @override
+  Widget panel(BuildContext context, TgPanelProps p) => _record('panel', p);
+
+  @override
+  Widget weekStrip(BuildContext context, TgWeekStripProps p) =>
+      _record('weekStrip', p);
+
+  @override
+  Widget calendarToggle(BuildContext context, TgCalendarToggleProps p) =>
+      _record('calendarToggle', p);
 }

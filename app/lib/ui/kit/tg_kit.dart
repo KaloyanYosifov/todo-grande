@@ -55,4 +55,10 @@ abstract class TgKit {
   Widget eventChip(BuildContext context, TgEventChipProps p);
 
   Widget dayCell(BuildContext context, TgDayCellProps p);
+
+  Widget panel(BuildContext context, TgPanelProps p);
+
+  Widget weekStrip(BuildContext context, TgWeekStripProps p);
+
+  Widget calendarToggle(BuildContext context, TgCalendarToggleProps p);
 }

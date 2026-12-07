@@ -52,6 +52,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('month-view')), findsOneWidget);
     expect(find.bySemanticsLabel('Dentist'), findsOneWidget);
+    expect(find.text('Nov 30'), findsOneWidget);
+    expect(find.text('Jan 1'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Day'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('day-view')), findsOneWidget);
@@ -62,18 +64,18 @@ void main() {
   ) async {
     final h = await seeded();
     await h.pump(tester, location: '/calendar?view=week&date=2026-12-06');
-    expect(find.text('30 Nov – 6 Dec 2026'), findsOneWidget);
+    expect(find.text('Nov – Dec 2026'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Next'));
     await tester.pumpAndSettle();
-    expect(find.text('7 – 13 Dec 2026'), findsOneWidget);
+    expect(find.text('December 2026'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Previous'));
     await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Previous'));
     await tester.pumpAndSettle();
-    expect(find.text('23 – 29 Nov 2026'), findsOneWidget);
+    expect(find.text('November 2026'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Go to today'));
     await tester.pumpAndSettle();
-    expect(find.text('30 Nov – 6 Dec 2026'), findsOneWidget);
+    expect(find.text('Nov – Dec 2026'), findsOneWidget);
   });
 
   testWidgets('a calendar toggle writes calendars.shown', (tester) async {

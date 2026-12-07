@@ -207,3 +207,25 @@ Color paperCalendarColor(KColors c, TgColorKey key) {
   if (hex.length == 6 && value != null) return Color(0xFF000000 | value);
   return c.taskAccent;
 }
+
+/// The fill of a calendar item: the warning tint for a task, else a light
+/// tint of the calendar color.
+Color paperCalendarFill(KColors c, TgColorKey key) => key == 'task'
+    ? c.warningBg
+    : Color.alphaBlend(
+        paperCalendarColor(c, key).withValues(alpha: 0.16),
+        c.surface,
+      );
+
+/// The check box mark before the title of a task on the calendar.
+InlineSpan paperTaskMark(bool done, Color color) => WidgetSpan(
+  alignment: PlaceholderAlignment.middle,
+  child: Padding(
+    padding: const EdgeInsets.only(right: 3),
+    child: Icon(
+      done ? Icons.check_box_outlined : Icons.check_box_outline_blank,
+      size: 12,
+      color: color,
+    ),
+  ),
+);

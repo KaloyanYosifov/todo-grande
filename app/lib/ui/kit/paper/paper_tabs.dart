@@ -16,17 +16,18 @@ Widget paperTabs(BuildContext context, TgTabsProps p) {
       child: Container(
         color: i == p.selected ? c.primary : null,
         padding: EdgeInsets.symmetric(
-          horizontal: p.expand ? 0 : KSpace.s3,
-          vertical: KSpace.s1,
+          horizontal: p.expand ? 0 : KSpace.s4,
+          vertical: KSpace.s2,
         ),
         alignment: p.expand ? Alignment.center : null,
         child: Text(
-          p.tabs[i],
+          p.tabs[i].toUpperCase(),
           maxLines: 1,
           overflow: TextOverflow.clip,
           style: TextStyle(
             fontSize: KTextSize.sm,
-            color: i == p.selected ? c.primaryText : c.text,
+            letterSpacing: 1.5,
+            color: i == p.selected ? c.primaryText : c.textMuted,
           ),
         ),
       ),
@@ -37,9 +38,10 @@ Widget paperTabs(BuildContext context, TgTabsProps p) {
     label: p.label,
     child: Container(
       decoration: BoxDecoration(
-        border: Border.all(color: c.border),
+        border: Border.all(color: c.primary),
         borderRadius: BorderRadius.circular(KRadius.sm),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Row(
         mainAxisSize: p.expand ? MainAxisSize.max : MainAxisSize.min,
         children: [

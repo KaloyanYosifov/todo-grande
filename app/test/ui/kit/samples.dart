@@ -76,6 +76,21 @@ List<Sample> samples() {
     moreCount: 2,
     onTap: () {},
   );
+  const panel = TgPanelProps(child: SizedBox());
+  final strip = TgWeekStripProps(
+    letters: const ['M', 'T'],
+    days: const ['7', '8'],
+    semanticsLabels: const ['Mon 7', 'Tue 8'],
+    selected: 0,
+    onSelect: (_) {},
+  );
+  final toggle2 = TgCalendarToggleProps(
+    name: 'Work',
+    colorKey: 'work',
+    value: true,
+    onChanged: (_) {},
+    semanticsLabel: 'Show Work',
+  );
   return [
     s('button', button, TgButton(button)),
     s('textField', textField, TgTextField(textField)),
@@ -97,5 +112,8 @@ List<Sample> samples() {
     s('eventBlock', block, TgEventBlock(block)),
     s('eventChip', chip, TgEventChip(chip)),
     s('dayCell', dayCell, TgDayCell(dayCell)),
+    s('panel', panel, const TgPanel(panel)),
+    s('weekStrip', strip, TgWeekStrip(strip)),
+    s('calendarToggle', toggle2, TgCalendarToggle(toggle2)),
   ];
 }

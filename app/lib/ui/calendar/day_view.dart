@@ -46,15 +46,11 @@ class DayView extends StatelessWidget {
         if (showWeekStrip)
           Padding(
             key: const ValueKey('week-strip'),
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 4),
-            child: TgTabs(
-              TgTabsProps(
-                label: 'Week',
-                expand: true,
-                tabs: [
-                  for (final d in days)
-                    '${dayName(d).substring(0, 1)} ${d.day}',
-                ],
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: TgWeekStrip(
+              TgWeekStripProps(
+                letters: [for (final d in days) dayName(d).substring(0, 1)],
+                days: [for (final d in days) '${d.day}'],
                 semanticsLabels: [
                   for (final d in days) '${dayName(d)} ${d.day}',
                 ],
@@ -64,7 +60,12 @@ class DayView extends StatelessWidget {
             ),
           ),
         Expanded(
-          child: TimeGrid(days: [day], range: dayRange, callbacks: callbacks),
+          child: TimeGrid(
+            days: [day],
+            range: dayRange,
+            callbacks: callbacks,
+            showHeader: !showWeekStrip,
+          ),
         ),
       ],
     );

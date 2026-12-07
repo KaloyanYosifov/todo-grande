@@ -85,6 +85,43 @@ class Shell extends StatelessWidget {
     if (phone) _settings(context),
   ];
 
+  /// The Google calendars to show or hide, on the calendar screen.
+  Widget _calendars(BuildContext context, AppServices services) =>
+      StreamBuilder<List<CalendarRow>>(
+        stream: services.calendar.watchCalendars(),
+        builder: (context, snap) {
+          final calendars = snap.data ?? const <CalendarRow>[];
+          return TgGroup(
+            TgGroupProps(
+              title: 'Calendars',
+              children: [
+                if (calendars.isEmpty)
+                  TgItemRow(
+                    TgItemRowProps(
+                      title: 'No Google calendars',
+                      subtitle: 'Connect Google in Settings',
+                      semanticsLabel: 'Connect Google in Settings',
+                      onTap: () => context.go(Routes.settings),
+                    ),
+                  ),
+                for (final c in calendars)
+                  TgCalendarToggle(
+                    TgCalendarToggleProps(
+                      name: c.name,
+                      colorKey: c.isAppCalendar
+                          ? 'task'
+                          : c.color ?? 'personal',
+                      value: c.shown,
+                      semanticsLabel: 'Show ${c.name}',
+                      onChanged: (v) => services.calendar.setShown(c.id, v),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      );
+
   @override
   Widget build(BuildContext context) {
     if (isPhone(context)) {
@@ -110,22 +147,25 @@ class Shell extends StatelessWidget {
                 title: 'Todo Grande',
                 items: _items(context, phone: false),
                 sections: [
-                  TgGroup(
-                    TgGroupProps(
-                      title: 'Lists',
-                      children: [
-                        for (final l in snap.data ?? const <ListRow>[])
-                          TgItemRow(
-                            TgItemRowProps(
-                              title: l.name,
-                              semanticsLabel: l.name,
-                              selected: location.startsWith(Routes.lists),
-                              onTap: () => context.go(Routes.lists),
+                  if (location.startsWith(Routes.calendar))
+                    _calendars(context, services)
+                  else
+                    TgGroup(
+                      TgGroupProps(
+                        title: 'Lists',
+                        children: [
+                          for (final l in snap.data ?? const <ListRow>[])
+                            TgItemRow(
+                              TgItemRowProps(
+                                title: l.name,
+                                semanticsLabel: l.name,
+                                selected: location.startsWith(Routes.lists),
+                                onTap: () => context.go(Routes.lists),
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
                 ],
                 actions: [
                   TgButton(
@@ -136,14 +176,15 @@ class Shell extends StatelessWidget {
                       onPressed: () => showTaskSheet(context),
                     ),
                   ),
-                  TgButton(
-                    TgButtonProps(
-                      label: '+ Note',
-                      semanticsLabel: '+ Note',
-                      variant: TgButtonVariant.secondary,
-                      onPressed: () => context.go('${Routes.notes}?new=1'),
+                  if (!location.startsWith(Routes.calendar))
+                    TgButton(
+                      TgButtonProps(
+                        label: '+ Note',
+                        semanticsLabel: '+ Note',
+                        variant: TgButtonVariant.secondary,
+                        onPressed: () => context.go('${Routes.notes}?new=1'),
+                      ),
                     ),
-                  ),
                 ],
                 footerItems: [_settings(context)],
                 footer: [

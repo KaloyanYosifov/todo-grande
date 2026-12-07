@@ -22,3 +22,6 @@ export 'tg_page.dart';
 export 'tg_event_block.dart';
 export 'tg_event_chip.dart';
 export 'tg_day_cell.dart';
+export 'tg_panel.dart';
+export 'tg_week_strip.dart';
+export 'tg_calendar_toggle.dart';

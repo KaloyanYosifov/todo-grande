@@ -17,19 +17,33 @@ Widget paperEventChip(BuildContext context, TgEventChipProps p) {
         cursor: p.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
         child: Container(
           margin: const EdgeInsets.only(bottom: 2),
-          padding: const EdgeInsets.symmetric(horizontal: KSpace.s1),
+          clipBehavior: Clip.hardEdge,
           decoration: BoxDecoration(
-            color: Color.alphaBlend(
-              color.withValues(alpha: 0.14),
-              c.surfaceRaised,
-            ),
-            border: Border(left: BorderSide(color: color, width: 3)),
+            color: paperCalendarFill(c, p.colorKey),
+            borderRadius: BorderRadius.circular(KRadius.sm),
           ),
-          child: Text(
-            p.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: KTextSize.xs, color: c.text),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(6, 2, 6, 2),
+            decoration: BoxDecoration(
+              border: Border(left: BorderSide(color: color, width: 3)),
+            ),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  if (p.time != null) TextSpan(text: '${p.time} '),
+                  if (p.task) paperTaskMark(p.done, c.text),
+                  TextSpan(
+                    text: p.title,
+                    style: TextStyle(
+                      decoration: p.done ? TextDecoration.lineThrough : null,
+                    ),
+                  ),
+                ],
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: KTextSize.xs, color: c.text),
+            ),
           ),
         ),
       ),

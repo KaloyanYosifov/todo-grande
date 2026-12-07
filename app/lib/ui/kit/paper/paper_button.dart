@@ -32,6 +32,24 @@ Widget paperButton(BuildContext context, TgButtonProps p) {
       onPressed: p.onPressed,
       child: child,
     ),
+    TgButtonVariant.round => Material(
+      color: c.surfaceRaised,
+      shape: CircleBorder(side: BorderSide(color: c.border)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: p.onPressed,
+        child: SizedBox(
+          width: 32,
+          height: 32,
+          child: Center(
+            child: Text(
+              p.label,
+              style: TextStyle(fontSize: KTextSize.lg, color: c.text),
+            ),
+          ),
+        ),
+      ),
+    ),
   };
   final label = p.semanticsLabel;
   if (label == null) return button;

@@ -6,7 +6,10 @@ import '../components/components.dart';
 import 'layout.dart';
 
 const hourHeight = 44.0;
-const _labelWidth = 44.0;
+const _labelWidth = 52.0;
+
+/// The space above 00:00, so that the first hour label fits.
+const _gridTop = 8.0;
 const _dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 String dayName(DateTime d) => _dayNames[d.weekday - 1];
@@ -40,9 +43,13 @@ class TimeGrid extends StatefulWidget {
     required this.days,
     required this.range,
     required this.callbacks,
+    this.showHeader = true,
   });
 
   final List<DateTime> days;
+
+  /// Shows the day names and numbers above the grid.
+  final bool showHeader;
   final CalendarRange range;
   final CalendarCallbacks callbacks;
 
@@ -75,11 +82,13 @@ class _TimeGridState extends State<TimeGrid> {
           Expanded(
             flex: s.last - s.first + 1,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 1),
+              padding: const EdgeInsets.symmetric(horizontal: 3),
               child: TgEventChip(
                 TgEventChipProps(
                   title: s.item.title,
                   colorKey: s.item.colorKey,
+                  task: s.item.kind == CalendarItemKind.task,
+                  done: s.item.done,
                   onTap: () => widget.callbacks.onTap(s.item),
                 ),
               ),
@@ -91,7 +100,6 @@ class _TimeGridState extends State<TimeGrid> {
       if (next <= count) children.add(Spacer(flex: count - next + 1));
       rows.add(Row(children: children));
     }
-    if (rows.isEmpty) return const SizedBox.shrink();
     final line = BorderSide(color: Theme.of(context).dividerColor);
     return DecoratedBox(
       decoration: BoxDecoration(border: Border(bottom: line)),
@@ -101,7 +109,17 @@ class _TimeGridState extends State<TimeGrid> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(width: _labelWidth),
+                SizedBox(
+                  width: _labelWidth,
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Text(
+                      'all day',
+                      textAlign: TextAlign.right,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ),
                 for (var i = 0; i < count; i++)
                   Expanded(
                     child: DecoratedBox(
@@ -111,11 +129,48 @@ class _TimeGridState extends State<TimeGrid> {
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.only(left: _labelWidth),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(_labelWidth, 3, 0, 1),
+            constraints: const BoxConstraints(minHeight: 26),
             child: Column(children: rows),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _header(DateTime today) {
+    final theme = Theme.of(context);
+    final line = BorderSide(color: theme.dividerColor);
+    return DecoratedBox(
+      decoration: BoxDecoration(border: Border(bottom: line)),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(width: _labelWidth),
+            for (final d in widget.days)
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  decoration: BoxDecoration(border: Border(left: line)),
+                  child: Column(
+                    children: [
+                      Text(dayName(d), style: theme.textTheme.labelMedium),
+                      Text(
+                        '${d.day}',
+                        style: theme.textTheme.titleLarge?.copyWith(
+                          color: d == today ? theme.colorScheme.primary : null,
+                          fontWeight: d == today ? FontWeight.w700 : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -126,10 +181,14 @@ class _TimeGridState extends State<TimeGrid> {
         title: item.title,
         subtitle: item.allDay
             ? null
-            : '${_hhmm(item.start)} – ${_hhmm(item.end)}',
+            : '${_hhmm(item.start)} to ${_hhmm(item.end)}',
+        detail: widget.callbacks.dashed(item)
+            ? 'moved in Google'
+            : item.calendarName,
         colorKey: item.colorKey,
         dashed: widget.callbacks.dashed(item),
         done: item.done,
+        task: item.kind == CalendarItemKind.task,
         onTap: () => widget.callbacks.onTap(item),
       ),
     );
@@ -212,8 +271,8 @@ class _TimeGridState extends State<TimeGrid> {
                   return Positioned(
                     top: v.top,
                     height: v.height,
-                    left: width * p.column / p.columns + 1,
-                    width: width / p.columns - 2,
+                    left: width * p.column / p.columns + 3,
+                    width: width / p.columns - 6,
                     child: _block(p.item, width),
                   );
                 },
@@ -227,35 +286,16 @@ class _TimeGridState extends State<TimeGrid> {
   @override
   Widget build(BuildContext context) {
     final today = dayOf(widget.callbacks.now);
+    final labelStyle = Theme.of(context).textTheme.bodySmall;
     return Column(
       children: [
-        Row(
-          children: [
-            const SizedBox(width: _labelWidth),
-            for (final d in widget.days)
-              Expanded(
-                child: Center(
-                  child: Text(
-                    '${dayName(d)} ${d.day}',
-                    style: TextStyle(
-                      fontWeight: d == today
-                          ? FontWeight.w700
-                          : FontWeight.w400,
-                      color: d == today
-                          ? Theme.of(context).colorScheme.primary
-                          : null,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+        if (widget.showHeader) _header(today),
         _allDay(),
         Expanded(
           child: SingleChildScrollView(
             controller: _scroll,
             child: SizedBox(
-              height: 24 * hourHeight,
+              height: 24 * hourHeight + _gridTop,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -263,19 +303,28 @@ class _TimeGridState extends State<TimeGrid> {
                     width: _labelWidth,
                     child: Stack(
                       children: [
+                        // Each label sits on the line of its hour.
                         for (var h = 0; h < 24; h++)
                           Positioned(
-                            top: h * hourHeight + 2,
-                            left: 4,
+                            top: _gridTop + h * hourHeight - 7,
+                            left: 0,
+                            right: 8,
                             child: Text(
                               '${h.toString().padLeft(2, '0')}:00',
-                              style: const TextStyle(fontSize: 11),
+                              textAlign: TextAlign.right,
+                              style: labelStyle,
                             ),
                           ),
                       ],
                     ),
                   ),
-                  for (final d in widget.days) Expanded(child: _column(d)),
+                  for (final d in widget.days)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: _gridTop),
+                        child: _column(d),
+                      ),
+                    ),
                 ],
               ),
             ),

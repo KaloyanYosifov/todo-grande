@@ -3,7 +3,8 @@ import 'package:flutter/widgets.dart';
 /// The props of the generic components. A kit builds a component from its
 /// props only, so the props hold everything that a look needs.
 
-enum TgButtonVariant { primary, secondary, text, danger }
+/// A round button holds one short sign, for example ‹, › or +.
+enum TgButtonVariant { primary, secondary, text, danger, round }
 
 enum TgTone { neutral, info, success, warning, danger }
 
@@ -257,12 +258,18 @@ class TgPageProps {
     required this.title,
     required this.body,
     this.actions = const [],
+    this.navigation = const [],
     this.header,
   });
 
   final String title;
   final Widget body;
+
+  /// Shows at the right end of the title row.
   final List<Widget> actions;
+
+  /// Shows right after the title, for example the previous and next buttons.
+  final List<Widget> navigation;
 
   /// Shows under the title, for example the sync label on a phone.
   final Widget? header;
@@ -273,37 +280,56 @@ class TgEventBlockProps {
     required this.title,
     required this.colorKey,
     this.subtitle,
+    this.detail,
     this.onTap,
     this.dashed = false,
     this.done = false,
+    this.task = false,
   });
 
   final String title;
   final String? subtitle;
+
+  /// A third line, for example the calendar name.
+  final String? detail;
   final TgColorKey colorKey;
   final VoidCallback? onTap;
 
   /// A dashed border marks a task that Google moved in the last 24 hours.
   final bool dashed;
   final bool done;
+
+  /// A task shows a check box sign before its title.
+  final bool task;
 }
 
 class TgEventChipProps {
   const TgEventChipProps({
     required this.title,
     required this.colorKey,
+    this.time,
     this.onTap,
+    this.task = false,
+    this.done = false,
   });
 
   final String title;
   final TgColorKey colorKey;
+
+  /// The start time before the title, for a timed item.
+  final String? time;
   final VoidCallback? onTap;
+
+  /// A task shows a check box sign before its title.
+  final bool task;
+  final bool done;
 }
 
 class TgDayCellProps {
   const TgDayCellProps({
     required this.day,
     required this.semanticsLabel,
+    this.label,
     this.isToday = false,
     this.inMonth = true,
     this.chips = const [],
@@ -312,10 +338,56 @@ class TgDayCellProps {
   });
 
   final int day;
+
+  /// Shows instead of the day number, for example "Nov 30".
+  final String? label;
   final String semanticsLabel;
   final bool isToday;
   final bool inMonth;
   final List<Widget> chips;
   final int moreCount;
   final VoidCallback? onTap;
+}
+
+/// A raised card, for example around the calendar grid.
+class TgPanelProps {
+  const TgPanelProps({required this.child});
+
+  final Widget child;
+}
+
+/// The days of one week in a row, for a phone. Each day shows a letter over
+/// its number.
+class TgWeekStripProps {
+  const TgWeekStripProps({
+    required this.letters,
+    required this.days,
+    required this.semanticsLabels,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final List<String> letters;
+  final List<String> days;
+  final List<String> semanticsLabels;
+  final int selected;
+  final ValueChanged<int> onSelect;
+}
+
+/// A calendar that the user can show or hide: a color mark, the name and a
+/// check box.
+class TgCalendarToggleProps {
+  const TgCalendarToggleProps({
+    required this.name,
+    required this.colorKey,
+    required this.value,
+    required this.onChanged,
+    required this.semanticsLabel,
+  });
+
+  final String name;
+  final TgColorKey colorKey;
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final String semanticsLabel;
 }
