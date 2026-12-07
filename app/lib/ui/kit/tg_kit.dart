@@ -61,4 +61,6 @@ abstract class TgKit {
   Widget weekStrip(BuildContext context, TgWeekStripProps p);
 
   Widget calendarToggle(BuildContext context, TgCalendarToggleProps p);
+
+  Widget menuButton(BuildContext context, TgMenuButtonProps p);
 }

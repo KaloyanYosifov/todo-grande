@@ -5,7 +5,14 @@ import 'paper_tokens.dart';
 
 Widget paperButton(BuildContext context, TgButtonProps p) {
   final c = KColors.of(context);
-  final child = Text(p.label, overflow: TextOverflow.ellipsis);
+  final Widget child = p.shortcut == null
+      ? Text(p.label, overflow: TextOverflow.ellipsis)
+      : Row(
+          children: [
+            Expanded(child: Text(p.label, overflow: TextOverflow.ellipsis)),
+            Text(p.shortcut!, style: const TextStyle(fontSize: KTextSize.xs)),
+          ],
+        );
   final icon = p.icon == null ? null : Icon(p.icon, size: KTextSize.lg);
   final Widget button = switch (p.variant) {
     TgButtonVariant.primary =>

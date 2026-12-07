@@ -90,9 +90,11 @@ void main() {
     await open(tester);
     await tapAndSettle(tester, find.bySemanticsLabel('When: Today'));
     // The week starts on Monday, as in the app calendar.
-    final monday = tester.getTopLeft(find.text('M')).dx;
+    Finder inPicker(String text) =>
+        find.descendant(of: find.byType(Dialog), matching: find.text(text));
+    final monday = tester.getTopLeft(inPicker('M')).dx;
     final weekend = [
-      for (var i = 0; i < 2; i++) tester.getTopLeft(find.text('S').at(i)).dx,
+      for (var i = 0; i < 2; i++) tester.getTopLeft(inPicker('S').at(i)).dx,
     ];
     expect(weekend.every((x) => x > monday), isTrue);
     await tapAndSettle(tester, find.text('Tomorrow'));

@@ -20,56 +20,69 @@ Widget paperPage(BuildContext context, TgPageProps p) {
         // The nav bar keeps the bottom inset.
         child: SafeArea(
           bottom: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  KSpace.s4,
-                  KSpace.s4,
-                  KSpace.s4,
-                  KSpace.s2,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Semantics(
-                              header: true,
-                              child: Text(
-                                p.title,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: KTextSize.xl,
-                                  fontWeight: KWeight.medium,
-                                  color: c.text,
+          child: paperMaxWidth(
+            p.maxWidth,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    KSpace.s4,
+                    KSpace.s4,
+                    KSpace.s4,
+                    KSpace.s2,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Semantics(
+                                header: true,
+                                child: Text(
+                                  p.title,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: KTextSize.xl,
+                                    fontWeight: KWeight.medium,
+                                    color: c.text,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                          for (final n in p.navigation) ...[
-                            const SizedBox(width: KSpace.s2),
-                            n,
+                            for (final n in p.navigation) ...[
+                              const SizedBox(width: KSpace.s2),
+                              n,
+                            ],
                           ],
-                        ],
+                        ),
                       ),
-                    ),
-                    ...p.actions,
-                  ],
+                      ...p.actions,
+                    ],
+                  ),
                 ),
-              ),
-              if (p.header != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: KSpace.s4),
-                  child: p.header,
-                ),
-              Expanded(child: p.body),
-            ],
+                if (p.header != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: KSpace.s4),
+                    child: p.header,
+                  ),
+                Expanded(child: p.body),
+              ],
+            ),
           ),
         ),
       ),
     ),
   );
 }
+
+/// Centers [child] in a column of [width], when a width is set.
+Widget paperMaxWidth(double? width, Widget child) => width == null
+    ? child
+    : Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: width),
+          child: child,
+        ),
+      );

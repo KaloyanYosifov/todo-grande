@@ -102,9 +102,10 @@ class TasksRepo {
 
   $TasksTableTable get _t => db.tasksTable;
 
-  /// The open tasks by day, and the tasks done today. See [splitToday].
-  Stream<TodayTasks> watchToday() {
-    final now = _now();
+  /// The open tasks by day, and the tasks done on [day] (default today). See
+  /// [splitToday].
+  Stream<TodayTasks> watchToday({DateTime? day}) {
+    final now = day ?? _now();
     final query = db.select(_t)
       ..where((t) => t.deletedAt.isNull())
       ..orderBy([

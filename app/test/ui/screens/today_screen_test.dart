@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:todo_grande/data/repos/calendar_repo.dart';
 
@@ -36,16 +37,48 @@ void main() {
     final h = await seeded();
     await h.pump(tester);
     expect(find.text('2 of 5 done'), findsOneWidget);
-    expect(find.text('1 overdue'), findsOneWidget);
+    expect(find.text('Overdue'), findsWidgets);
     expect(find.text('11:00 Standup'), findsOneWidget);
+  });
+
+  testWidgets('previous and next show another day, and the date returns', (
+    tester,
+  ) async {
+    final h = await seeded();
+    await h.pump(tester);
+    expect(find.text('Sun 6 Dec'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Previous day'));
+    await tester.pumpAndSettle();
+    expect(find.text('Yesterday'), findsWidgets);
+    // Another day has no overdue rows; it shows what was done on it.
+    expect(find.text('Old bill'), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Go to today'));
+    await tester.pumpAndSettle();
+    expect(find.text('Old bill'), findsOneWidget);
+  });
+
+  testWidgets('the list filter shows the rows of one list', (tester) async {
+    final h = await seeded();
+    h.tasks.rows.add(task('t8', 'Plan trip', list: 'us', date: '2026-12-06'));
+    await h.pump(tester);
+    expect(find.text('Buy milk'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Filter by list'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Us').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Plan trip'), findsOneWidget);
+    expect(find.text('Buy milk'), findsNothing);
+    expect(find.text('Standup'), findsNothing);
   });
 
   testWidgets('rows are grouped as Overdue, Today and Done', (tester) async {
     final h = await seeded();
     await h.pump(tester);
-    final overdue = tester.getTopLeft(find.text('OVERDUE')).dy;
-    final today = tester.getTopLeft(find.text('TODAY')).dy;
-    final done = tester.getTopLeft(find.text('DONE')).dy;
+    Finder group(String title) =>
+        find.descendant(of: find.byType(ListView), matching: find.text(title));
+    final overdue = tester.getTopLeft(group('Overdue').last).dy;
+    final today = tester.getTopLeft(group('Today').last).dy;
+    final done = tester.getTopLeft(group('Done').last).dy;
     expect(overdue < today && today < done, isTrue);
     expect(
       tester.getTopLeft(find.text('Old bill')).dy,
@@ -63,7 +96,7 @@ void main() {
     (tester) async {
       final h = await seeded();
       await h.pump(tester);
-      expect(find.text('read only'), findsOneWidget);
+      expect(find.text('Google · Work · read only'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('Make task: Standup'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(TextField, 'Standup'), findsOneWidget);
@@ -75,7 +108,7 @@ void main() {
     final h = await Harness.create();
     await h.pump(tester);
     await tester.enterText(
-      find.widgetWithText(TextField, 'Quick add'),
+      find.widgetWithText(TextField, 'Add a task'),
       'Pay rent 16.12 #us',
     );
     await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -98,11 +131,12 @@ void main() {
         task('t6', 'Dentist', date: '2026-12-07', time: '15:00'),
         task('t7', 'Fix bike'),
       ]);
-      await h.pump(tester);
-      final upcoming = tester.getTopLeft(find.text('UPCOMING')).dy;
-      final noDate = tester.getTopLeft(find.text('NO DATE')).dy;
+      await h.pump(tester, height: 1600);
+      final upcoming = tester.getTopLeft(find.text('Upcoming')).dy;
+      final noDate = tester.getTopLeft(find.text('No date')).dy;
       expect(
-        tester.getTopLeft(find.text('DONE')).dy < upcoming && upcoming < noDate,
+        tester.getTopLeft(find.text('Done').last).dy < upcoming &&
+            upcoming < noDate,
         isTrue,
       );
       expect(
@@ -111,15 +145,16 @@ void main() {
       );
       expect(find.text('Tomorrow, 15:00'), findsOneWidget);
       expect(tester.getTopLeft(find.text('Fix bike')).dy, greaterThan(noDate));
-      // An overdue row shows its day, not the raw date.
-      expect(find.text('Tue 1 Dec'), findsOneWidget);
+      // An overdue row shows its day, not the raw date, and says it was due.
+      expect(find.text('1 Dec'), findsOneWidget);
+      expect(find.text('Inbox · was due Tue 1 Dec'), findsOneWidget);
     },
   );
 
-  testWidgets('a phone has a + Task button next to quick add', (tester) async {
+  testWidgets('a phone has a + Task button in the header', (tester) async {
     final h = await Harness.create();
     await h.pump(tester, width: 390, height: 844);
-    await tester.tap(find.text('+ Task'));
+    await tester.tap(find.bySemanticsLabel('+ Task'));
     await tester.pumpAndSettle();
     expect(find.text('New task'), findsOneWidget);
     expect(find.bySemanticsLabel('When: Today'), findsOneWidget);
@@ -137,5 +172,21 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Done: Buy milk'));
     await tester.pumpAndSettle();
     expect(h.tasks.rows.firstWhere((r) => r.id == 't2').doneAt, isNotNull);
+  });
+
+  testWidgets('a number key opens a screen, but not in a text field', (
+    tester,
+  ) async {
+    final h = await seeded();
+    await h.pump(tester);
+    await tester.tap(find.widgetWithText(TextField, 'Add a task'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('week-view')), findsNothing);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('week-view')), findsOneWidget);
   });
 }

@@ -12,6 +12,8 @@ import '../../data/repos/tasks_repo.dart';
 import '../../domain/quick_add.dart';
 import '../components/components.dart';
 import '../shell.dart';
+import '../calendar/month_view.dart' show monthShort;
+import '../calendar/week_view.dart' show dayName;
 import '../widgets/when_picker.dart';
 import 'task_sheet.dart';
 
@@ -22,12 +24,16 @@ String? _clock(String? time) =>
 String hhmm(DateTime d) =>
     '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
-/// Today: a summary, quick add, and the overdue, today and done rows.
+/// Today: a summary, quick add, and the overdue, today and done rows. With a
+/// [date], it shows the tasks and the events of that day.
 class TodayScreen extends StatefulWidget {
-  const TodayScreen({super.key, this.openTaskId});
+  const TodayScreen({super.key, this.openTaskId, this.date});
 
   /// A task to open in the sheet, from the route `/task/:id`.
   final String? openTaskId;
+
+  /// The day to show as YYYY-MM-DD. Null is today.
+  final String? date;
 
   @override
   State<TodayScreen> createState() => _TodayScreenState();
@@ -40,14 +46,28 @@ class _TodayScreenState extends State<TodayScreen> {
   Stream<CalendarRange>? _events;
   Stream<List<ListRow>>? _lists;
 
+  /// The list that the rows show, or null for all lists.
+  String? _listFilter;
+
+  DateTime _today(AppServices s) {
+    final now = s.now();
+    return DateTime(now.year, now.month, now.day);
+  }
+
+  DateTime _day(AppServices s) {
+    final d = DateTime.tryParse(widget.date ?? '');
+    return d == null ? _today(s) : DateTime(d.year, d.month, d.day);
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_tasks != null) return;
     final s = AppScope.of(context);
-    final now = s.now();
-    final day = DateTime(now.year, now.month, now.day);
-    _tasks = s.tasks.watchToday();
+    final day = _day(s);
+    _tasks = day == _today(s)
+        ? s.tasks.watchToday()
+        : s.tasks.watchToday(day: day);
     _events = s.calendar.watchRange(day, day.add(const Duration(days: 1)));
     _lists = s.lists.watchLists();
     final open = widget.openTaskId;
@@ -65,6 +85,15 @@ class _TodayScreenState extends State<TodayScreen> {
     _quick.dispose();
     _quickFocus.dispose();
     super.dispose();
+  }
+
+  void _goDay(DateTime day) {
+    final s = AppScope.of(context);
+    context.go(
+      day == _today(s)
+          ? Routes.today
+          : '${Routes.today}?date=${formatDate(day)}',
+    );
   }
 
   Future<void> _add(List<ListRow> lists) async {
@@ -85,7 +114,7 @@ class _TodayScreenState extends State<TodayScreen> {
       TaskDraft(
         listId: listId,
         title: q.title,
-        date: q.date ?? formatDate(s.now()),
+        date: q.date ?? formatDate(_day(s)),
         time: q.time,
         durationMin: q.durationMin,
         reminderMin: q.reminderMin,
@@ -93,19 +122,38 @@ class _TodayScreenState extends State<TodayScreen> {
     );
   }
 
-  Widget _taskRow(TaskRow t, Map<String, String> listNames) {
+  Widget _taskRow(TaskRow t, Map<String, String> listNames, DateTime day) {
     final s = AppScope.of(context);
     final done = t.doneAt != null;
+    final dayText = formatDate(day);
+    final overdue = !done && t.date != null && t.date!.compareTo(dayText) < 0;
+    final onDay = t.date == dayText;
+    final doneAt = DateTime.tryParse(t.doneAt ?? '')?.toLocal();
+    final details = [
+      ?listNames[t.listId],
+      if (overdue) 'was due ${describeWhen(t.date, null, s.now())}',
+      if (done && doneAt != null) 'done ${hhmm(doneAt)}',
+      if (!done && onDay && t.time == null) 'no time',
+      if (!done && t.reminderMin != null) 'reminder ${t.reminderMin} min',
+    ];
     return TgItemRow(
       TgItemRowProps(
         title: t.title,
-        subtitle: listNames[t.listId],
+        subtitle: details.isEmpty ? null : details.join(' · '),
         // The server gives the time as HH:MM:SS.ffffff.
-        trailing: t.date == null
+        trailing: done || t.date == null
             ? null
-            : t.date == formatDate(s.now())
+            : overdue
+            ? _shortDate(t.date!)
+            : onDay
             ? _clock(t.time)
             : describeWhen(t.date, _clock(t.time), s.now()),
+        trailingTone: overdue
+            ? TgTone.danger
+            : done
+            ? TgTone.success
+            : TgTone.neutral,
+        trailingIcon: done ? Icons.check : null,
         done: done,
         semanticsLabel: 'Open ${t.title}',
         onTap: () => showTaskSheet(context, taskId: t.id),
@@ -123,9 +171,12 @@ class _TodayScreenState extends State<TodayScreen> {
   Widget _eventRow(CalendarItem e) => TgItemRow(
     TgItemRowProps(
       title: e.title,
-      subtitle: e.calendarName,
+      subtitle: ['Google', ?e.calendarName, 'read only'].join(' · '),
       trailing: e.allDay ? 'all day' : hhmm(e.start),
-      leading: const TgBadge(TgBadgeProps(text: 'read only')),
+      leading: const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 9),
+        child: Icon(Icons.calendar_today_outlined, size: 22),
+      ),
       actions: [
         TgButton(
           TgButtonProps(
@@ -150,9 +201,73 @@ class _TodayScreenState extends State<TodayScreen> {
     ),
   );
 
+  Widget _toolbar(List<ListRow> lists, bool phone) {
+    final field = TgTextField(
+      TgTextFieldProps(
+        label: 'Add a task',
+        hint: 'Add a task',
+        showLabel: false,
+        prefixIcon: Icons.search,
+        controller: _quick,
+        focusNode: _quickFocus,
+        onSubmitted: (_) => _add(lists),
+      ),
+    );
+    final index = lists.indexWhere((l) => l.id == _listFilter);
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          if (phone)
+            Expanded(child: field)
+          else ...[
+            Flexible(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 260),
+                child: field,
+              ),
+            ),
+            const Spacer(),
+          ],
+          const SizedBox(width: 8),
+          TgMenuButton(
+            TgMenuButtonProps(
+              semanticsLabel: 'Filter by list',
+              options: ['All lists', for (final l in lists) l.name],
+              selected: index + 1,
+              onSelect: (i) =>
+                  setState(() => _listFilter = i == 0 ? null : lists[i - 1].id),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// "4 Dec" for an overdue row; its subtitle names the day.
+  String _shortDate(String date) {
+    final d = DateTime.parse(date);
+    return '${d.day} ${monthShort(d.month)}';
+  }
+
+  String _dayLabel(DateTime d) =>
+      '${dayName(d)} ${d.day} ${monthShort(d.month)}';
+
+  String _title(DateTime day, DateTime today) =>
+      switch (day.difference(today).inDays) {
+        0 => 'Today',
+        1 => 'Tomorrow',
+        -1 => 'Yesterday',
+        _ => _dayLabel(day),
+      };
+
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    final phone = isPhone(context);
+    final today = _today(s);
+    final day = _day(s);
+    final isToday = day == today;
     return StreamBuilder<List<ListRow>>(
       stream: _lists,
       builder: (context, listsSnap) {
@@ -163,15 +278,27 @@ class _TodayScreenState extends State<TodayScreen> {
           builder: (context, tasksSnap) => StreamBuilder<CalendarRange>(
             stream: _events,
             builder: (context, eventsSnap) {
-              final t =
+              final all =
                   tasksSnap.data ??
                   const TodayTasks(overdue: [], today: [], done: []);
+              List<TaskRow> pick(List<TaskRow> rows) => [
+                for (final r in rows)
+                  if (_listFilter == null || r.listId == _listFilter) r,
+              ];
+              final overdue = isToday ? pick(all.overdue) : <TaskRow>[];
+              final onDay = pick(all.today);
+              final done = pick(all.done);
+              final upcoming = isToday ? pick(all.upcoming) : <TaskRow>[];
+              final noDate = isToday ? pick(all.noDate) : <TaskRow>[];
+              final total = overdue.length + onDay.length + done.length;
               final range =
                   eventsSnap.data ?? const CalendarRange(allDay: [], timed: []);
-              final events = [
-                ...range.allDay,
-                ...range.timed,
-              ].where((e) => e.kind == CalendarItemKind.event).toList();
+              final events = _listFilter != null
+                  ? <CalendarItem>[]
+                  : [
+                      ...range.allDay,
+                      ...range.timed,
+                    ].where((e) => e.kind == CalendarItemKind.event).toList();
               final now = s.now();
               final next = range.timed
                   .where(
@@ -180,120 +307,157 @@ class _TodayScreenState extends State<TodayScreen> {
                         e.start.isAfter(now),
                   )
                   .firstOrNull;
-              final empty = t.total == 0 && events.isEmpty;
+              final empty = total == 0 && events.isEmpty;
+              final body = ListView(
+                children: [
+                  TgSummaryBoard(
+                    TgSummaryBoardProps(
+                      lines: [
+                        TgSummaryLine(
+                          'Tasks',
+                          '${done.length} of $total done',
+                          tone: TgTone.success,
+                        ),
+                        if (overdue.isNotEmpty)
+                          TgSummaryLine(
+                            'Overdue',
+                            '${overdue.length}',
+                            tone: TgTone.danger,
+                            sub: true,
+                          ),
+                        TgSummaryLine(
+                          'Events',
+                          '${events.length}',
+                          tone: TgTone.info,
+                        ),
+                        TgSummaryLine(
+                          'Next',
+                          next == null
+                              ? 'Nothing'
+                              : '${hhmm(next.start)} ${next.title}',
+                          sub: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                  _toolbar(lists, phone),
+                  if (empty)
+                    TgEmpty(
+                      TgEmptyProps(
+                        message: isToday
+                            ? 'Nothing for today'
+                            : 'Nothing on this day',
+                      ),
+                    ),
+                  if (overdue.isNotEmpty)
+                    TgGroup(
+                      TgGroupProps(
+                        title: 'Overdue',
+                        children: [
+                          for (final r in overdue) _taskRow(r, listNames, day),
+                        ],
+                      ),
+                    ),
+                  if (onDay.isNotEmpty || events.isNotEmpty)
+                    TgGroup(
+                      TgGroupProps(
+                        title: _title(day, today),
+                        children: [
+                          for (final e in events) _eventRow(e),
+                          for (final r in onDay) _taskRow(r, listNames, day),
+                        ],
+                      ),
+                    ),
+                  if (done.isNotEmpty)
+                    TgGroup(
+                      TgGroupProps(
+                        title: 'Done',
+                        children: [
+                          for (final r in done) _taskRow(r, listNames, day),
+                        ],
+                      ),
+                    ),
+                  if (upcoming.isNotEmpty)
+                    TgGroup(
+                      TgGroupProps(
+                        title: 'Upcoming',
+                        children: [
+                          for (final r in upcoming) _taskRow(r, listNames, day),
+                        ],
+                      ),
+                    ),
+                  if (noDate.isNotEmpty)
+                    TgGroup(
+                      TgGroupProps(
+                        title: 'No date',
+                        children: [
+                          for (final r in noDate) _taskRow(r, listNames, day),
+                        ],
+                      ),
+                    ),
+                ],
+              );
               return TgPage(
                 TgPageProps(
-                  title: 'Today',
+                  title: _title(day, today),
                   header: const PhoneSyncLabel(),
-                  body: ListView(
-                    children: [
-                      TgSummaryBoard(
-                        TgSummaryBoardProps(
-                          lines: [
-                            TgSummaryLine(
-                              'Done',
-                              '${t.done.length} of ${t.total} done',
-                              tone: TgTone.success,
-                            ),
-                            TgSummaryLine(
-                              'Overdue',
-                              '${t.overdue.length} overdue',
-                              tone: t.overdue.isEmpty
-                                  ? TgTone.neutral
-                                  : TgTone.danger,
-                            ),
-                            TgSummaryLine(
-                              'Next',
-                              next == null
-                                  ? 'Nothing'
-                                  : '${hhmm(next.start)} ${next.title}',
-                              tone: TgTone.info,
-                            ),
-                          ],
+                  maxWidth: phone ? null : 680,
+                  navigation: [
+                    TgButton(
+                      TgButtonProps(
+                        label: '‹',
+                        semanticsLabel: 'Previous day',
+                        variant: TgButtonVariant.round,
+                        onPressed: () =>
+                            _goDay(DateTime(day.year, day.month, day.day - 1)),
+                      ),
+                    ),
+                    TgButton(
+                      TgButtonProps(
+                        label: '›',
+                        semanticsLabel: 'Next day',
+                        variant: TgButtonVariant.round,
+                        onPressed: () =>
+                            _goDay(DateTime(day.year, day.month, day.day + 1)),
+                      ),
+                    ),
+                    TgButton(
+                      TgButtonProps(
+                        label: _dayLabel(day),
+                        semanticsLabel: isToday
+                            ? _dayLabel(day)
+                            : 'Go to today',
+                        variant: TgButtonVariant.secondary,
+                        onPressed: isToday ? () {} : () => _goDay(today),
+                      ),
+                    ),
+                  ],
+                  actions: [
+                    if (phone)
+                      TgButton(
+                        TgButtonProps(
+                          label: '+',
+                          semanticsLabel: '+ Task',
+                          variant: TgButtonVariant.round,
+                          onPressed: () => showTaskSheet(
+                            context,
+                            draft: isToday
+                                ? null
+                                : TaskDraft(
+                                    listId: '',
+                                    title: '',
+                                    date: formatDate(day),
+                                  ),
+                          ),
                         ),
                       ),
-                      Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: TgTextField(
-                                TgTextFieldProps(
-                                  label: 'Quick add',
-                                  hint: 'Buy tickets fri 18:00 #us',
-                                  controller: _quick,
-                                  focusNode: _quickFocus,
-                                  onSubmitted: (_) => _add(lists),
-                                ),
-                              ),
-                            ),
-                            // The side bar has "+ Task" on a wide screen.
-                            if (isPhone(context)) ...[
-                              const SizedBox(width: 8),
-                              TgButton(
-                                TgButtonProps(
-                                  label: '+ Task',
-                                  variant: TgButtonVariant.secondary,
-                                  onPressed: () => showTaskSheet(context),
-                                ),
-                              ),
-                            ],
-                          ],
+                  ],
+                  body: phone
+                      ? body
+                      : Padding(
+                          padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+                          child: TgPanel(TgPanelProps(child: body)),
                         ),
-                      ),
-                      if (empty)
-                        const TgEmpty(
-                          TgEmptyProps(message: 'Nothing for today'),
-                        ),
-                      if (t.overdue.isNotEmpty)
-                        TgGroup(
-                          TgGroupProps(
-                            title: 'Overdue',
-                            children: [
-                              for (final r in t.overdue) _taskRow(r, listNames),
-                            ],
-                          ),
-                        ),
-                      if (t.today.isNotEmpty || events.isNotEmpty)
-                        TgGroup(
-                          TgGroupProps(
-                            title: 'Today',
-                            children: [
-                              for (final e in events) _eventRow(e),
-                              for (final r in t.today) _taskRow(r, listNames),
-                            ],
-                          ),
-                        ),
-                      if (t.done.isNotEmpty)
-                        TgGroup(
-                          TgGroupProps(
-                            title: 'Done',
-                            children: [
-                              for (final r in t.done) _taskRow(r, listNames),
-                            ],
-                          ),
-                        ),
-                      if (t.upcoming.isNotEmpty)
-                        TgGroup(
-                          TgGroupProps(
-                            title: 'Upcoming',
-                            children: [
-                              for (final r in t.upcoming)
-                                _taskRow(r, listNames),
-                            ],
-                          ),
-                        ),
-                      if (t.noDate.isNotEmpty)
-                        TgGroup(
-                          TgGroupProps(
-                            title: 'No date',
-                            children: [
-                              for (final r in t.noDate) _taskRow(r, listNames),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
                 ),
               );
             },

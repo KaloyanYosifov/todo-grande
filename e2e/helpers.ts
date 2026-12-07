@@ -140,7 +140,7 @@ async function tapPastRateLimit(page: Page, locator: Locator) {
 /** Logs in through the login screen with the TOTP step. */
 export async function logIn(page: Page, user: User) {
   await open(page, '/login');
-  const quickAdd = page.getByRole('textbox', { name: 'Quick add' });
+  const quickAdd = page.getByRole('textbox', { name: 'Add a task' });
   const login = button(page, 'Log in');
   await expect(quickAdd.or(login)).toBeVisible({ timeout: 30_000 });
   if (await quickAdd.isVisible()) return;
@@ -155,8 +155,8 @@ export async function logIn(page: Page, user: User) {
 
 /** Adds a task with the quick-add field of Today. */
 export async function quickAdd(page: Page, text: string) {
-  await typeInto(page, 'Quick add', text);
-  const field = page.getByRole('textbox', { name: 'Quick add' });
+  await typeInto(page, 'Add a task', text);
+  const field = page.getByRole('textbox', { name: 'Add a task' });
   // Flutter web can drop an Enter that comes at once after the last key.
   for (let attempt = 1; attempt <= 3 && (await field.inputValue()) !== ''; attempt++) {
     await page.waitForTimeout(200);

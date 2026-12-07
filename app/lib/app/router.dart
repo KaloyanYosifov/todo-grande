@@ -63,7 +63,14 @@ GoRouter buildRouter(AppServices s, {String initialLocation = Routes.today}) =>
           builder: (_, state, child) =>
               Shell(location: state.matchedLocation, child: child),
           routes: [
-            GoRoute(path: Routes.today, builder: (_, _) => const TodayScreen()),
+            // ?date=YYYY-MM-DD shows another day.
+            GoRoute(
+              path: Routes.today,
+              builder: (_, state) => TodayScreen(
+                key: ValueKey('today-${state.uri.query}'),
+                date: state.uri.queryParameters['date'],
+              ),
+            ),
             // ?view=day|week|month&date=YYYY-MM-DD
             GoRoute(
               path: Routes.calendar,

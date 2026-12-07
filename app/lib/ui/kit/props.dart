@@ -22,6 +22,7 @@ class TgButtonProps {
     this.variant = TgButtonVariant.primary,
     this.icon,
     this.semanticsLabel,
+    this.shortcut,
   });
 
   final String label;
@@ -29,6 +30,9 @@ class TgButtonProps {
   final TgButtonVariant variant;
   final IconData? icon;
   final String? semanticsLabel;
+
+  /// The key that does the same, shown as a hint, for example "N".
+  final String? shortcut;
 }
 
 class TgTextFieldProps {
@@ -45,6 +49,7 @@ class TgTextFieldProps {
     this.errorText,
     this.focusNode,
     this.showLabel = true,
+    this.prefixIcon,
   });
 
   final String label;
@@ -61,6 +66,9 @@ class TgTextFieldProps {
   final String? errorText;
   final FocusNode? focusNode;
   final bool showLabel;
+
+  /// An icon at the start of a one-line field, for example a search glass.
+  final IconData? prefixIcon;
 }
 
 class TgCheckboxProps {
@@ -140,6 +148,8 @@ class TgItemRowProps {
     required this.title,
     this.subtitle,
     this.trailing,
+    this.trailingTone = TgTone.neutral,
+    this.trailingIcon,
     this.leading,
     this.onTap,
     this.semanticsLabel,
@@ -151,6 +161,12 @@ class TgItemRowProps {
   final String title;
   final String? subtitle;
   final String? trailing;
+
+  /// The color of the trailing text, for example danger for an overdue date.
+  final TgTone trailingTone;
+
+  /// An icon at the end, in the trailing tone, for example a check mark.
+  final IconData? trailingIcon;
   final Widget? leading;
   final VoidCallback? onTap;
   final String? semanticsLabel;
@@ -163,11 +179,20 @@ class TgItemRowProps {
   final List<Widget> actions;
 }
 
+/// A band is a full-width title strip. A label is a small title, for
+/// example in the side bar.
+enum TgGroupStyle { band, label }
+
 class TgGroupProps {
-  const TgGroupProps({required this.title, required this.children});
+  const TgGroupProps({
+    required this.title,
+    required this.children,
+    this.style = TgGroupStyle.band,
+  });
 
   final String title;
   final List<Widget> children;
+  final TgGroupStyle style;
 }
 
 class TgFormRowProps {
@@ -190,11 +215,19 @@ class TgSheetProps {
 }
 
 class TgSummaryLine {
-  const TgSummaryLine(this.label, this.value, {this.tone = TgTone.neutral});
+  const TgSummaryLine(
+    this.label,
+    this.value, {
+    this.tone = TgTone.neutral,
+    this.sub = false,
+  });
 
   final String label;
   final String value;
   final TgTone tone;
+
+  /// A sub line belongs to the line above it and shows smaller.
+  final bool sub;
 }
 
 class TgSummaryBoardProps {
@@ -217,18 +250,32 @@ class TgNavItem {
     required this.icon,
     required this.onTap,
     this.selected = false,
+    this.shortcut,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback onTap;
   final bool selected;
+
+  /// The key that opens the item, shown as a hint, for example "1".
+  final String? shortcut;
+}
+
+/// A titled group of nav items in the side bar, for example the lists.
+class TgNavGroup {
+  const TgNavGroup({required this.title, required this.items});
+
+  final String title;
+  final List<TgNavItem> items;
 }
 
 class TgSideBarProps {
   const TgSideBarProps({
     required this.title,
     required this.items,
+    this.subtitle,
+    this.navGroups = const [],
     this.sections = const [],
     this.actions = const [],
     this.footerItems = const [],
@@ -236,7 +283,11 @@ class TgSideBarProps {
   });
 
   final String title;
+  final String? subtitle;
   final List<TgNavItem> items;
+
+  /// Groups of nav items under the items.
+  final List<TgNavGroup> navGroups;
 
   /// Nav items at the bottom, above the footer.
   final List<TgNavItem> footerItems;
@@ -260,6 +311,7 @@ class TgPageProps {
     this.actions = const [],
     this.navigation = const [],
     this.header,
+    this.maxWidth,
   });
 
   final String title;
@@ -273,6 +325,9 @@ class TgPageProps {
 
   /// Shows under the title, for example the sync label on a phone.
   final Widget? header;
+
+  /// A narrower page keeps the title and the body in a column of this width.
+  final double? maxWidth;
 }
 
 class TgEventBlockProps {
@@ -389,5 +444,20 @@ class TgCalendarToggleProps {
   final TgColorKey colorKey;
   final bool value;
   final ValueChanged<bool>? onChanged;
+  final String semanticsLabel;
+}
+
+/// A small button that opens a menu of options, for example a list filter.
+class TgMenuButtonProps {
+  const TgMenuButtonProps({
+    required this.options,
+    required this.selected,
+    required this.onSelect,
+    required this.semanticsLabel,
+  });
+
+  final List<String> options;
+  final int selected;
+  final ValueChanged<int> onSelect;
   final String semanticsLabel;
 }

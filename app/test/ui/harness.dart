@@ -79,8 +79,8 @@ class FakeTasksRepo extends Fake implements TasksRepo {
   void changed() => _changes.changed();
 
   @override
-  Stream<TodayTasks> watchToday() =>
-      _changes.watch(() => splitToday(rows, testNow));
+  Stream<TodayTasks> watchToday({DateTime? day}) =>
+      _changes.watch(() => splitToday(rows, day ?? testNow));
 
   @override
   Stream<TaskRow?> watchTask(String id) =>

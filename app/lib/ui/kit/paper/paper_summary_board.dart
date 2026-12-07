@@ -15,7 +15,10 @@ Widget paperSummaryBoard(BuildContext context, TgSummaryBoardProps p) {
   };
   return Container(
     width: double.infinity,
-    padding: const EdgeInsets.all(KSpace.s4),
+    padding: const EdgeInsets.symmetric(
+      horizontal: KSpace.s5,
+      vertical: KSpace.s3,
+    ),
     decoration: BoxDecoration(
       color: c.chalkBg,
       image: const DecorationImage(
@@ -24,24 +27,34 @@ Widget paperSummaryBoard(BuildContext context, TgSummaryBoardProps p) {
         opacity: 0.25,
       ),
     ),
-    child: Wrap(
-      spacing: KSpace.s6,
-      runSpacing: KSpace.s2,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final line in p.lines)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(line.label, style: style.copyWith(fontSize: KTextSize.xs)),
-              Text(
-                line.value,
-                style: style.copyWith(
-                  fontSize: KTextSize.lg,
-                  color: tone(line.tone),
+          Padding(
+            padding: EdgeInsets.only(left: line.sub ? KSpace.s4 : 0),
+            child: Row(
+              children: [
+                Text(
+                  line.label,
+                  style: style.copyWith(
+                    fontSize: line.sub ? KTextSize.sm : KTextSize.lg + 2,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: KSpace.s4),
+                Expanded(
+                  child: Text(
+                    line.value,
+                    textAlign: TextAlign.right,
+                    overflow: TextOverflow.ellipsis,
+                    style: style.copyWith(
+                      fontSize: line.sub ? KTextSize.sm : KTextSize.lg + 2,
+                      color: tone(line.tone),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
       ],
     ),

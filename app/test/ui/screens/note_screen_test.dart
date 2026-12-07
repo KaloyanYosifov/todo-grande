@@ -113,7 +113,7 @@ void main() {
   ) async {
     final h = await seeded();
     await h.pump(tester, location: '/notes/n1');
-    expect(find.text('BACKLINKS'), findsOneWidget);
+    expect(find.text('Backlinks'), findsOneWidget);
     expect(find.text('Plans'), findsOneWidget);
     expect(find.text('read [[Trip]] soon'), findsOneWidget);
   });

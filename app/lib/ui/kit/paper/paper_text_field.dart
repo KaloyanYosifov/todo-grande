@@ -30,6 +30,10 @@ Widget paperTextField(BuildContext context, TgTextFieldProps p) {
       hintText: p.showLabel ? p.hint : (p.hint ?? p.label),
       errorText: p.errorText,
       isDense: true,
+      prefixIcon: p.prefixIcon == null
+          ? null
+          : Icon(p.prefixIcon, size: KTextSize.lg, color: c.textMuted),
+      prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 0),
       contentPadding: const EdgeInsets.symmetric(
         horizontal: KSpace.s4,
         vertical: KSpace.s3,

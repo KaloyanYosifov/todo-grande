@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/app_scope.dart';
+import '../../app/router.dart';
 import '../../data/api/google_api.dart' show ApiException;
 import '../../data/api/lists_api.dart';
 import '../../data/db/app_database.dart';
@@ -260,6 +262,19 @@ class _ListsScreenState extends State<ListsScreen> {
       TgPageProps(
         title: 'Lists',
         header: const PhoneSyncLabel(),
+        // The phone nav has no Settings item, so the Lists screen opens it.
+        actions: [
+          if (isPhone(context))
+            TgButton(
+              TgButtonProps(
+                label: 'Settings',
+                semanticsLabel: 'Settings',
+                icon: Icons.settings_outlined,
+                variant: TgButtonVariant.text,
+                onPressed: () => context.go(Routes.settings),
+              ),
+            ),
+        ],
         body: StreamBuilder<List<ListRow>>(
           stream: _lists,
           builder: (context, snap) => ListView(

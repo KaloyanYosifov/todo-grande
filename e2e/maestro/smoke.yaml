@@ -6,12 +6,13 @@ appId: com.kyosifov.todoGrande
     clearState: true
 # clearState keeps the iOS keychain, so the last session can still be there.
 - extendedWaitUntil:
-    visible: "Email|Quick add"
+    visible: "Email|Add a task"
     timeout: 60000
 - runFlow:
     when:
-      visible: "Quick add"
+      visible: "Add a task"
     commands:
+      - tapOn: "Lists"
       - tapOn: "Settings"
       - tapOn: "Log out"
       - extendedWaitUntil:
@@ -33,7 +34,7 @@ appId: com.kyosifov.todoGrande
 - inputText: ${output.code}
 - tapOn: "Verify"
 - extendedWaitUntil:
-    visible: "Quick add"
+    visible: "Add a task"
     timeout: 30000
 - extendedWaitUntil:
     visible: ".*0 pending"
@@ -41,7 +42,7 @@ appId: com.kyosifov.todoGrande
 - takeScreenshot: maestro-today-empty
 
 # A task from quick add shows in Today.
-- tapOn: "Quick add"
+- tapOn: "Add a task"
 - inputText: "Dentist 15:00"
 - pressKey: Enter
 - extendedWaitUntil:

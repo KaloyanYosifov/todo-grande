@@ -94,4 +94,8 @@ class FakeKit extends TgKit {
   @override
   Widget calendarToggle(BuildContext context, TgCalendarToggleProps p) =>
       _record('calendarToggle', p);
+
+  @override
+  Widget menuButton(BuildContext context, TgMenuButtonProps p) =>
+      _record('menuButton', p);
 }

@@ -29,6 +29,6 @@ test('task lines, links and backlinks', async ({ page }) => {
   await tap(page.getByText('Gift list', { exact: true }));
   await tap(button(page, 'Create note'));
   // The section title is part of the label of its group.
-  await expect(page.getByLabel(/BACKLINKS/)).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByLabel(/Backlinks/)).toBeVisible({ timeout: 20_000 });
   await expect(button(page, 'Open Trip')).toBeVisible();
 });

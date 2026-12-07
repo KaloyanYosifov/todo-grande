@@ -91,6 +91,12 @@ List<Sample> samples() {
     onChanged: (_) {},
     semanticsLabel: 'Show Work',
   );
+  final menu = TgMenuButtonProps(
+    options: const ['All lists', 'Inbox'],
+    selected: 0,
+    onSelect: (_) {},
+    semanticsLabel: 'Filter by list',
+  );
   return [
     s('button', button, TgButton(button)),
     s('textField', textField, TgTextField(textField)),
@@ -115,5 +121,6 @@ List<Sample> samples() {
     s('panel', panel, const TgPanel(panel)),
     s('weekStrip', strip, TgWeekStrip(strip)),
     s('calendarToggle', toggle2, TgCalendarToggle(toggle2)),
+    s('menuButton', menu, TgMenuButton(menu)),
   ];
 }

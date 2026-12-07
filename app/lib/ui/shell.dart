@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../app/app_scope.dart';
@@ -59,30 +60,49 @@ class Shell extends StatelessWidget {
     String label,
     IconData icon,
     String path, {
-    String? subPage,
+    List<String> subPages = const [],
+    String? shortcut,
   }) => TgNavItem(
     label: label,
     icon: icon,
+    shortcut: shortcut,
     selected:
         location.startsWith(path) ||
-        (subPage != null && location.startsWith(subPage)),
+        subPages.any((p) => location.startsWith(p)),
     onTap: () => context.go(path),
   );
 
-  TgNavItem _settings(BuildContext context) => _item(
-    context,
-    'Settings',
-    Icons.settings,
-    Routes.settings,
-    subPage: Routes.syncProblems,
-  );
-
   List<TgNavItem> _items(BuildContext context, {required bool phone}) => [
-    _item(context, 'Today', Icons.today, Routes.today),
-    _item(context, 'Calendar', Icons.calendar_month, Routes.calendar),
-    _item(context, 'Notes', Icons.notes, Routes.notes),
-    if (phone) _item(context, 'Lists', Icons.list, Routes.lists),
-    if (phone) _settings(context),
+    _item(
+      context,
+      'Today',
+      Icons.wb_sunny_outlined,
+      Routes.today,
+      shortcut: phone ? null : '1',
+    ),
+    _item(
+      context,
+      'Calendar',
+      Icons.calendar_month_outlined,
+      Routes.calendar,
+      shortcut: phone ? null : '2',
+    ),
+    _item(
+      context,
+      'Notes',
+      Icons.description_outlined,
+      Routes.notes,
+      shortcut: phone ? null : '3',
+    ),
+    // On a phone, Settings opens from the Lists screen.
+    if (phone)
+      _item(
+        context,
+        'Lists',
+        Icons.list,
+        Routes.lists,
+        subPages: const [Routes.settings, Routes.syncProblems],
+      ),
   ];
 
   /// The Google calendars to show or hide, on the calendar screen.
@@ -94,6 +114,7 @@ class Shell extends StatelessWidget {
           return TgGroup(
             TgGroupProps(
               title: 'Calendars',
+              style: TgGroupStyle.label,
               children: [
                 if (calendars.isEmpty)
                   TgItemRow(
@@ -136,69 +157,134 @@ class Shell extends StatelessWidget {
       );
     }
     final services = AppScope.of(context);
-    return Row(
-      children: [
-        KeyedSubtree(
-          key: const ValueKey('tg-side-bar'),
-          child: StreamBuilder<List<ListRow>>(
-            stream: services.lists.watchLists(),
-            builder: (context, snap) => TgSideBar(
-              TgSideBarProps(
-                title: 'Todo Grande',
-                items: _items(context, phone: false),
-                sections: [
-                  if (location.startsWith(Routes.calendar))
-                    _calendars(context, services)
-                  else
-                    TgGroup(
-                      TgGroupProps(
+    final onCalendar = location.startsWith(Routes.calendar);
+    return _ShellKeys(
+      child: Row(
+        children: [
+          KeyedSubtree(
+            key: const ValueKey('tg-side-bar'),
+            child: StreamBuilder<List<ListRow>>(
+              stream: services.lists.watchLists(),
+              builder: (context, snap) => TgSideBar(
+                TgSideBarProps(
+                  title: 'Todo Grande',
+                  subtitle: 'Tasks, notes, calendar',
+                  items: _items(context, phone: false),
+                  navGroups: [
+                    if (!onCalendar)
+                      TgNavGroup(
                         title: 'Lists',
-                        children: [
+                        items: [
                           for (final l in snap.data ?? const <ListRow>[])
-                            TgItemRow(
-                              TgItemRowProps(
-                                title: l.name,
-                                semanticsLabel: l.name,
-                                selected: location.startsWith(Routes.lists),
-                                onTap: () => context.go(Routes.lists),
-                              ),
+                            TgNavItem(
+                              label: l.name,
+                              icon: l.ownerId == services.userId()
+                                  ? Icons.list
+                                  : Icons.people_outline,
+                              selected: location.startsWith(Routes.lists),
+                              onTap: () => context.go(Routes.lists),
                             ),
                         ],
                       ),
-                    ),
-                ],
-                actions: [
-                  TgButton(
-                    TgButtonProps(
-                      label: '+ Task',
-                      semanticsLabel: '+ Task',
-                      variant: TgButtonVariant.secondary,
-                      onPressed: () => showTaskSheet(context),
-                    ),
-                  ),
-                  if (!location.startsWith(Routes.calendar))
+                  ],
+                  sections: [if (onCalendar) _calendars(context, services)],
+                  actions: [
                     TgButton(
                       TgButtonProps(
-                        label: '+ Note',
-                        semanticsLabel: '+ Note',
-                        variant: TgButtonVariant.secondary,
-                        onPressed: () => context.go('${Routes.notes}?new=1'),
+                        label: '+ Task',
+                        semanticsLabel: '+ Task',
+                        shortcut: 'N',
+                        onPressed: () => showTaskSheet(context),
                       ),
                     ),
-                ],
-                footerItems: [_settings(context)],
-                footer: [
-                  const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: SyncLabel(),
-                  ),
-                ],
+                    if (!onCalendar)
+                      TgButton(
+                        TgButtonProps(
+                          label: '+ Note',
+                          semanticsLabel: '+ Note',
+                          shortcut: 'M',
+                          variant: TgButtonVariant.secondary,
+                          onPressed: () => context.go('${Routes.notes}?new=1'),
+                        ),
+                      ),
+                  ],
+                  footerItems: [
+                    _item(
+                      context,
+                      'Settings',
+                      Icons.settings_outlined,
+                      Routes.settings,
+                      subPages: const [Routes.syncProblems],
+                    ),
+                  ],
+                  footer: [
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(20, 4, 12, 14),
+                      child: SyncLabel(),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        Expanded(child: child),
-      ],
+          Expanded(child: child),
+        ],
+      ),
     );
   }
+}
+
+/// The keys of the wide layout: 1, 2 and 3 open Today, Calendar and Notes,
+/// N opens a new task and M a new note. A key in a text field stays text.
+class _ShellKeys extends StatefulWidget {
+  const _ShellKeys({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ShellKeys> createState() => _ShellKeysState();
+}
+
+class _ShellKeysState extends State<_ShellKeys> {
+  @override
+  void initState() {
+    super.initState();
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    super.dispose();
+  }
+
+  bool _typing() {
+    final focus = FocusManager.instance.primaryFocus?.context;
+    if (focus == null) return false;
+    return focus.widget is EditableText ||
+        focus.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  bool _onKey(KeyEvent event) {
+    if (event is! KeyDownEvent || !mounted) return false;
+    final keys = HardwareKeyboard.instance;
+    if (keys.isControlPressed || keys.isMetaPressed || keys.isAltPressed) {
+      return false;
+    }
+    // A sheet or a dialog over the shell keeps its keys.
+    if (!(ModalRoute.of(context)?.isCurrent ?? true) || _typing()) return false;
+    final VoidCallback? action = switch (event.logicalKey) {
+      LogicalKeyboardKey.digit1 => () => context.go(Routes.today),
+      LogicalKeyboardKey.digit2 => () => context.go(Routes.calendar),
+      LogicalKeyboardKey.digit3 => () => context.go(Routes.notes),
+      LogicalKeyboardKey.keyN => () => showTaskSheet(context),
+      LogicalKeyboardKey.keyM => () => context.go('${Routes.notes}?new=1'),
+      _ => null,
+    };
+    action?.call();
+    return action != null;
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

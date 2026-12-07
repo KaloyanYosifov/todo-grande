@@ -14,6 +14,7 @@ import 'paper_event_chip.dart';
 import 'paper_form_row.dart';
 import 'paper_group.dart';
 import 'paper_item_row.dart';
+import 'paper_menu_button.dart';
 import 'paper_nav_bar.dart';
 import 'paper_page.dart';
 import 'paper_panel.dart';
@@ -114,4 +115,8 @@ class PaperKit extends TgKit {
   @override
   Widget calendarToggle(BuildContext context, TgCalendarToggleProps p) =>
       paperCalendarToggle(context, p);
+
+  @override
+  Widget menuButton(BuildContext context, TgMenuButtonProps p) =>
+      paperMenuButton(context, p);
 }
