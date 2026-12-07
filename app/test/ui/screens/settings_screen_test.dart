@@ -46,8 +46,8 @@ void main() {
         ),
       ]);
       await h.pump(tester, location: '/settings');
-      expect(find.text('Google: connected'), findsOneWidget);
-      expect(find.text('Tasks go to: Todo Grande'), findsOneWidget);
+      expect(find.text('Connected · synced 09:55'), findsOneWidget);
+      expect(find.text('Todo Grande (made by the app)'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('Show Work'));
       await tester.pumpAndSettle();
       expect(h.calendar.shown, [('c1', false)]);
@@ -102,4 +102,15 @@ void main() {
       expect(h.settings.zones, ['Europe/Sofia']);
     },
   );
+
+  testWidgets('shared lists show their members, and Invite opens Lists', (
+    tester,
+  ) async {
+    final h = await Harness.create();
+    await h.pump(tester, location: '/settings');
+    expect(find.bySemanticsLabel('Members of Us'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Make an invite link'));
+    await tester.pumpAndSettle();
+    expect(find.text('New list'), findsWidgets);
+  });
 }

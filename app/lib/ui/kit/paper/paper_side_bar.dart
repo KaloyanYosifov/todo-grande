@@ -159,12 +159,14 @@ class _PaperNavTile extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: KSpace.s3),
               child: Row(
                 children: [
-                  Icon(
-                    item.icon,
-                    size: KTextSize.xl,
-                    color: item.selected ? c.text : c.textMuted,
-                  ),
-                  const SizedBox(width: KSpace.s4),
+                  if (item.icon != null) ...[
+                    Icon(
+                      item.icon,
+                      size: KTextSize.xl,
+                      color: item.selected ? c.text : c.textMuted,
+                    ),
+                    const SizedBox(width: KSpace.s4),
+                  ],
                   Expanded(
                     child: Text(
                       item.label,

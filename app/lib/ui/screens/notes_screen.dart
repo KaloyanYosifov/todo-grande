@@ -93,13 +93,14 @@ class _NotesScreenState extends State<NotesScreen> {
             ),
           ),
         ],
+        maxWidth: isPhone(context) ? null : 680,
         body: StreamBuilder<List<NoteRow>>(
           stream: _notes,
           builder: (context, snap) {
             final notes = snap.data ?? const <NoteRow>[];
             if (notes.isEmpty && snap.hasData)
               return const TgEmpty(TgEmptyProps(message: 'No notes yet'));
-            return ListView(
+            final list = ListView(
               children: [
                 for (final n in notes)
                   TgItemRow(
@@ -114,6 +115,11 @@ class _NotesScreenState extends State<NotesScreen> {
                     ),
                   ),
               ],
+            );
+            if (isPhone(context)) return list;
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+              child: TgPanel(TgPanelProps(child: list)),
             );
           },
         ),

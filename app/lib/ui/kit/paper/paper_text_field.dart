@@ -21,23 +21,38 @@ Widget paperTextField(BuildContext context, TgTextFieldProps p) {
     keyboardType: p.keyboardType,
     autofocus: p.autofocus,
     maxLines: p.obscure ? 1 : p.maxLines,
-    minLines: multiLine ? 6 : null,
-    decoration: InputDecoration(
-      border: multiLine ? areaBorder : null,
-      enabledBorder: multiLine ? areaBorder : null,
-      alignLabelWithHint: multiLine,
-      labelText: p.showLabel ? p.label : null,
-      hintText: p.showLabel ? p.hint : (p.hint ?? p.label),
-      errorText: p.errorText,
-      isDense: true,
-      prefixIcon: p.prefixIcon == null
-          ? null
-          : Icon(p.prefixIcon, size: KTextSize.lg, color: c.textMuted),
-      prefixIconConstraints: const BoxConstraints(minWidth: 36, minHeight: 0),
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: KSpace.s4,
-        vertical: KSpace.s3,
-      ),
-    ),
+    minLines: multiLine && !p.bare ? 6 : null,
+    style: p.bare ? TextStyle(fontSize: KTextSize.lg, color: c.text) : null,
+    decoration: p.bare
+        ? InputDecoration(
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
+            isDense: true,
+            hintText: p.hint ?? p.label,
+            errorText: p.errorText,
+            contentPadding: const EdgeInsets.symmetric(vertical: KSpace.s2),
+          )
+        : InputDecoration(
+            border: multiLine ? areaBorder : null,
+            enabledBorder: multiLine ? areaBorder : null,
+            alignLabelWithHint: multiLine,
+            labelText: p.showLabel ? p.label : null,
+            hintText: p.showLabel ? p.hint : (p.hint ?? p.label),
+            errorText: p.errorText,
+            isDense: true,
+            prefixIcon: p.prefixIcon == null
+                ? null
+                : Icon(p.prefixIcon, size: KTextSize.lg, color: c.textMuted),
+            prefixIconConstraints: const BoxConstraints(
+              minWidth: 36,
+              minHeight: 0,
+            ),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: KSpace.s4,
+              vertical: KSpace.s3,
+            ),
+          ),
   );
 }

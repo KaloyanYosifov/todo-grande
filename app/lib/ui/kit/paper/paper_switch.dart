@@ -13,15 +13,27 @@ Widget paperSwitch(BuildContext context, TgSwitchProps p) {
     onTap: p.onChanged == null ? null : () => p.onChanged!(!p.value),
     child: InkWell(
       onTap: p.onChanged == null ? null : () => p.onChanged!(!p.value),
-      child: Row(
-        children: [
-          Expanded(child: Text(p.label, overflow: TextOverflow.ellipsis)),
-          Switch(
-            value: p.value,
-            activeTrackColor: c.primary,
-            onChanged: p.onChanged,
-          ),
-        ],
+      child: Container(
+        padding: const EdgeInsets.only(left: KSpace.s4, right: KSpace.s2),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: c.border)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                p.text ?? p.label,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: c.textMuted, fontSize: KTextSize.sm),
+              ),
+            ),
+            Switch(
+              value: p.value,
+              activeTrackColor: c.primary,
+              onChanged: p.onChanged,
+            ),
+          ],
+        ),
       ),
     ),
   );

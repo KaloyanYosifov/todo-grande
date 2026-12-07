@@ -45,7 +45,7 @@ void main() {
     await tapAndSettle(tester, find.text('12').hitTestable().last);
     expect(find.text('Fri 11 Dec, 12:00'), findsOneWidget);
     await tapAndSettle(tester, find.bySemanticsLabel('Done: pick date'));
-    expect(find.text('Fri 11 Dec, 12:00'), findsOneWidget);
+    expect(find.bySemanticsLabel('When: Fri 11 Dec, 12:00'), findsOneWidget);
 
     await tapAndSettle(tester, find.byKey(const ValueKey('task-duration')));
     await tapAndSettle(tester, find.text('45 min').last);
@@ -124,7 +124,8 @@ void main() {
         status: 'ok',
       ),
     );
-    expect(find.text("In Google · Kaloyan's calendar"), findsOneWidget);
+    expect(find.text('In Google'), findsOneWidget);
+    expect(find.text("Kaloyan's calendar"), findsOneWidget);
   });
 
   testWidgets('the Google line shows the error with Retry', (tester) async {
@@ -153,5 +154,18 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Confirm delete'));
     await tester.pumpAndSettle();
     expect(h.tasks.deleted, ['t1']);
+  });
+
+  testWidgets('the body saves with the task', (tester) async {
+    final h = await open(
+      tester,
+      row: task('t1', 'Buy milk', date: '2026-12-06', noteId: 'n1'),
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Add a note'),
+      'two litres',
+    );
+    await tapAndSettle(tester, find.bySemanticsLabel('Save task'));
+    expect(h.tasks.rows.single.bodyMd, 'two litres');
   });
 }

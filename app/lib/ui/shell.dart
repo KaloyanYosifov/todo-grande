@@ -158,71 +158,89 @@ class Shell extends StatelessWidget {
     }
     final services = AppScope.of(context);
     final onCalendar = location.startsWith(Routes.calendar);
+    final onNotes = location.startsWith(Routes.notes);
     return _ShellKeys(
       child: Row(
         children: [
           KeyedSubtree(
             key: const ValueKey('tg-side-bar'),
-            child: StreamBuilder<List<ListRow>>(
-              stream: services.lists.watchLists(),
-              builder: (context, snap) => TgSideBar(
-                TgSideBarProps(
-                  title: 'Todo Grande',
-                  subtitle: 'Tasks, notes, calendar',
-                  items: _items(context, phone: false),
-                  navGroups: [
-                    if (!onCalendar)
-                      TgNavGroup(
-                        title: 'Lists',
-                        items: [
-                          for (final l in snap.data ?? const <ListRow>[])
-                            TgNavItem(
-                              label: l.name,
-                              icon: l.ownerId == services.userId()
-                                  ? Icons.list
-                                  : Icons.people_outline,
-                              selected: location.startsWith(Routes.lists),
-                              onTap: () => context.go(Routes.lists),
-                            ),
-                        ],
-                      ),
-                  ],
-                  sections: [if (onCalendar) _calendars(context, services)],
-                  actions: [
-                    TgButton(
-                      TgButtonProps(
-                        label: '+ Task',
-                        semanticsLabel: '+ Task',
-                        shortcut: 'N',
-                        onPressed: () => showTaskSheet(context),
-                      ),
-                    ),
-                    if (!onCalendar)
+            child: StreamBuilder<List<NoteRow>>(
+              stream: onNotes ? services.notes.watchNotes() : null,
+              builder: (context, notes) => StreamBuilder<List<ListRow>>(
+                stream: services.lists.watchLists(),
+                builder: (context, snap) => TgSideBar(
+                  TgSideBarProps(
+                    title: 'Todo Grande',
+                    subtitle: 'Tasks, notes, calendar',
+                    items: _items(context, phone: false),
+                    navGroups: [
+                      if (onNotes)
+                        TgNavGroup(
+                          title: 'Notes',
+                          items: [
+                            for (final n
+                                in (notes.data ?? const <NoteRow>[]).take(12))
+                              TgNavItem(
+                                label: n.title,
+                                selected: location == Routes.note(n.id),
+                                onTap: () => context.go(Routes.note(n.id)),
+                              ),
+                          ],
+                        )
+                      else if (!onCalendar)
+                        TgNavGroup(
+                          title: 'Lists',
+                          items: [
+                            for (final l in snap.data ?? const <ListRow>[])
+                              TgNavItem(
+                                label: l.name,
+                                icon: l.ownerId == services.userId()
+                                    ? Icons.list
+                                    : Icons.people_outline,
+                                selected: location.startsWith(Routes.lists),
+                                onTap: () => context.go(Routes.lists),
+                              ),
+                          ],
+                        ),
+                    ],
+                    sections: [if (onCalendar) _calendars(context, services)],
+                    actions: [
                       TgButton(
                         TgButtonProps(
-                          label: '+ Note',
-                          semanticsLabel: '+ Note',
-                          shortcut: 'M',
-                          variant: TgButtonVariant.secondary,
-                          onPressed: () => context.go('${Routes.notes}?new=1'),
+                          label: '+ Task',
+                          semanticsLabel: '+ Task',
+                          shortcut: 'N',
+                          onPressed: () => showTaskSheet(context),
                         ),
                       ),
-                  ],
-                  footerItems: [
-                    _item(
-                      context,
-                      'Settings',
-                      Icons.settings_outlined,
-                      Routes.settings,
-                      subPages: const [Routes.syncProblems],
-                    ),
-                  ],
-                  footer: [
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(20, 4, 12, 14),
-                      child: SyncLabel(),
-                    ),
-                  ],
+                      if (!onCalendar)
+                        TgButton(
+                          TgButtonProps(
+                            label: '+ Note',
+                            semanticsLabel: '+ Note',
+                            shortcut: 'M',
+                            variant: TgButtonVariant.secondary,
+                            onPressed: () =>
+                                context.go('${Routes.notes}?new=1'),
+                          ),
+                        ),
+                    ],
+                    footerItems: [
+                      _item(
+                        context,
+                        'Settings',
+                        Icons.settings_outlined,
+                        Routes.settings,
+                        subPages: const [Routes.syncProblems],
+                      ),
+                    ],
+                    footer: [
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(20, 4, 12, 14),
+                        child: SyncLabel(),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

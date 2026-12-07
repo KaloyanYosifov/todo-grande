@@ -50,6 +50,7 @@ class TgTextFieldProps {
     this.focusNode,
     this.showLabel = true,
     this.prefixIcon,
+    this.bare = false,
   });
 
   final String label;
@@ -69,6 +70,10 @@ class TgTextFieldProps {
 
   /// An icon at the start of a one-line field, for example a search glass.
   final IconData? prefixIcon;
+
+  /// A bare field has no frame, for a value in a form row. A bare multi-line
+  /// field grows with its text.
+  final bool bare;
 }
 
 class TgCheckboxProps {
@@ -88,11 +93,15 @@ class TgSwitchProps {
     required this.value,
     required this.onChanged,
     required this.label,
+    this.text,
   });
 
   final bool value;
   final ValueChanged<bool>? onChanged;
+
+  /// The name for a screen reader, and the visible text when [text] is null.
   final String label;
+  final String? text;
 }
 
 class TgBadgeProps {
@@ -196,10 +205,19 @@ class TgGroupProps {
 }
 
 class TgFormRowProps {
-  const TgFormRowProps({required this.label, required this.child});
+  const TgFormRowProps({
+    required this.label,
+    required this.child,
+    this.onTap,
+    this.semanticsLabel,
+  });
 
   final String label;
   final Widget child;
+
+  /// A row with a tap shows a chevron, for example to open a picker.
+  final VoidCallback? onTap;
+  final String? semanticsLabel;
 }
 
 class TgSheetProps {
@@ -207,11 +225,23 @@ class TgSheetProps {
     required this.title,
     required this.child,
     this.actions = const [],
+    this.onClose,
+    this.closeLabel = 'Close',
+    this.headerAction,
   });
 
   final String title;
   final Widget child;
+
+  /// Buttons under the content.
   final List<Widget> actions;
+
+  /// Shows a close button before the title.
+  final VoidCallback? onClose;
+  final String closeLabel;
+
+  /// A button at the end of the title row, for example Save.
+  final Widget? headerAction;
 }
 
 class TgSummaryLine {
@@ -247,14 +277,16 @@ class TgSyncLabelProps {
 class TgNavItem {
   const TgNavItem({
     required this.label,
-    required this.icon,
+    this.icon,
     required this.onTap,
     this.selected = false,
     this.shortcut,
   });
 
   final String label;
-  final IconData icon;
+
+  /// Null shows the label alone, for example a note title.
+  final IconData? icon;
   final VoidCallback onTap;
   final bool selected;
 

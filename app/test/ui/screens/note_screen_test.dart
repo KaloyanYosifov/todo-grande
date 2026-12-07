@@ -86,7 +86,7 @@ void main() {
   testWidgets('a link opens the note, or offers Create note', (tester) async {
     final h = await seeded();
     await h.pump(tester, location: '/notes/n1');
-    await tester.tap(find.text('Gift list'));
+    await tester.tap(find.text('Gift list').last);
     await tester.pumpAndSettle();
     expect(find.text('socks'), findsOneWidget);
 
@@ -101,7 +101,7 @@ void main() {
   testWidgets('a tag opens the tag filter', (tester) async {
     final h = await seeded();
     await h.pump(tester, location: '/notes/n1');
-    await tester.tap(find.text('#travel'));
+    await tester.tap(find.text('#travel').last);
     await tester.pumpAndSettle();
     expect(find.text('Notes with #travel'), findsOneWidget);
     expect(find.bySemanticsLabel('Open Trip'), findsOneWidget);
@@ -113,8 +113,8 @@ void main() {
   ) async {
     final h = await seeded();
     await h.pump(tester, location: '/notes/n1');
-    expect(find.text('Backlinks'), findsOneWidget);
-    expect(find.text('Plans'), findsOneWidget);
+    expect(find.text('Backlinks (1)'), findsOneWidget);
+    expect(find.bySemanticsLabel('Open Plans'), findsOneWidget);
     expect(find.text('read [[Trip]] soon'), findsOneWidget);
   });
 

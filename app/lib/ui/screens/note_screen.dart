@@ -11,6 +11,7 @@ import '../../data/db/app_database.dart';
 import '../../data/repos/lists_repo.dart';
 import '../../data/repos/notes_repo.dart';
 import '../../data/repos/tasks_repo.dart';
+import '../../domain/markdown.dart' show parseNote;
 import '../../domain/note_tasks.dart';
 import '../../domain/quick_add.dart' show formatDate;
 import '../components/components.dart';
@@ -238,7 +239,7 @@ class _NoteScreenState extends State<NoteScreen> {
           if (links.isEmpty) return const SizedBox.shrink();
           return TgGroup(
             TgGroupProps(
-              title: 'Backlinks',
+              title: 'Backlinks (${links.length})',
               children: [
                 for (final b in links)
                   TgItemRow(
@@ -288,10 +289,75 @@ class _NoteScreenState extends State<NoteScreen> {
                 final tasks = {
                   for (final t in tasksSnap.data ?? const <TaskRow>[]) t.id: t,
                 };
+                final phone = isPhone(context);
+                final body = ListView(
+                  children: [
+                    if (_error != null)
+                      TgAlert(
+                        TgAlertProps(message: _error!, tone: TgTone.danger),
+                      ),
+                    StreamBuilder<List<NoteConflictRow>>(
+                      stream: _conflicts,
+                      builder: (context, c) => Column(
+                        children: [
+                          for (final row in c.data ?? const <NoteConflictRow>[])
+                            _conflictAlert(note, row),
+                        ],
+                      ),
+                    ),
+                    if (_editing)
+                      // A synced change of the note keeps the editor and the typed text.
+                      NoteEditor(
+                        key: ValueKey('editor-${note.id}'),
+                        title: note.title,
+                        body: _editBody ?? note.bodyMd,
+                        onSave: (title, body) =>
+                            _save(_editStart ?? note, title, body),
+                        onCancel: () => setState(() {
+                          _editing = false;
+                          _editStart = null;
+                          _editBody = null;
+                        }),
+                      )
+                    else if (note.bodyMd.trim().isEmpty)
+                      const TgEmpty(
+                        TgEmptyProps(message: 'This note is empty.'),
+                      )
+                    else
+                      NoteView(
+                        now: s.now(),
+                        body: note.bodyMd,
+                        tasks: tasks,
+                        memberNames: names,
+                        onToggle: (id, done) => s.tasks.setDone(id, done),
+                        onLink: (title) => _openLink(note, title),
+                        onTag: (tag) => context.go(
+                          '${Routes.notes}?tag=${Uri.encodeQueryComponent(tag)}',
+                        ),
+                      ),
+                    _backlinks(s, note),
+                  ],
+                );
                 return TgPage(
                   TgPageProps(
                     title: note.title,
                     header: const PhoneSyncLabel(),
+                    maxWidth: phone ? null : 680,
+                    navigation: [
+                      StreamBuilder<List<ListRow>>(
+                        stream: s.lists.watchLists(),
+                        builder: (context, lists) {
+                          final list = (lists.data ?? const <ListRow>[])
+                              .where((l) => l.id == note.listId)
+                              .firstOrNull;
+                          return list == null
+                              ? const SizedBox.shrink()
+                              : TgBadge(TgBadgeProps(text: list.name));
+                        },
+                      ),
+                      for (final tag in parseNote(note.bodyMd).tags)
+                        TgBadge(TgBadgeProps(text: '#$tag')),
+                    ],
                     actions: [
                       if (!_editing)
                         TgButton(
@@ -303,55 +369,12 @@ class _NoteScreenState extends State<NoteScreen> {
                           ),
                         ),
                     ],
-                    body: ListView(
-                      children: [
-                        if (_error != null)
-                          TgAlert(
-                            TgAlertProps(message: _error!, tone: TgTone.danger),
+                    body: phone
+                        ? body
+                        : Padding(
+                            padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+                            child: TgPanel(TgPanelProps(child: body)),
                           ),
-                        StreamBuilder<List<NoteConflictRow>>(
-                          stream: _conflicts,
-                          builder: (context, c) => Column(
-                            children: [
-                              for (final row
-                                  in c.data ?? const <NoteConflictRow>[])
-                                _conflictAlert(note, row),
-                            ],
-                          ),
-                        ),
-                        if (_editing)
-                          // A synced change of the note keeps the editor and the typed text.
-                          NoteEditor(
-                            key: ValueKey('editor-${note.id}'),
-                            title: note.title,
-                            body: _editBody ?? note.bodyMd,
-                            onSave: (title, body) =>
-                                _save(_editStart ?? note, title, body),
-                            onCancel: () => setState(() {
-                              _editing = false;
-                              _editStart = null;
-                              _editBody = null;
-                            }),
-                          )
-                        else if (note.bodyMd.trim().isEmpty)
-                          const TgEmpty(
-                            TgEmptyProps(message: 'This note is empty.'),
-                          )
-                        else
-                          NoteView(
-                            now: s.now(),
-                            body: note.bodyMd,
-                            tasks: tasks,
-                            memberNames: names,
-                            onToggle: (id, done) => s.tasks.setDone(id, done),
-                            onLink: (title) => _openLink(note, title),
-                            onTag: (tag) => context.go(
-                              '${Routes.notes}?tag=${Uri.encodeQueryComponent(tag)}',
-                            ),
-                          ),
-                        _backlinks(s, note),
-                      ],
-                    ),
                   ),
                 );
               },
