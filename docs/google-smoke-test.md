@@ -11,7 +11,7 @@ The automated tests use the fake Google server. Do this check against the real G
    - Remove `GOOGLE_AUTH_URL`, `GOOGLE_TOKEN_URL` and `GOOGLE_API_BASE`, so that the api uses the real Google endpoints.
    - Add `http://localhost:17088/api/google/callback` as an authorized redirect URI of the client.
 4. Never put the credentials in a test, a log, a screenshot or a commit.
-5. Start the stack with `make stack-up`, and log in as `you@example.com` (see `scripts/seed-dev-users.sh`).
+5. Start the stack with `DISABLE_TOTP=true make stack-up`, run `scripts/seed-dev-users.sh`, and log in as `you@example.com` on the auth host.
 
 ## Steps
 

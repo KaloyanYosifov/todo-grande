@@ -3,8 +3,6 @@ package lists_test
 import (
 	"bytes"
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -15,7 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/KaloyanYosifov/go-shares/auth"
+	"github.com/KaloyanYosifov/auth/authverify"
+	"github.com/KaloyanYosifov/auth/authverify/authverifytest"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/KaloyanYosifov/todo-grande/api/internal/lists"
@@ -29,14 +28,12 @@ const (
 
 	inboxID  = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
 	sharedID = "3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a"
-
-	issuer = "https://todo.example.com"
 )
 
 type env struct {
 	t      *testing.T
 	pool   *pgxpool.Pool
-	tokens *auth.Tokens
+	issuer *authverifytest.Issuer
 	mux    *http.ServeMux
 	now    time.Time
 }
@@ -48,10 +45,10 @@ func setup(t *testing.T) *env {
 	pool := testutil.StartPostgres(t)
 	ctx := context.Background()
 	_, err := pool.Exec(ctx, `
-		INSERT INTO users (id, email, password_hash, role) VALUES
-			('`+ownerID+`', 'owner@example.com', 'x', 'user'),
-			('`+memberID+`', 'member@example.com', 'x', 'user'),
-			('`+otherID+`', 'other@example.com', 'x', 'user');
+		INSERT INTO users (id, email) VALUES
+			('`+ownerID+`', 'owner@example.com'),
+			('`+memberID+`', 'member@example.com'),
+			('`+otherID+`', 'other@example.com');
 		INSERT INTO lists (id, owner_id, name, is_inbox) VALUES
 			('`+inboxID+`', '`+ownerID+`', 'Inbox', true),
 			('`+sharedID+`', '`+ownerID+`', 'Us', false);
@@ -63,29 +60,15 @@ func setup(t *testing.T) *env {
 		t.Fatalf("seed: %v", err)
 	}
 
-	_, key, err := ed25519.GenerateKey(rand.Reader)
+	e := &env{t: t, pool: pool, issuer: authverifytest.NewIssuer(t), mux: http.NewServeMux(), now: time.Now()}
+	verifier, err := authverify.New(e.issuer.Config("tg-api"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := auth.Config{
-		Issuer:            issuer,
-		Audiences:         auth.Audiences{API: "tg-api", Sync: "tg-powersync", MFA: "tg-mfa"},
-		TOTPIssuer:        "Todo Grande",
-		RefreshCookieName: "tg_refresh",
-		CSRFValue:         "todo-grande",
-	}
-	e := &env{t: t, pool: pool, tokens: auth.NewTokens(key, issuer, cfg.Audiences), mux: http.NewServeMux(), now: time.Now()}
-	authHandlers := auth.NewHandlers(auth.Deps{
-		Pool:     pool,
-		Tokens:   e.tokens,
-		ClientIP: func(*http.Request) netip.Addr { return netip.MustParseAddr("127.0.0.1") },
-		Config:   cfg,
-		Now:      func() time.Time { return e.now },
-	})
 	h := lists.NewHandlers(pool, slog.New(slog.NewTextHandler(io.Discard, nil)),
 		func(*http.Request) netip.Addr { return netip.MustParseAddr("127.0.0.1") })
 	h.Now = func() time.Time { return e.now }
-	h.Register(e.mux, authHandlers.RequireUser)
+	h.Register(e.mux, verifier.RequireUser)
 	return e
 }
 
@@ -100,10 +83,7 @@ func (e *env) do(userID, method, path string, body any) *httptest.ResponseRecord
 		r = bytes.NewReader(raw)
 	}
 	req := httptest.NewRequest(method, path, r)
-	tok, err := e.tokens.IssueAccessToken(userID, e.now)
-	if err != nil {
-		e.t.Fatal(err)
-	}
+	tok := e.issuer.Token(e.t, userID, "user@example.com", "tg-api")
 	req.Header.Set("Authorization", "Bearer "+tok)
 	rec := httptest.NewRecorder()
 	e.mux.ServeHTTP(rec, req)

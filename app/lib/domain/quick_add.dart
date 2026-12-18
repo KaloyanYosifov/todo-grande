@@ -36,9 +36,25 @@ const _weekdays = {
   'sun': 7,
 };
 
-String _two(int n) => n.toString().padLeft(2, '0');
+/// [n] with a leading zero, for example `07`.
+String twoDigits(int n) => n.toString().padLeft(2, '0');
 
-String formatDate(DateTime d) => '${d.year}-${_two(d.month)}-${_two(d.day)}';
+String formatDate(DateTime d) =>
+    '${d.year}-${twoDigits(d.month)}-${twoDigits(d.day)}';
+
+/// The HH:MM of [d].
+String hhmm(DateTime d) => '${twoDigits(d.hour)}:${twoDigits(d.minute)}';
+
+/// The day [n] calendar days after the day of [d]. A [Duration] of one day
+/// is not one calendar day when the clock changes.
+DateTime addDays(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
+
+/// The number of calendar days from the day of [from] to the day of [to].
+int daysBetween(DateTime from, DateTime to) => DateTime.utc(
+  to.year,
+  to.month,
+  to.day,
+).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
 
 final _time = RegExp(r'^([01]?\d|2[0-3]):([0-5]\d)$');
 final _iso = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
@@ -52,7 +68,13 @@ DateTime? _validDate(int y, int m, int d) {
 
 /// Reads a date, a time, a duration, a reminder and a list from [text]. The
 /// rest is the title. A list tag with no matching list stays in the title.
-QuickAdd parseQuickAdd(String text, DateTime now, List<ListRef> lists) {
+/// [defaultListId] is the list for a text with no list tag. Null is Inbox.
+QuickAdd parseQuickAdd(
+  String text,
+  DateTime now,
+  List<ListRef> lists, {
+  String? defaultListId,
+}) {
   final today = DateTime(now.year, now.month, now.day);
   final words = text
       .trim()
@@ -97,12 +119,12 @@ QuickAdd parseQuickAdd(String text, DateTime now, List<ListRef> lists) {
         continue;
       }
       if (lower == 'tomorrow') {
-        date = today.add(const Duration(days: 1));
+        date = addDays(today, 1);
         continue;
       }
       final weekday = _weekdays[lower];
       if (weekday != null) {
-        date = today.add(Duration(days: (weekday - today.weekday) % 7));
+        date = addDays(today, (weekday - today.weekday) % 7);
         continue;
       }
       final iso = _iso.firstMatch(word);
@@ -117,8 +139,9 @@ QuickAdd parseQuickAdd(String text, DateTime now, List<ListRef> lists) {
       final dm = _dayMonth.firstMatch(word);
       if (dm != null) {
         var d = _validDate(today.year, int.parse(dm[2]!), int.parse(dm[1]!));
-        if (d != null && d.isBefore(today))
+        if (d != null && d.isBefore(today)) {
           d = _validDate(today.year + 1, d.month, d.day);
+        }
         if (d != null) {
           date = d;
           continue;
@@ -127,7 +150,7 @@ QuickAdd parseQuickAdd(String text, DateTime now, List<ListRef> lists) {
     }
     final t = _time.firstMatch(word);
     if (time == null && t != null) {
-      time = '${_two(int.parse(t[1]!))}:${t[2]}';
+      time = '${twoDigits(int.parse(t[1]!))}:${t[2]}';
       continue;
     }
     final m = _minutes.firstMatch(lower);
@@ -143,7 +166,7 @@ QuickAdd parseQuickAdd(String text, DateTime now, List<ListRef> lists) {
   final inbox = lists.where((l) => l.isInbox);
   return QuickAdd(
     title: title.join(' '),
-    listId: listId ?? (inbox.isEmpty ? null : inbox.first.id),
+    listId: listId ?? defaultListId ?? (inbox.isEmpty ? null : inbox.first.id),
     date: date == null ? null : formatDate(date),
     time: time,
     durationMin: duration,

@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:todo_grande/data/auth/auth_client.dart';
 import 'package:todo_grande/data/db/app_database.dart';
+import 'package:todo_grande/data/sync/sync_state.dart';
+import 'package:todo_grande/ui/kit/props.dart';
 import 'package:todo_grande/ui/screens/settings_screen.dart';
 
 import '../../data/auth/fakes.dart';
@@ -114,5 +117,26 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Make an invite link'));
     await tester.pumpAndSettle();
     expect(find.text('New list'), findsWidgets);
+  });
+
+  testWidgets('Log out asks first while changes wait for the upload', (
+    tester,
+  ) async {
+    final h = await Harness.create();
+    h.sync.value = const SyncState(
+      'Offline · 2 pending',
+      TgSyncKind.offline,
+      pending: 2,
+    );
+    await h.pump(tester, location: '/settings');
+    await tester.tap(find.bySemanticsLabel('Log out'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('2 changes are not on the server yet'),
+      findsOneWidget,
+    );
+    await tester.tap(find.bySemanticsLabel('Cancel'));
+    await tester.pumpAndSettle();
+    expect(h.services.auth.status.value, AuthStatus.loggedIn);
   });
 }

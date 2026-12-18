@@ -1,7 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
-import '../../domain/quick_add.dart' show formatDate;
+import '../../domain/quick_add.dart' show addDays, formatDate;
 import '../db/app_database.dart';
 
 /// The fields of a new task.
@@ -15,6 +15,7 @@ class TaskDraft {
     this.reminderMin,
     this.assigneeId,
     this.noteId,
+    this.bodyMd,
   });
 
   final String listId;
@@ -25,6 +26,7 @@ class TaskDraft {
   final int? reminderMin;
   final String? assigneeId;
   final String? noteId;
+  final String? bodyMd;
 }
 
 /// The rows of the Today screen.
@@ -56,7 +58,7 @@ String nowIso(DateTime now) => now.toUtc().toIso8601String();
 TodayTasks splitToday(Iterable<TaskRow> rows, DateTime now) {
   final today = formatDate(now);
   final dayStart = DateTime(now.year, now.month, now.day);
-  final dayEnd = dayStart.add(const Duration(days: 1));
+  final dayEnd = addDays(dayStart, 1);
   bool doneToday(TaskRow r) {
     final at = DateTime.tryParse(r.doneAt ?? '')?.toLocal();
     return at != null && !at.isBefore(dayStart) && at.isBefore(dayEnd);
@@ -159,6 +161,7 @@ class TasksRepo {
             reminderMin: Value(d.reminderMin),
             assigneeId: Value(d.assigneeId),
             noteId: Value(d.noteId),
+            bodyMd: Value(d.bodyMd),
             createdBy: userId() ?? '',
             sortKey: Value(await _nextSortKey(d.listId)),
             createdAt: Value(now),

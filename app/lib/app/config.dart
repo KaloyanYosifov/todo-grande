@@ -9,10 +9,15 @@ export 'config_io.dart'
 /// The server URLs of the app. An empty [apiUrl] means the same origin as the
 /// page, which is the case of the web build behind the nginx proxy.
 class AppConfig {
-  const AppConfig({required this.apiUrl, required this.powersyncUrl});
+  const AppConfig({
+    required this.apiUrl,
+    required this.powersyncUrl,
+    required this.authUrl,
+  });
 
-  /// The native builds get the URLs from `--dart-define=API_URL=...` and
-  /// `--dart-define=POWERSYNC_URL=...`. Tests pass [defines].
+  /// The native builds get the URLs from `--dart-define=API_URL=...`,
+  /// `--dart-define=POWERSYNC_URL=...` and `--dart-define=AUTH_URL=...`.
+  /// Tests pass [defines].
   factory AppConfig.fromDefines([Map<String, String>? defines]) {
     String read(String name, String compiled) =>
         defines == null ? compiled : (defines[name] ?? '');
@@ -23,19 +28,27 @@ class AppConfig {
       powersyncUrl: _trimSlash(
         read('POWERSYNC_URL', const String.fromEnvironment('POWERSYNC_URL')),
       ),
+      authUrl: _trimSlash(
+        read('AUTH_URL', const String.fromEnvironment('AUTH_URL')),
+      ),
     );
   }
 
   factory AppConfig.fromJson(Map<String, dynamic> json) => AppConfig(
     apiUrl: _trimSlash(json['apiUrl'] as String? ?? ''),
     powersyncUrl: _trimSlash(json['powersyncUrl'] as String? ?? ''),
+    authUrl: _trimSlash(json['authUrl'] as String? ?? ''),
   );
 
   final String apiUrl;
   final String powersyncUrl;
+  final String authUrl;
 
   /// The URL of an api path, for example `/api/sync/upload`.
   Uri api(String path) => Uri.parse('$apiUrl$path');
+
+  /// The URL of an auth host path, for example `/oauth/token`.
+  Uri auth(String path) => Uri.parse('$authUrl$path');
 
   static String _trimSlash(String s) =>
       s.endsWith('/') ? s.substring(0, s.length - 1) : s;

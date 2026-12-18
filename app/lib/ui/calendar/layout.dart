@@ -1,4 +1,5 @@
 import '../../data/repos/calendar_repo.dart';
+import '../../domain/quick_add.dart' show addDays, daysBetween;
 
 /// The grid math of the calendar views. The views place the kit components
 /// with these numbers.
@@ -55,8 +56,9 @@ List<PlacedItem> layoutDay(List<CalendarItem> timed) {
       columnEnds[column] = item.end;
     }
     group.add((item, column));
-    if (item.end.isAfter(groupEnd) || group.length == 1)
+    if (item.end.isAfter(groupEnd) || group.length == 1) {
       groupEnd = item.end.isAfter(groupEnd) ? item.end : groupEnd;
+    }
   }
   flush();
   return out;
@@ -77,11 +79,10 @@ VerticalBox verticalBox(
   int startHour = 0,
 }) {
   final day = dayOf(start);
-  double hours(DateTime t) => t.difference(day).inMinutes / 60;
+  // The wall clock, so that a day with a clock change still has 24 rows.
+  double hours(DateTime t) => dayOf(t) == day ? t.hour + t.minute / 60 : 24.0;
   final top = (hours(start) - startHour) * hourHeight;
-  final endHours = end.isAfter(day.add(const Duration(days: 1)))
-      ? 24.0
-      : hours(end);
+  final endHours = hours(end);
   final height = (endHours - hours(start)) * hourHeight;
   return VerticalBox(top, height < hourHeight / 4 ? hourHeight / 4 : height);
 }
@@ -89,15 +90,14 @@ VerticalBox verticalBox(
 /// The 1-based columns (first and last) that an all-day item covers in the
 /// week from [weekStart], or null when it is outside the week.
 ({int first, int last})? weekSpan(CalendarItem item, DateTime weekStart) {
-  final weekEnd = weekStart.add(const Duration(days: 7));
-  if (!item.end.isAfter(weekStart) || !item.start.isBefore(weekEnd))
+  final weekEnd = addDays(weekStart, 7);
+  if (!item.end.isAfter(weekStart) || !item.start.isBefore(weekEnd)) {
     return null;
+  }
   final start = item.start.isBefore(weekStart) ? weekStart : dayOf(item.start);
   final lastDay = dayOf(item.end.subtract(const Duration(minutes: 1)));
-  final end = lastDay.isBefore(weekEnd)
-      ? lastDay
-      : weekEnd.subtract(const Duration(days: 1));
-  int column(DateTime d) => dayOf(d).difference(weekStart).inDays + 1;
+  final end = lastDay.isBefore(weekEnd) ? lastDay : addDays(weekEnd, -1);
+  int column(DateTime d) => daysBetween(weekStart, d) + 1;
   return (first: column(start), last: column(end));
 }
 
@@ -168,7 +168,7 @@ CellContent cellContent(List<CalendarItem> items, {int maxChips = 2}) =>
 /// The items of [day]: all-day items that cover it and timed items that start
 /// on it.
 List<CalendarItem> itemsOnDay(CalendarRange range, DateTime day) {
-  final next = day.add(const Duration(days: 1));
+  final next = addDays(day, 1);
   return [
     for (final i in range.allDay)
       if (i.start.isBefore(next) && i.end.isAfter(day)) i,

@@ -2,22 +2,18 @@ package upload_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"net/netip"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/KaloyanYosifov/go-shares/auth"
+	"github.com/KaloyanYosifov/auth/authverify"
+	"github.com/KaloyanYosifov/auth/authverify/authverifytest"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/KaloyanYosifov/todo-grande/api/internal/httpserver"
 	"github.com/KaloyanYosifov/todo-grande/api/internal/upload"
 )
 
@@ -26,25 +22,15 @@ const userC = "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f"
 // resolveMux returns the conflict route and a function that calls it.
 func resolveMux(t *testing.T, pool *pgxpool.Pool) func(userID, conflictID, body string) int {
 	t.Helper()
-	_, key, err := ed25519.GenerateKey(rand.Reader)
+	issuer := authverifytest.NewIssuer(t)
+	verifier, err := authverify.New(issuer.Config("tg-api"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := httpserver.AuthConfig("http://app.test")
-	tokens := auth.NewTokens(key, cfg.Issuer, cfg.Audiences)
-	authHandlers := auth.NewHandlers(auth.Deps{
-		Pool:     pool,
-		Tokens:   tokens,
-		ClientIP: func(*http.Request) netip.Addr { return netip.MustParseAddr("127.0.0.1") },
-		Config:   cfg,
-	})
 	mux := http.NewServeMux()
-	upload.RegisterConflictRoutes(mux, authHandlers.RequireUser, pool, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	upload.RegisterConflictRoutes(mux, verifier.RequireUser, pool, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	return func(userID, conflictID, body string) int {
-		tok, err := tokens.IssueAccessToken(userID, time.Now())
-		if err != nil {
-			t.Fatal(err)
-		}
+		tok := issuer.Token(t, userID, "user@example.com", "tg-api")
 		req := httptest.NewRequest(http.MethodPost, "/api/notes/"+noteID+"/conflicts/"+conflictID+"/resolve", strings.NewReader(body))
 		req.Header.Set("Authorization", "Bearer "+tok)
 		req.Header.Set("Content-Type", "application/json")
@@ -109,7 +95,7 @@ func TestResolveConflict(t *testing.T) {
 	t.Run("non-member", func(t *testing.T) {
 		pool := setup(t)
 		if _, err := pool.Exec(context.Background(),
-			`INSERT INTO users (id, email, password_hash, role) VALUES ($1, 'c@example.com', 'x', 'user')`, userC); err != nil {
+			`INSERT INTO users (id, email) VALUES ($1, 'c@example.com')`, userC); err != nil {
 			t.Fatal(err)
 		}
 		putNote(t, pool, 2, "version two")

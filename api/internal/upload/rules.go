@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KaloyanYosifov/go-shares/syncupload"
+	"github.com/KaloyanYosifov/auth/syncupload"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -20,7 +20,7 @@ func reject(code, msg string) *syncupload.Result {
 	return &syncupload.Result{Status: syncupload.Rejected, Code: code, Message: msg}
 }
 
-// MapPgError keeps the generic mapping of go-shares.
+// MapPgError keeps the generic mapping of syncupload.
 func (Rules) MapPgError(string, *pgconn.PgError) *syncupload.Result {
 	return nil
 }
@@ -51,6 +51,8 @@ func (Rules) Check(ctx context.Context, tx pgx.Tx, userID string, op syncupload.
 					return reject("invalid_time_zone", "time_zone is not an IANA time zone"), nil
 				} else if _, err := time.LoadLocation(zone); err != nil {
 					return reject("invalid_time_zone", "time_zone is not an IANA time zone"), nil
+				} else if err := queueZoneChange(ctx, tx, userID, op.ID, zone); err != nil {
+					return nil, err
 				}
 			default:
 				return reject("forbidden_field", fmt.Sprintf("user_settings does not accept field %q", k)), nil
@@ -58,6 +60,22 @@ func (Rules) Check(ctx context.Context, tx pgx.Tx, userID string, op syncupload.
 		}
 	}
 	return nil, nil
+}
+
+// queueZoneChange puts the tasks with a Google event of the user in the
+// outbox when the zone changes, so that the events keep their clock time.
+func queueZoneChange(ctx context.Context, tx pgx.Tx, userID, settingsID, zone string) error {
+	_, err := tx.Exec(ctx,
+		`INSERT INTO calendar_outbox (task_id)
+		 SELECT te.task_id FROM task_events te
+		 WHERE te.user_id = $1 AND EXISTS (
+		     SELECT 1 FROM user_settings s
+		     WHERE s.id::text = $2 AND s.user_id = $1 AND s.time_zone IS DISTINCT FROM $3)`,
+		userID, settingsID, zone)
+	if err != nil {
+		return fmt.Errorf("queue zone change: %w", err)
+	}
+	return nil
 }
 
 // checkList checks the owner and Inbox rules of a list.

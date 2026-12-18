@@ -132,6 +132,37 @@ void main() {
     expect(tester.getTopLeft(find.text('Today')).dy, greaterThanOrEqualTo(47));
   });
 
+  testWidgets('TgSelect shows the choice like a form row value and selects', (
+    tester,
+  ) async {
+    int? picked;
+    await pumpPaper(
+      tester,
+      TgSelect(
+        TgSelectProps(
+          options: const ['Inbox', 'Us'],
+          selected: 0,
+          onSelect: (i) => picked = i,
+        ),
+      ),
+    );
+    final style = tester.widget<DefaultTextStyle>(
+      find
+          .ancestor(
+            of: find.text('Inbox'),
+            matching: find.byType(DefaultTextStyle),
+          )
+          .first,
+    );
+    expect(style.style.fontWeight, KWeight.regular);
+    expect(style.style.fontSize, KTextSize.lg);
+    await tester.tap(find.text('Inbox'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Us').last);
+    await tester.pumpAndSettle();
+    expect(picked, 1);
+  });
+
   testWidgets('TgButton with onPressed null is disabled', (tester) async {
     await pumpPaper(
       tester,
@@ -141,6 +172,26 @@ void main() {
       find.byWidgetPredicate((w) => w is ButtonStyleButton),
     );
     expect(button.enabled, isFalse);
+  });
+
+  testWidgets('a text field has its label as its name one time', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pumpPaper(
+      tester,
+      const Column(
+        children: [
+          TgTextField(TgTextFieldProps(label: 'New list')),
+          TgTextField(TgTextFieldProps(label: 'Code', hint: 'ABC-123')),
+          TgTextField(TgTextFieldProps(label: 'Title', bare: true)),
+        ],
+      ),
+    );
+    for (final name in ['New list', 'Code', 'Title']) {
+      expect(find.bySemanticsLabel(name), findsOneWidget, reason: name);
+    }
+    handle.dispose();
   });
 
   testWidgets(
@@ -159,6 +210,27 @@ void main() {
           'Save task',
         ),
         (TgTextField(TgTextFieldProps(label: 'Title')), 'Title'),
+        // A field that opens with text keeps its label as its name.
+        (
+          TgTextField(
+            TgTextFieldProps(
+              label: 'Title',
+              bare: true,
+              controller: TextEditingController(text: 'Buy milk'),
+            ),
+          ),
+          'Title',
+        ),
+        (
+          TgTextField(
+            TgTextFieldProps(
+              label: 'Add a task',
+              showLabel: false,
+              controller: TextEditingController(text: 'Buy milk'),
+            ),
+          ),
+          'Add a task',
+        ),
         (
           TgCheckbox(
             TgCheckboxProps(

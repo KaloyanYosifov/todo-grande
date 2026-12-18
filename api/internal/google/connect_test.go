@@ -2,21 +2,19 @@ package google_test
 
 import (
 	"context"
-	"crypto/ed25519"
-	"crypto/rand"
 	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"net/netip"
 	"net/url"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/KaloyanYosifov/go-shares/auth"
+	"github.com/KaloyanYosifov/auth/authverify"
+	"github.com/KaloyanYosifov/auth/authverify/authverifytest"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/KaloyanYosifov/todo-grande/api/internal/google"
@@ -30,7 +28,7 @@ type connectEnv struct {
 	pool    *pgxpool.Pool
 	fake    *fake.Server
 	fakeSrv *httptest.Server
-	tokens  *auth.Tokens
+	issuer  *authverifytest.Issuer
 	mux     *http.ServeMux
 	svc     *google.Service
 	now     time.Time
@@ -40,26 +38,12 @@ func setupConnect(t *testing.T) *connectEnv {
 	t.Helper()
 	pool := setupDB(t)
 	f, srv := startFake(t)
-	_, key, err := ed25519.GenerateKey(rand.Reader)
+	e := &connectEnv{t: t, pool: pool, fake: f, fakeSrv: srv, issuer: authverifytest.NewIssuer(t),
+		mux: http.NewServeMux(), now: time.Now()}
+	verifier, err := authverify.New(e.issuer.Config("tg-api"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := auth.Config{
-		Issuer:            publicURL,
-		Audiences:         auth.Audiences{API: "tg-api", Sync: "tg-powersync", MFA: "tg-mfa"},
-		TOTPIssuer:        "Todo Grande",
-		RefreshCookieName: "tg_refresh",
-		CSRFValue:         "todo-grande",
-	}
-	e := &connectEnv{t: t, pool: pool, fake: f, fakeSrv: srv, tokens: auth.NewTokens(key, publicURL, cfg.Audiences),
-		mux: http.NewServeMux(), now: time.Now()}
-	authHandlers := auth.NewHandlers(auth.Deps{
-		Pool:     pool,
-		Tokens:   e.tokens,
-		ClientIP: func(*http.Request) netip.Addr { return netip.MustParseAddr("127.0.0.1") },
-		Config:   cfg,
-		Now:      func() time.Time { return e.now },
-	})
 	e.svc = &google.Service{
 		Pool:      pool,
 		Tokens:    &google.TokenStore{Pool: pool, Key: testKey, OAuth: oauthConfig(srv)},
@@ -68,7 +52,7 @@ func setupConnect(t *testing.T) *connectEnv {
 		Logger:    slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Now:       func() time.Time { return e.now },
 	}
-	e.svc.Register(e.mux, authHandlers.RequireUser)
+	e.svc.Register(e.mux, verifier.RequireUser)
 	return e
 }
 
@@ -76,10 +60,7 @@ func (e *connectEnv) do(userID, method, target string) *httptest.ResponseRecorde
 	e.t.Helper()
 	req := httptest.NewRequest(method, target, nil)
 	if userID != "" {
-		tok, err := e.tokens.IssueAccessToken(userID, e.now)
-		if err != nil {
-			e.t.Fatal(err)
-		}
+		tok := e.issuer.Token(e.t, userID, "user@example.com", "tg-api")
 		req.Header.Set("Authorization", "Bearer "+tok)
 	}
 	rec := httptest.NewRecorder()
@@ -257,6 +238,53 @@ func TestReconnectKeepsCalendar(t *testing.T) {
 	}
 	if n := e.count(`SELECT count(*) FROM calendars WHERE user_id = $1 AND is_app_calendar`, userA); n != 1 {
 		t.Errorf("app calendars = %d, want 1", n)
+	}
+}
+
+// A reconnect finds the events of the reused app calendar again, so the push
+// updates them and does not make a second event. Each dated task goes to the
+// outbox.
+func TestReconnectFindsEventsAndQueuesTasks(t *testing.T) {
+	e := setupConnect(t)
+	ctx := context.Background()
+	const listID = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+	const taskID = "2b3c4d5e-6f70-4a81-9b2c-3d4e5f607182"
+	_, err := e.pool.Exec(ctx, `
+		INSERT INTO lists (id, owner_id, name, is_inbox) VALUES ('`+listID+`', '`+userA+`', 'Inbox', true);
+		INSERT INTO list_members (list_id, user_id, role) VALUES ('`+listID+`', '`+userA+`', 'owner');
+		INSERT INTO tasks (id, list_id, title, date, created_by) VALUES ('`+taskID+`', '`+listID+`', 'Dentist', '2026-12-16', '`+userA+`')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	location(t, e.connect(userA))
+	if n := e.count(`SELECT count(*) FROM calendar_outbox WHERE task_id = $1`, taskID); n != 1 {
+		t.Errorf("outbox rows after connect = %d, want 1", n)
+	}
+
+	var appCal string
+	if err := e.pool.QueryRow(ctx, `SELECT app_calendar_id FROM google_accounts WHERE user_id = $1`, userA).Scan(&appCal); err != nil {
+		t.Fatal(err)
+	}
+	ts, err := e.svc.Tokens.TokenSource(ctx, userA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev, err := google.NewClient(ctx, e.fakeSrv.URL, ts).InsertEvent(ctx, appCal, google.Event{
+		Summary:      "Dentist",
+		Start:        &google.EventTime{Date: "2026-12-16"},
+		End:          &google.EventTime{Date: "2026-12-17"},
+		PrivateProps: map[string]string{google.TaskPropKey: taskID},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec := e.do(userA, http.MethodPost, "/api/google/disconnect"); rec.Code != http.StatusNoContent {
+		t.Fatalf("disconnect = %d", rec.Code)
+	}
+	location(t, e.connect(userA))
+	if n := e.count(`SELECT count(*) FROM task_events WHERE task_id = $1 AND user_id = $2 AND google_event_id = $3`,
+		taskID, userA, ev.ID); n != 1 {
+		t.Errorf("task_events of the found event = %d, want 1", n)
 	}
 }
 

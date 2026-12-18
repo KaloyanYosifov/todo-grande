@@ -46,7 +46,7 @@ test('share a list, add and assign tasks, and remove the member', async ({ brows
 
   // A removes B, and the list leaves B's side bar.
   await open(a, '/lists');
-  await tap(button(a, 'Remove Boris'));
+  await tap(button(a, `Remove ${userB.email.split('@')[0]}`));
   await tap(button(a, 'Confirm remove'));
   await expect(button(b, 'Us')).toHaveCount(0, { timeout: 20_000 });
 });

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../props.dart';
+import 'paper_brand.dart';
 import 'paper_tokens.dart';
 
 Widget paperSideBar(BuildContext context, TgSideBarProps p) {
@@ -26,42 +27,9 @@ Widget paperSideBar(BuildContext context, TgSideBarProps p) {
             Container(
               padding: const EdgeInsets.all(KSpace.s5),
               decoration: BoxDecoration(border: Border(bottom: line)),
-              child: Row(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: c.chalkBg,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Icon(Icons.check, size: 18, color: c.chalkGreen),
-                  ),
-                  const SizedBox(width: KSpace.s3),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          p.title,
-                          style: TextStyle(
-                            fontSize: KTextSize.lg,
-                            fontWeight: KWeight.bold,
-                            color: c.text,
-                          ),
-                        ),
-                        if (p.subtitle != null)
-                          Text(
-                            p.subtitle!,
-                            style: TextStyle(
-                              fontSize: KTextSize.xs,
-                              color: c.textMuted,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
+              child: paperBrand(
+                context,
+                TgBrandProps(title: p.title, subtitle: p.subtitle),
               ),
             ),
             Expanded(

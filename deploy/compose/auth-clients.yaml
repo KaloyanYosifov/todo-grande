@@ -1,0 +1,15 @@
+# The auth-server clients of the local and e2e stacks.
+# auth-server allows CORS for the origins of the http redirect URIs of a public client.
+clients:
+  - id: todo-grande
+    type: public
+    redirect_uris:
+      - todogrande://auth/callback
+      - http://localhost:17088/auth/callback
+      - http://localhost:28088/auth/callback
+    post_logout_redirect_uris:
+      - todogrande://logout
+      - http://localhost:17088/
+      - http://localhost:28088/
+    audience: [tg-api, tg-powersync]
+    refresh: true

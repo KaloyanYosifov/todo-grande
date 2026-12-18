@@ -21,19 +21,19 @@ import 'task_sheet.dart';
 String? _clock(String? time) =>
     time == null || time.length < 5 ? time : time.substring(0, 5);
 
-String hhmm(DateTime d) =>
-    '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
-
 /// Today: a summary, quick add, and the overdue, today and done rows. With a
 /// [date], it shows the tasks and the events of that day.
 class TodayScreen extends StatefulWidget {
-  const TodayScreen({super.key, this.openTaskId, this.date});
+  const TodayScreen({super.key, this.openTaskId, this.date, this.listId});
 
   /// A task to open in the sheet, from the route `/task/:id`.
   final String? openTaskId;
 
   /// The day to show as YYYY-MM-DD. Null is today.
   final String? date;
+
+  /// The list to show at the start. Null is all lists.
+  final String? listId;
 
   @override
   State<TodayScreen> createState() => _TodayScreenState();
@@ -46,8 +46,11 @@ class _TodayScreenState extends State<TodayScreen> {
   Stream<CalendarRange>? _events;
   Stream<List<ListRow>>? _lists;
 
+  /// Moves the screen to the next day at midnight, when it shows today.
+  Timer? _midnight;
+
   /// The list that the rows show, or null for all lists.
-  String? _listFilter;
+  late String? _listFilter = widget.listId;
 
   DateTime _today(AppServices s) {
     final now = s.now();
@@ -64,24 +67,37 @@ class _TodayScreenState extends State<TodayScreen> {
     super.didChangeDependencies();
     if (_tasks != null) return;
     final s = AppScope.of(context);
-    final day = _day(s);
-    _tasks = day == _today(s)
-        ? s.tasks.watchToday()
-        : s.tasks.watchToday(day: day);
-    _events = s.calendar.watchRange(day, day.add(const Duration(days: 1)));
+    _watchDay(s);
     _lists = s.lists.watchLists();
     final open = widget.openTaskId;
     if (open != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
         await showTaskSheet(context, taskId: open);
-        if (mounted) context.go(Routes.today);
+        if (!mounted) return;
+        // "From note" in the sheet already went to the note.
+        final router = GoRouter.of(context);
+        final at = router.routerDelegate.currentConfiguration.uri.path;
+        if (at == Routes.task(open)) router.go(Routes.today);
       });
     }
   }
 
+  void _watchDay(AppServices s) {
+    final day = _day(s);
+    _tasks = s.tasks.watchToday(day: day);
+    _events = s.calendar.watchRange(day, addDays(day, 1));
+    if (widget.date != null) return;
+    _midnight?.cancel();
+    final wait = addDays(day, 1).difference(s.now());
+    _midnight = Timer(wait + const Duration(seconds: 1), () {
+      if (mounted) setState(() => _watchDay(s));
+    });
+  }
+
   @override
   void dispose() {
+    _midnight?.cancel();
     _quick.dispose();
     _quickFocus.dispose();
     super.dispose();
@@ -103,13 +119,21 @@ class _TodayScreenState extends State<TodayScreen> {
     final q = parseQuickAdd(text, s.now(), [
       for (final l in lists)
         ListRef(id: l.id, name: l.name, isInbox: l.isInbox),
-    ]);
+    ], defaultListId: _listFilter);
     final listId = q.listId;
     if (listId == null || q.title.isEmpty) return;
     _quick.clear();
     // The next task can follow at once. Flutter web closes the text connection
-    // on Enter, and a focus from code then leaves the field deaf to keys.
-    if (!kIsWeb) _quickFocus.requestFocus();
+    // on Enter, and a focus while the old connection closes leaves the field
+    // deaf to keys. So the web focuses again after the field lost the focus.
+    if (kIsWeb) {
+      _quickFocus.unfocus();
+      Future<void>.delayed(const Duration(milliseconds: 100), () {
+        if (mounted) _quickFocus.requestFocus();
+      });
+    } else {
+      _quickFocus.requestFocus();
+    }
     await s.tasks.create(
       TaskDraft(
         listId: listId,
@@ -207,7 +231,7 @@ class _TodayScreenState extends State<TodayScreen> {
         label: 'Add a task',
         hint: 'Add a task',
         showLabel: false,
-        prefixIcon: Icons.search,
+        prefixIcon: Icons.add,
         controller: _quick,
         focusNode: _quickFocus,
         onSubmitted: (_) => _add(lists),
@@ -254,7 +278,7 @@ class _TodayScreenState extends State<TodayScreen> {
       '${dayName(d)} ${d.day} ${monthShort(d.month)}';
 
   String _title(DateTime day, DateTime today) =>
-      switch (day.difference(today).inDays) {
+      switch (daysBetween(today, day)) {
         0 => 'Today',
         1 => 'Tomorrow',
         -1 => 'Yesterday',

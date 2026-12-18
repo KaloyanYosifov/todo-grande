@@ -1,18 +1,16 @@
 package calendar_test
 
 import (
-	"crypto/ed25519"
-	"crypto/rand"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"net/netip"
 	"slices"
 	"testing"
 	"time"
 
-	"github.com/KaloyanYosifov/go-shares/auth"
+	"github.com/KaloyanYosifov/auth/authverify"
+	"github.com/KaloyanYosifov/auth/authverify/authverifytest"
 
 	"github.com/KaloyanYosifov/todo-grande/api/internal/calendar"
 	"github.com/KaloyanYosifov/todo-grande/api/internal/httpserver"
@@ -250,26 +248,16 @@ func TestRetryEndpoint(t *testing.T) {
 	e := setup(t)
 	e.exec(`INSERT INTO tasks (id, list_id, title, created_by) VALUES ($1, $2, 'Dentist', $3)`, taskID, shared, userA)
 
-	_, key, err := ed25519.GenerateKey(rand.Reader)
+	issuer := authverifytest.NewIssuer(t)
+	verifier, err := authverify.New(issuer.Config("tg-api"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := httpserver.AuthConfig("http://app.test")
-	tokens := auth.NewTokens(key, cfg.Issuer, cfg.Audiences)
-	authHandlers := auth.NewHandlers(auth.Deps{
-		Pool:     e.pool,
-		Tokens:   tokens,
-		ClientIP: func(*http.Request) netip.Addr { return netip.MustParseAddr("127.0.0.1") },
-		Config:   cfg,
-	})
 	mux := http.NewServeMux()
-	calendar.RegisterRetry(mux, authHandlers.RequireUser, e.pool, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	calendar.RegisterRetry(mux, verifier.RequireUser, e.pool, slog.New(slog.NewTextHandler(io.Discard, nil)))
 
 	do := func(userID string) int {
-		tok, err := tokens.IssueAccessToken(userID, time.Now())
-		if err != nil {
-			t.Fatal(err)
-		}
+		tok := issuer.Token(t, userID, "user@example.com", "tg-api")
 		req := httptest.NewRequest(http.MethodPost, "/api/tasks/"+taskID+"/google-retry", nil)
 		req.Header.Set("Authorization", "Bearer "+tok)
 		rec := httptest.NewRecorder()
@@ -287,5 +275,27 @@ func TestRetryEndpoint(t *testing.T) {
 	}
 	if n := e.count(`SELECT count(*) FROM calendar_outbox WHERE task_id = $1`, taskID); n != 1 {
 		t.Errorf("outbox rows after the non-member = %d, want 1", n)
+	}
+}
+
+// The app shows a task as moved in Google only when task_events.updated_at is
+// newer than the task edit, so a push keeps the two equal.
+func TestPushKeepsTaskEditTime(t *testing.T) {
+	e := setup(t)
+	e.connect(userA)
+	e.addTask(inboxA, "2026-12-16", "15:00", nil)
+	e.exec(`UPDATE tasks SET updated_at = now() - interval '1 hour' WHERE id = $1`, taskID)
+	e.push()
+	if n := e.count(`SELECT count(*) FROM task_events te JOIN tasks t ON t.id = te.task_id
+		WHERE te.task_id = $1 AND te.updated_at = t.updated_at`, taskID); n != 1 {
+		t.Errorf("task_events with the task edit time after a push = %d, want 1", n)
+	}
+	e.fakePost("/_fake/fail/1?status=400", nil)
+	e.exec(`UPDATE tasks SET title = 'Dentist at 4', updated_at = now() - interval '30 minutes' WHERE id = $1`, taskID)
+	e.enqueue()
+	e.push()
+	if n := e.count(`SELECT count(*) FROM task_events te JOIN tasks t ON t.id = te.task_id
+		WHERE te.task_id = $1 AND te.status = 'error' AND te.updated_at = t.updated_at`, taskID); n != 1 {
+		t.Errorf("task_events with the task edit time after a push error = %d, want 1", n)
 	}
 }

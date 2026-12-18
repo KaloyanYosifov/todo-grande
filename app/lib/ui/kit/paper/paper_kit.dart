@@ -4,6 +4,7 @@ import '../props.dart';
 import '../tg_kit.dart';
 import 'paper_alert.dart';
 import 'paper_badge.dart';
+import 'paper_brand.dart';
 import 'paper_button.dart';
 import 'paper_calendar_toggle.dart';
 import 'paper_checkbox.dart';
@@ -18,6 +19,7 @@ import 'paper_menu_button.dart';
 import 'paper_nav_bar.dart';
 import 'paper_page.dart';
 import 'paper_panel.dart';
+import 'paper_select.dart';
 import 'paper_sheet.dart';
 import 'paper_side_bar.dart';
 import 'paper_summary_board.dart';
@@ -107,6 +109,13 @@ class PaperKit extends TgKit {
 
   @override
   Widget panel(BuildContext context, TgPanelProps p) => paperPanel(context, p);
+
+  @override
+  Widget brand(BuildContext context, TgBrandProps p) => paperBrand(context, p);
+
+  @override
+  Widget select(BuildContext context, TgSelectProps p) =>
+      paperSelect(context, p);
 
   @override
   Widget weekStrip(BuildContext context, TgWeekStripProps p) =>

@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/KaloyanYosifov/go-shares/auth"
+	"github.com/KaloyanYosifov/auth/authverify"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -369,9 +369,10 @@ func (r *pushRun) upsert(ctx context.Context, task *Task, userID string, eventID
 	inc(r.p.Pushes)
 	_, err = r.p.Pool.Exec(ctx,
 		`INSERT INTO task_events (task_id, user_id, google_event_id, etag, status, error, updated_at)
-		 VALUES ($1, $2, $3, $4, 'ok', NULL, now())
+		 VALUES ($1, $2, $3, $4, 'ok', NULL, COALESCE((SELECT updated_at FROM tasks WHERE id = $1), now()))
 		 ON CONFLICT (task_id, user_id) DO UPDATE SET google_event_id = EXCLUDED.google_event_id,
-		     etag = EXCLUDED.etag, status = 'ok', error = NULL, updated_at = now()`,
+		     etag = EXCLUDED.etag, status = 'ok', error = NULL,
+		     updated_at = GREATEST(task_events.updated_at, EXCLUDED.updated_at)`,
 		task.ID, userID, out.ID, out.Etag)
 	if err != nil {
 		return fmt.Errorf("store task event: %w", err)
@@ -388,8 +389,9 @@ func (r *pushRun) markError(ctx context.Context, taskID, userID string, cause er
 		msg = apiErr.Message
 	}
 	_, err := r.p.Pool.Exec(ctx,
-		`INSERT INTO task_events (task_id, user_id, status, error, updated_at) VALUES ($1, $2, 'error', $3, now())
-		 ON CONFLICT (task_id, user_id) DO UPDATE SET status = 'error', error = EXCLUDED.error, updated_at = now()`,
+		`INSERT INTO task_events (task_id, user_id, status, error, updated_at) VALUES ($1, $2, 'error', $3, COALESCE((SELECT updated_at FROM tasks WHERE id = $1), now()))
+		 ON CONFLICT (task_id, user_id) DO UPDATE SET status = 'error', error = EXCLUDED.error,
+		     updated_at = GREATEST(task_events.updated_at, EXCLUDED.updated_at)`,
 		taskID, userID, msg)
 	if err != nil {
 		return fmt.Errorf("store push error: %w", err)
@@ -404,7 +406,7 @@ func RegisterRetry(mux *http.ServeMux, requireUser func(http.Handler) http.Handl
 		tag, err := pool.Exec(r.Context(),
 			`INSERT INTO calendar_outbox (task_id)
 			 SELECT t.id FROM tasks t JOIN list_members m ON m.list_id = t.list_id AND m.user_id = $2
-			 WHERE t.id::text = $1`, r.PathValue("id"), auth.UserID(r.Context()))
+			 WHERE t.id::text = $1`, r.PathValue("id"), authverify.UserID(r.Context()))
 		if err != nil {
 			logger.Error("google retry", "error", err)
 			http.Error(w, `{"error":"internal"}`, http.StatusInternalServerError)

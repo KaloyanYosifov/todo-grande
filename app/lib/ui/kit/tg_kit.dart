@@ -58,6 +58,10 @@ abstract class TgKit {
 
   Widget panel(BuildContext context, TgPanelProps p);
 
+  Widget brand(BuildContext context, TgBrandProps p);
+
+  Widget select(BuildContext context, TgSelectProps p);
+
   Widget weekStrip(BuildContext context, TgWeekStripProps p);
 
   Widget calendarToggle(BuildContext context, TgCalendarToggleProps p);

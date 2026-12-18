@@ -47,4 +47,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Connect Google'), findsOneWidget);
   });
+
+  testWidgets('with no Google calendars the side bar links to Settings', (
+    tester,
+  ) async {
+    final h = await Harness.create();
+    await h.pump(tester, width: 1280, location: '/calendar');
+    await tester.tap(find.bySemanticsLabel('Connect Google in Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Settings'), findsWidgets);
+    expect(find.bySemanticsLabel('Connect Google'), findsWidgets);
+  });
+
+  testWidgets('Manage lists in the side bar opens the Lists screen', (
+    tester,
+  ) async {
+    final h = await Harness.create();
+    await h.pump(tester, width: 1280);
+    await tester.tap(find.bySemanticsLabel('Manage lists'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Create list'), findsOneWidget);
+  });
 }

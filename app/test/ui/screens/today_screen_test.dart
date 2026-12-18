@@ -71,6 +71,43 @@ void main() {
     expect(find.text('Standup'), findsNothing);
   });
 
+  testWidgets('a list in the side bar opens Today for that list', (
+    tester,
+  ) async {
+    final h = await seeded();
+    h.tasks.rows.add(task('t8', 'Plan trip', list: 'us', date: '2026-12-06'));
+    await h.pump(tester, width: 1280);
+    await tester.tap(find.bySemanticsLabel('Us').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Plan trip'), findsOneWidget);
+    expect(find.text('Buy milk'), findsNothing);
+    await tester.enterText(find.bySemanticsLabel('Add a task'), 'Pack bags');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(h.tasks.created.last.listId, 'us');
+  });
+
+  testWidgets('at midnight Today shows the next day', (tester) async {
+    var clock = testNow;
+    final h = await Harness.create(now: () => clock);
+    h.tasks.rows.addAll([
+      task('t2', 'Buy milk', date: '2026-12-06'),
+      task(
+        't4',
+        'Walk',
+        date: '2026-12-06',
+        doneAt: testNow.toUtc().toIso8601String(),
+      ),
+    ]);
+    await h.pump(tester);
+    expect(find.text('Walk'), findsOneWidget);
+    clock = DateTime(2026, 12, 7, 0, 0, 1);
+    await tester.pump(const Duration(hours: 14, seconds: 2));
+    await tester.pump();
+    expect(find.text('Walk'), findsNothing);
+    expect(find.textContaining('was due'), findsOneWidget);
+  });
+
   testWidgets('rows are grouped as Overdue, Today and Done', (tester) async {
     final h = await seeded();
     await h.pump(tester);

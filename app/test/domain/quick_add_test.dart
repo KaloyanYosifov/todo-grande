@@ -19,6 +19,26 @@ void main() {
     expect(q.listId, 'us');
   });
 
+  test('addDays keeps the calendar day on a day with 25 hours', () {
+    // In Europe/Sofia, 31 Oct 2027 has 25 hours. make test-app sets that zone.
+    expect(formatDate(addDays(DateTime(2027, 10, 31), 1)), '2027-11-01');
+    expect(formatDate(addDays(DateTime(2027, 3, 28), 1)), '2027-03-29');
+    expect(formatDate(addDays(DateTime(2027, 11, 1), -1)), '2027-10-31');
+  });
+
+  test('tomorrow on a day with 25 hours', () {
+    final q = parseQuickAdd('Call tomorrow', DateTime(2027, 10, 31, 9), lists);
+    expect(q.date, '2027-11-01');
+  });
+
+  test('a default list replaces Inbox, and a tag still wins', () {
+    expect(parseQuickAdd('Pack', now, lists, defaultListId: 'us').listId, 'us');
+    expect(
+      parseQuickAdd('Pack #inbox', now, lists, defaultListId: 'us').listId,
+      'inbox',
+    );
+  });
+
   test('tomorrow with no time', () {
     final q = parse('Call landlord tomorrow');
     expect(q.title, 'Call landlord');

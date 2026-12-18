@@ -35,10 +35,21 @@ class ApiConnector extends PowerSyncBackendConnector {
   /// Set when the server needs a newer app.
   final ValueNotifier<bool> updateRequired;
 
+  /// The user that `POST /api/me` already seeded in this process.
+  String? _seededUser;
+
   @override
   Future<PowerSyncCredentials?> fetchCredentials() async {
     final token = await auth.accessToken();
     if (token == null) return null;
+    final userId = auth.session.userId;
+    // The api makes the Inbox of a new user on the first api request, and
+    // PowerSync never calls the api.
+    if (_seededUser != userId) {
+      final res = await auth.send('POST', '/api/me');
+      if (res.statusCode >= 300) throw UploadRetryException(res.statusCode);
+      _seededUser = userId;
+    }
     return PowerSyncCredentials(
       endpoint: config.powersyncUrl,
       token: token,

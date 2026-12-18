@@ -62,4 +62,12 @@ void main() {
     ]);
     expect(body, '- [x] Buy train tickets ^t-$a');
   });
+
+  test('refreshTaskLines leaves a code block as it is', () {
+    final code = '```\n- [ ] Buy tickets ^t-$a\n```';
+    final body = refreshTaskLines(code, const [
+      NoteTask(id: a, title: 'Buy train tickets', done: true),
+    ]);
+    expect(body, code);
+  });
 }

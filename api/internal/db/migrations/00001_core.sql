@@ -1,4 +1,12 @@
 -- +goose Up
+CREATE EXTENSION IF NOT EXISTS citext;
+
+-- The auth service owns the users. This table holds one row for each user who used Todo Grande.
+CREATE TABLE users (
+    id         uuid PRIMARY KEY,
+    email      citext NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
 
 -- Synced tables. Each one has a uuid id column, because PowerSync keys its
 -- rows by id.
@@ -243,3 +251,5 @@ DROP TABLE user_settings;
 DROP TABLE profiles;
 DROP TABLE list_members;
 DROP TABLE lists;
+DROP TABLE users;
+DROP EXTENSION citext;

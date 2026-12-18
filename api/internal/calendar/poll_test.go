@@ -3,6 +3,8 @@ package calendar_test
 import (
 	"testing"
 	"time"
+
+	"github.com/KaloyanYosifov/todo-grande/api/internal/google"
 )
 
 // taskState returns the date, the time (HH:MM), the duration and the title of the task.
@@ -265,5 +267,64 @@ func TestPollStatus(t *testing.T) {
 	}
 	if status != "revoked" || msg == "" {
 		t.Errorf("status = (%s, %q), want revoked with an error text", status, msg)
+	}
+}
+
+// An all-day event starts at UTC midnight of its date, so each device reads
+// the same date from start_at in any zone.
+func TestPollAllDayEventIsUTCMidnight(t *testing.T) {
+	e := setup(t)
+	e.connect(userA)
+	e.exec(`UPDATE user_settings SET time_zone = 'Europe/Sofia' WHERE user_id = $1`, userA)
+	e.exec(`INSERT INTO calendars (user_id, google_calendar_id, name, shown) VALUES ($1, 'work', 'Work', true)`, userA)
+	day := time.Now().AddDate(0, 0, 2).Format(time.DateOnly)
+	next := time.Now().AddDate(0, 0, 3).Format(time.DateOnly)
+	if _, err := e.googleClient(userA).InsertEvent(e.ctx, "work", google.Event{
+		Summary: "Holiday",
+		Start:   &google.EventTime{Date: day},
+		End:     &google.EventTime{Date: next},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	e.poll()
+	got := strs(e, `SELECT to_char(start_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') FROM calendar_events WHERE title = 'Holiday'`)
+	if len(got) != 1 || got[0] != day+" 00:00" {
+		t.Errorf("start_at in UTC = %v, want [%s 00:00]", got, day)
+	}
+}
+
+// A Google move stays newer than the task edit after the push that follows
+// it, so the app shows the moved border.
+func TestPollMoveSurvivesThePush(t *testing.T) {
+	e := setup(t)
+	id := e.pushedEvent()
+	e.userEdit(id, map[string]any{
+		"start": map[string]string{"dateTime": "2026-12-16T16:00:00+02:00", "timeZone": "Europe/Sofia"},
+		"end":   map[string]string{"dateTime": "2026-12-16T16:30:00+02:00", "timeZone": "Europe/Sofia"},
+	})
+	e.poll()
+	e.push()
+	if n := e.count(`SELECT count(*) FROM task_events te JOIN tasks t ON t.id = te.task_id
+		WHERE te.task_id = $1 AND te.updated_at > t.updated_at`, taskID); n == 0 {
+		t.Error("task_events.updated_at is not newer than the task after the push")
+	}
+}
+
+// A poll between the assignee change and its push sees the old event of A as
+// deleted. The task is no longer for A, so it keeps its date.
+func TestPollCancelledEventOfAnOldTargetKeepsTheDate(t *testing.T) {
+	e := setup(t)
+	e.connect(userA)
+	e.connect(userB)
+	e.addTask(shared, "2026-12-16", "15:00", ptr(userA))
+	e.push()
+	e.poll()
+	id := e.events(userA)[0].ID
+	e.exec(`UPDATE tasks SET assignee_id = $2 WHERE id = $1`, taskID, userB)
+	e.fakeDelete("/_fake/events/" + e.appCal[userA] + "/" + id)
+	e.poll()
+	date, clock, _, _ := e.taskState()
+	if deref(date) != "2026-12-16" || deref(clock) != "15:00" {
+		t.Errorf("task = %v %v, want 2026-12-16 15:00", deref(date), deref(clock))
 	}
 }

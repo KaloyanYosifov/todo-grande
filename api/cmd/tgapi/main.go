@@ -1,4 +1,4 @@
-// Command tgapi is the Todo Grande api: serve, migrate and admin.
+// Command tgapi is the Todo Grande api: serve and migrate.
 package main
 
 import (
@@ -20,7 +20,7 @@ import (
 	"github.com/KaloyanYosifov/todo-grande/api/internal/httpserver"
 )
 
-const usage = "usage: tgapi <serve|migrate|admin>"
+const usage = "usage: tgapi <serve|migrate>"
 
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
@@ -35,8 +35,6 @@ func main() {
 		err = serve(logger)
 	case "migrate":
 		err = migrate()
-	case "admin":
-		err = admin(os.Args[2:], os.Stdout)
 	default:
 		fmt.Fprintln(os.Stderr, usage)
 		os.Exit(2)
@@ -67,9 +65,6 @@ func serve(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
-	if cfg.TOTPDisabled {
-		logger.Warn("DISABLE_TOTP is set: login and invite setup skip the TOTP step. Use this only for local tests.")
-	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -79,7 +74,10 @@ func serve(logger *slog.Logger) error {
 	}
 	defer pool.Close()
 	poller := httpserver.Poller(cfg, logger, pool)
-	srv := httpserver.New(cfg, logger, pool, poller)
+	srv, err := httpserver.New(cfg, logger, pool, poller)
+	if err != nil {
+		return err
+	}
 
 	// The Google workers stop when serve returns, before the pool closes.
 	workerCtx, stopWorkers := context.WithCancel(ctx)

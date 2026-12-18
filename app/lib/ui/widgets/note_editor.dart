@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../data/repos/notes_repo.dart' show untitledNote;
 import '../components/components.dart';
 
 /// Edits the title and the markdown of a note.
@@ -22,7 +23,11 @@ class NoteEditor extends StatefulWidget {
 }
 
 class _NoteEditorState extends State<NoteEditor> {
-  late final _title = TextEditingController(text: widget.title);
+  // A new note opens with an empty title, so that typing does not add to
+  // "Untitled". An empty title keeps the old one on save.
+  late final _title = TextEditingController(
+    text: widget.title == untitledNote ? '' : widget.title,
+  );
   late final _body = TextEditingController(text: widget.body);
   bool _saving = false;
 
@@ -51,7 +56,13 @@ class _NoteEditorState extends State<NoteEditor> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TgTextField(TgTextFieldProps(label: 'Note title', controller: _title)),
+        TgTextField(
+          TgTextFieldProps(
+            label: 'Note title',
+            hint: untitledNote,
+            controller: _title,
+          ),
+        ),
         const SizedBox(height: 8),
         TgTextField(
           key: const ValueKey('note-editor'),

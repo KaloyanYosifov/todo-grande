@@ -13,6 +13,7 @@ import 'data/api/google_api.dart';
 import 'data/api/lists_api.dart';
 import 'data/api/notes_api.dart';
 import 'data/auth/auth_client.dart';
+import 'data/auth/oidc.dart';
 import 'data/auth/platform_store.dart';
 import 'data/auth/session.dart';
 import 'data/db/app_database.dart';
@@ -51,8 +52,8 @@ Future<void> startApp(
     client: platformHttpClient(),
     config: config,
     session: session,
+    oidc: platformOidcFlow(config),
     isWeb: kIsWeb,
-    deviceName: 'Todo Grande ${kIsWeb ? 'web' : defaultTargetPlatform.name}',
   );
   final ps = await openDatabase(path: dbPath);
   final db = AppDatabase(ps);
@@ -95,10 +96,16 @@ Future<void> startApp(
     steps = steps.then((_) => follow(status)).catchError((Object _) {});
   }
 
+  auth.clearLocalData = () {
+    steps = steps.then((_) => disconnectSync(ps)).catchError((Object _) {});
+    return steps;
+  };
+
+  if (kIsWeb) await _webStart(auth, session);
   auth.status.addListener(queueFollow);
   if (session.hasUser) {
     // Offline the refresh fails and the app opens with the local data.
-    unawaited(auth.refresh().then((_) {}, onError: (_) {}));
+    if (!kIsWeb) unawaited(auth.refresh().then((_) {}, onError: (_) {}));
     queueFollow();
   }
 
@@ -145,6 +152,30 @@ Future<void> startApp(
   auth.status.addListener(followTimeZone);
   followTimeZone();
   runApp(appRoot(services, buildRouter(services)));
+}
+
+/// The web build keeps no tokens over a reload. It finishes a login that
+/// comes back to `/auth/callback`, or it asks the auth service again with
+/// `prompt=none`, which leaves the page.
+Future<void> _webStart(AuthClient auth, Session session) async {
+  switch (takeCallback()) {
+    case final OidcResult result:
+      try {
+        await auth.completeWebCallback(result);
+      } on Object {
+        // No tokens: the login screen opens, and the local data stays.
+        if (session.hasUser) auth.status.value = AuthStatus.failed;
+      }
+    case OidcLoginRequired() || OidcCallbackFailed():
+      // The local data stays, and the login screen shows the reason. No
+      // new silent login starts, so the page does not loop.
+      if (session.hasUser) auth.status.value = AuthStatus.failed;
+    case null:
+      // Offline the app opens with the local data.
+      if (session.hasUser && browserOnline()) {
+        unawaited(auth.login(silent: true));
+      }
+  }
 }
 
 /// The root widget: the services, the theme kit and the router.

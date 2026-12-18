@@ -2,9 +2,11 @@ package db_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/KaloyanYosifov/todo-grande/api/internal/testutil"
@@ -17,7 +19,7 @@ var syncedTables = []string{
 
 var serverTables = []string{
 	"google_accounts", "calendar_cursors", "calendar_outbox", "google_oauth_states", "list_invites",
-	"users", "invites", "recovery_codes", "refresh_tokens", "deleted_records",
+	"users", "deleted_records",
 }
 
 func TestCoreTablesAndPublication(t *testing.T) {
@@ -74,7 +76,7 @@ func TestListMembersFKDeferred(t *testing.T) {
 	const userID = "6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7"
 	const listID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
 	_, err := pool.Exec(ctx,
-		`INSERT INTO users (id, email, password_hash, role) VALUES ($1, 'a@example.com', 'x', 'user')`, userID)
+		`INSERT INTO users (id, email) VALUES ($1, 'a@example.com')`, userID)
 	if err != nil {
 		t.Fatalf("insert user: %v", err)
 	}
@@ -94,6 +96,55 @@ func TestListMembersFKDeferred(t *testing.T) {
 	}
 	if err := tx.Commit(ctx); err != nil {
 		t.Fatalf("commit: %v", err)
+	}
+}
+
+func TestMigrateCreatesShadowUsers(t *testing.T) {
+	pool := testutil.StartPostgres(t)
+	ctx := context.Background()
+
+	rows, err := pool.Query(ctx, `SELECT column_name FROM information_schema.columns
+		WHERE table_schema = 'public' AND table_name = 'users' ORDER BY column_name`)
+	if err != nil {
+		t.Fatalf("query users columns: %v", err)
+	}
+	var columns []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			t.Fatalf("scan column: %v", err)
+		}
+		columns = append(columns, name)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("read columns: %v", err)
+	}
+	if want := []string{"created_at", "email", "id"}; !slices.Equal(columns, want) {
+		t.Errorf("users has columns %v, want %v", columns, want)
+	}
+
+	for table, want := range map[string]bool{
+		"deleted_records":      true,
+		"sync_db_version":      true,
+		"go_shares_db_version": false,
+	} {
+		var exists bool
+		if err := pool.QueryRow(ctx, "SELECT to_regclass('public.' || $1) IS NOT NULL", table).Scan(&exists); err != nil {
+			t.Fatalf("check table %s: %v", table, err)
+		}
+		if exists != want {
+			t.Errorf("table %s exists = %v, want %v", table, exists, want)
+		}
+	}
+
+	const userID = "3c2b1a09-8f7e-4d6c-9b5a-4e3d2c1b0a99"
+	if _, err := pool.Exec(ctx, `INSERT INTO users (id, email) VALUES ($1, 'a@example.com')`, userID); err != nil {
+		t.Fatalf("insert user: %v", err)
+	}
+	_, err = pool.Exec(ctx, `INSERT INTO users (id, email) VALUES ($1, 'b@example.com')`, userID)
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
+		t.Errorf("second insert of the same id: got %v, want a unique violation", err)
 	}
 }
 

@@ -18,9 +18,9 @@ func setupDB(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	pool := testutil.StartPostgres(t)
 	_, err := pool.Exec(context.Background(), `
-		INSERT INTO users (id, email, password_hash, role) VALUES
-			('`+userA+`', 'a@example.com', 'x', 'user'),
-			('`+userB+`', 'b@example.com', 'x', 'user');
+		INSERT INTO users (id, email) VALUES
+			('`+userA+`', 'a@example.com'),
+			('`+userB+`', 'b@example.com');
 		INSERT INTO google_status (user_id) VALUES ('`+userA+`'), ('`+userB+`')`)
 	if err != nil {
 		t.Fatalf("seed: %v", err)

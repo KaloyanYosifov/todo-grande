@@ -6,24 +6,24 @@ import (
 	"fmt"
 	"io/fs"
 
-	"github.com/KaloyanYosifov/go-shares/sharesdb"
+	"github.com/KaloyanYosifov/auth/syncdb"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 )
 
 // TableName is the goose version table of the todo-grande migrations. The
-// go-shares migrations use their own table.
+// sync migrations use their own table.
 const TableName = "tg_db_version"
 
 //go:embed migrations/*.sql
 var migrationFiles embed.FS
 
-// Migrate applies the go-shares migrations first, then the todo-grande
-// migrations, because the app tables refer to the shared users table.
+// Migrate applies the sync migrations first, then the todo-grande
+// migrations.
 func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
-	if err := sharesdb.Migrate(ctx, pool); err != nil {
-		return fmt.Errorf("go-shares migrations: %w", err)
+	if err := syncdb.Migrate(ctx, pool); err != nil {
+		return fmt.Errorf("sync migrations: %w", err)
 	}
 
 	conn := stdlib.OpenDBFromPool(pool)

@@ -8,8 +8,10 @@ import '../../data/db/app_database.dart';
 import '../../data/repos/lists_repo.dart';
 import '../../data/repos/settings_repo.dart';
 import '../../data/sync/sync_state.dart';
+import '../../domain/quick_add.dart' show hhmm;
 import '../components/components.dart';
 import '../shell.dart';
+import '../widgets/watch.dart';
 import 'task_sheet.dart' show confirm;
 
 const _tzMarker = 'todo_grande.timeZoneSet';
@@ -26,8 +28,9 @@ Future<void> applyDeviceTimeZone(
   final marker = '$_tzMarker.${settings.userId}';
   if (await store.read(marker) != null) return;
   final zone = await deviceZone();
-  if (zone.isNotEmpty && zone != settings.timeZone)
+  if (zone.isNotEmpty && zone != settings.timeZone) {
     await repo.setTimeZone(zone);
+  }
   await store.write(marker, zone);
 }
 
@@ -56,16 +59,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await action();
       if (mounted) setState(() => _error = null);
     } on Object {
-      if (mounted)
+      if (mounted) {
         setState(() => _error = 'The server cannot be reached. Try again.');
+      }
     }
   }
 
   Future<void> _connect(AppServices s) =>
       _run(() async => s.openUrl(await s.google.connect()));
 
-  String _hhmm(DateTime d) =>
-      '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+  /// Logout deletes the local data, so it asks first while changes wait
+  /// for the upload.
+  Future<void> _logout(AppServices s) async {
+    final pending = s.syncState.value.pending;
+    if (pending > 0 &&
+        !await confirm(
+          context,
+          '$pending ${pending == 1 ? 'change is' : 'changes are'} not on the '
+          'server yet. Log out and lose them?',
+          action: 'Log out',
+        )) {
+      return;
+    }
+    await s.auth.logout();
+  }
 
   Widget _google(AppServices s, GoogleStatusRow? status) {
     Widget buttons(List<Widget> children) => Padding(
@@ -102,8 +119,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
       case 'ok':
         final last = DateTime.tryParse(status?.lastSyncedAt ?? '')?.toLocal();
-        return StreamBuilder<List<CalendarRow>>(
-          stream: s.calendar.watchCalendars(),
+        return Watch<List<CalendarRow>>(
+          stream: () => s.calendar.watchCalendars(),
           builder: (context, snap) {
             final calendars = snap.data ?? const <CalendarRow>[];
             final app = calendars.where((c) => c.isAppCalendar).firstOrNull;
@@ -117,7 +134,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: Text(
                         last == null
                             ? 'Connected'
-                            : 'Connected · synced ${_hhmm(last)}',
+                            : 'Connected · synced ${hhmm(last)}',
                       ),
                     ),
                   ),
@@ -203,16 +220,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   /// Each list with its members, and the invite row. Both open Lists.
-  Widget _sharedLists(AppServices s) => StreamBuilder<List<ListRow>>(
-    stream: s.lists.watchLists(),
+  Widget _sharedLists(AppServices s) => Watch<List<ListRow>>(
+    stream: () => s.lists.watchLists(),
     builder: (context, snap) => TgGroup(
       TgGroupProps(
         title: 'Shared lists',
         children: [
           for (final l in snap.data ?? const <ListRow>[])
             if (!l.isInbox)
-              StreamBuilder<List<Member>>(
-                stream: s.lists.watchMembers(l.id),
+              Watch<List<Member>>(
+                stream: () => s.lists.watchMembers(l.id),
+                inputs: [l.id],
                 builder: (context, members) => TgFormRow(
                   TgFormRowProps(
                     label: l.name,
@@ -262,8 +280,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         if (_error != null)
           TgAlert(TgAlertProps(message: _error!, tone: TgTone.danger)),
-        StreamBuilder<GoogleStatusRow?>(
-          stream: s.settings.watchGoogleStatus(),
+        Watch<GoogleStatusRow?>(
+          stream: () => s.settings.watchGoogleStatus(),
           builder: (context, snap) => _google(s, snap.data),
         ),
         _sharedLists(s),
@@ -288,8 +306,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
-        StreamBuilder<UserSettingsRow?>(
-          stream: s.settings.watchSettings(),
+        Watch<UserSettingsRow?>(
+          stream: () => s.settings.watchSettings(),
           builder: (context, snap) => TgGroup(
             TgGroupProps(
               title: 'Account',
@@ -304,7 +322,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   TgFormRowProps(
                     label: 'Session',
                     semanticsLabel: 'Log out',
-                    onTap: () => s.auth.logout(),
+                    onTap: () => _logout(s),
                     child: const Text('Log out'),
                   ),
                 ),

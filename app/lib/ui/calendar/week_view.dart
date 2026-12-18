@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/repos/calendar_repo.dart';
-import '../../domain/quick_add.dart' show formatDate;
+import '../../domain/quick_add.dart' show addDays, formatDate, hhmm;
 import '../components/components.dart';
 import 'layout.dart';
 
@@ -181,7 +181,7 @@ class _TimeGridState extends State<TimeGrid> {
         title: item.title,
         subtitle: item.allDay
             ? null
-            : '${_hhmm(item.start)} to ${_hhmm(item.end)}',
+            : '${hhmm(item.start)} to ${hhmm(item.end)}',
         detail: widget.callbacks.dashed(item)
             ? 'moved in Google'
             : item.calendarName,
@@ -211,7 +211,13 @@ class _TimeGridState extends State<TimeGrid> {
             if (days == 0 && minutes == 0) return;
             widget.callbacks.onMove(
               item,
-              item.start.add(Duration(days: days, minutes: minutes)),
+              DateTime(
+                item.start.year,
+                item.start.month,
+                item.start.day + days,
+                item.start.hour,
+                item.start.minute + minutes,
+              ),
             );
           },
           feedback: Material(
@@ -236,7 +242,7 @@ class _TimeGridState extends State<TimeGrid> {
   }
 
   Widget _column(DateTime day) {
-    final next = day.add(const Duration(days: 1));
+    final next = addDays(day, 1);
     final timed = [
       for (final i in widget.range.timed)
         if (!i.start.isBefore(day) && i.start.isBefore(next)) i,
@@ -334,9 +340,6 @@ class _TimeGridState extends State<TimeGrid> {
     );
   }
 }
-
-String _hhmm(DateTime d) =>
-    '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
 /// The week view: seven days on the hour grid.
 class WeekView extends StatelessWidget {

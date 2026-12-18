@@ -7,19 +7,18 @@ import '../../app/router.dart';
 import '../../data/db/app_database.dart';
 import '../../data/repos/calendar_repo.dart';
 import '../../data/repos/tasks_repo.dart';
-import '../../domain/quick_add.dart' show formatDate;
+import '../../domain/quick_add.dart' show addDays, formatDate, hhmm;
 import '../calendar/day_view.dart';
 import '../calendar/layout.dart';
 import '../calendar/month_view.dart';
 import '../calendar/week_view.dart';
 import '../components/components.dart';
 import '../shell.dart';
+import '../widgets/sheet_dialog.dart';
+import '../widgets/watch.dart';
 import 'task_sheet.dart';
 
 enum CalendarViewKind { day, week, month }
-
-String _hhmm(DateTime d) =>
-    '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
 /// The calendar: the day, week and month views of the tasks with a date and
 /// the events of the shown Google calendars. The view and the date are in
@@ -54,14 +53,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
     DateTime anchor,
     int weekStart,
   ) => switch (view) {
-    CalendarViewKind.day => (anchor, anchor.add(const Duration(days: 1))),
+    CalendarViewKind.day => (anchor, addDays(anchor, 1)),
     CalendarViewKind.week => () {
       final start = weekStartDay(anchor, weekStart);
-      return (start, start.add(const Duration(days: 7)));
+      return (start, addDays(start, 7));
     }(),
     CalendarViewKind.month => () {
       final grid = monthGrid(anchor.year, anchor.month, weekStart);
-      return (grid.first.first, grid.last.last.add(const Duration(days: 1)));
+      return (grid.first.first, addDays(grid.last.last, 1));
     }(),
   };
 
@@ -105,12 +104,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
         return '${names[anchor.month - 1]} ${anchor.year}';
       case CalendarViewKind.week:
         final a = weekStartDay(anchor, weekStart);
-        final b = a.add(const Duration(days: 6));
+        final b = addDays(a, 6);
         if (a.year != b.year) {
           return '${monthShort(a.month)} ${a.year} – ${monthShort(b.month)} ${b.year}';
         }
-        if (a.month != b.month)
+        if (a.month != b.month) {
           return '${monthShort(a.month)} – ${monthShort(b.month)} ${b.year}';
+        }
         return '${names[b.month - 1]} ${b.year}';
     }
   }
@@ -122,57 +122,69 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }
     final when = item.allDay
         ? 'all day'
-        : '${_hhmm(item.start)} – ${_hhmm(item.end)}';
-    await showDialog<void>(
+        : '${hhmm(item.start)} – ${hhmm(item.end)}';
+    await showSheetDialog<void>(
       context: context,
-      builder: (dialog) => Dialog(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        child: TgSheet(
-          TgSheetProps(
-            title: item.title,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('${item.calendarName ?? 'Google'} · $when'),
-                  if (item.location != null) Text(item.location!),
-                  const TgBadge(TgBadgeProps(text: 'read only')),
-                ],
+      builder: (dialog) => TgSheet(
+        TgSheetProps(
+          title: item.title,
+          child: TgGroup(
+            TgGroupProps(
+              title: 'Event',
+              children: [
+                TgFormRow(
+                  TgFormRowProps(
+                    label: 'Calendar',
+                    child: Text(item.calendarName ?? 'Google'),
+                  ),
+                ),
+                TgFormRow(TgFormRowProps(label: 'When', child: Text(when))),
+                if (item.location != null)
+                  TgFormRow(
+                    TgFormRowProps(label: 'Where', child: Text(item.location!)),
+                  ),
+                const TgFormRow(
+                  TgFormRowProps(
+                    label: 'Google',
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: TgBadge(TgBadgeProps(text: 'read only')),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TgButton(
+              TgButtonProps(
+                label: 'Close',
+                variant: TgButtonVariant.text,
+                onPressed: () => Navigator.of(dialog).pop(),
               ),
             ),
-            actions: [
-              TgButton(
-                TgButtonProps(
-                  label: 'Close',
-                  variant: TgButtonVariant.text,
-                  onPressed: () => Navigator.of(dialog).pop(),
-                ),
+            TgButton(
+              TgButtonProps(
+                label: 'Make task',
+                semanticsLabel: 'Make task',
+                onPressed: () {
+                  Navigator.of(dialog).pop();
+                  showTaskSheet(
+                    context,
+                    draft: TaskDraft(
+                      listId: '',
+                      title: item.title,
+                      date: formatDate(item.start),
+                      time: item.allDay ? null : hhmm(item.start),
+                      durationMin: item.allDay
+                          ? null
+                          : item.end.difference(item.start).inMinutes,
+                    ),
+                  );
+                },
               ),
-              TgButton(
-                TgButtonProps(
-                  label: 'Make task',
-                  semanticsLabel: 'Make task',
-                  onPressed: () {
-                    Navigator.of(dialog).pop();
-                    showTaskSheet(
-                      context,
-                      draft: TaskDraft(
-                        listId: '',
-                        title: item.title,
-                        date: formatDate(item.start),
-                        time: item.allDay ? null : _hhmm(item.start),
-                        durationMin: item.allDay
-                            ? null
-                            : item.end.difference(item.start).inMinutes,
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -183,15 +195,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
         task.id,
         TasksTableCompanion(
           date: Value(formatDate(start)),
-          time: Value(task.allDay ? null : _hhmm(start)),
+          time: Value(task.allDay ? null : hhmm(start)),
         ),
       );
 
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return StreamBuilder<UserSettingsRow?>(
-      stream: s.settings.watchSettings(),
+    return Watch<UserSettingsRow?>(
+      stream: () => s.settings.watchSettings(),
       builder: (context, settingsSnap) {
         final weekStart = settingsSnap.data?.weekStart ?? DateTime.monday;
         final view = _view(context);

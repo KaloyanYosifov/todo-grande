@@ -5,6 +5,9 @@ import '../db/app_database.dart';
 import 'tasks_repo.dart' show nowIso;
 
 /// A note that links to another note, with the line of the link.
+/// The title of a new note until the user gives one.
+const untitledNote = 'Untitled';
+
 class Backlink {
   const Backlink({
     required this.noteId,
@@ -34,9 +37,17 @@ class NotesRepo {
   Stream<NoteRow?> watchNote(String id) =>
       (db.select(_n)..where((n) => n.id.equals(id))).watchSingleOrNull();
 
-  Future<NoteRow?> byTitle(String title) =>
+  /// The note with [title] in [listId]. A link resolves in its own list only,
+  /// as on the server.
+  Future<NoteRow?> byTitle(String title, {required String listId}) =>
       (db.select(_n)
-            ..where((n) => n.title.equals(title) & n.deletedAt.isNull())
+            ..where(
+              (n) =>
+                  n.title.equals(title) &
+                  n.listId.equals(listId) &
+                  n.deletedAt.isNull(),
+            )
+            ..orderBy([(n) => OrderingTerm(expression: n.createdAt)])
             ..limit(1))
           .getSingleOrNull();
 
@@ -57,6 +68,7 @@ class NotesRepo {
     final query = db.select(_n).join([innerJoin(l, l.noteId.equalsExp(_n.id))])
       ..where(
         (l.toNoteId.equals(note.id) | l.toTitle.equals(note.title)) &
+            l.listId.equals(note.listId) &
             _n.deletedAt.isNull() &
             _n.id.equals(note.id).not(),
       );

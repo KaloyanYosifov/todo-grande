@@ -18,6 +18,8 @@ import '../components/components.dart';
 import '../shell.dart';
 import '../widgets/note_editor.dart';
 import '../widgets/note_view.dart';
+import '../widgets/sheet_dialog.dart';
+import '../widgets/watch.dart';
 import 'task_sheet.dart' show confirm;
 
 /// One note: the view with live task lines, the editor, the conflict alert
@@ -57,6 +59,8 @@ class _NoteScreenState extends State<NoteScreen> {
       _note = null;
       _editing = widget.edit;
       _editStart = null;
+      _editBody = null;
+      _error = null;
       _subscribe();
     }
   }
@@ -76,6 +80,7 @@ class _NoteScreenState extends State<NoteScreen> {
 
   Future<void> _startEdit(NoteRow note) async {
     final tasks = await AppScope.of(context).tasks.byNote(note.id);
+    if (!mounted) return;
     setState(() {
       _editBody = refreshTaskLines(note.bodyMd, _noteTasks(tasks));
       _editStart = note;
@@ -131,7 +136,7 @@ class _NoteScreenState extends State<NoteScreen> {
 
   Future<void> _openLink(NoteRow from, String title) async {
     final s = AppScope.of(context);
-    final target = await s.notes.byTitle(title);
+    final target = await s.notes.byTitle(title, listId: from.listId);
     if (!mounted) return;
     if (target != null) {
       context.go(Routes.note(target.id));
@@ -142,8 +147,9 @@ class _NoteScreenState extends State<NoteScreen> {
       'No note "$title" yet.',
       action: 'Create note',
       semanticsLabel: 'Create note',
-    ))
+    )) {
       return;
+    }
     final id = await s.notes.create(listId: from.listId, title: title);
     if (mounted) context.go(Routes.note(id));
   }
@@ -158,45 +164,45 @@ class _NoteScreenState extends State<NoteScreen> {
           .resolveConflict(note.id, c.id, keepMine: keepMine);
       if (mounted) setState(() => _error = null);
     } on Object {
-      if (mounted)
+      if (mounted) {
         setState(() => _error = 'The server cannot be reached. Try again.');
+      }
     }
   }
 
-  Future<void> _compare(NoteRow note, NoteConflictRow c) => showDialog<void>(
-    context: context,
-    builder: (dialog) => Dialog(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      child: TgSheet(
-        TgSheetProps(
-          title: 'Compare',
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const TgBadge(TgBadgeProps(text: 'Theirs (now)')),
-                Text(note.bodyMd),
-                const SizedBox(height: 12),
-                const TgBadge(TgBadgeProps(text: 'Mine', tone: TgTone.warning)),
-                Text(c.bodyMd),
-              ],
-            ),
-          ),
-          actions: [
-            TgButton(
-              TgButtonProps(
-                label: 'Close',
-                semanticsLabel: 'Close',
-                onPressed: () => Navigator.of(dialog).pop(),
+  Future<void> _compare(NoteRow note, NoteConflictRow c) =>
+      showSheetDialog<void>(
+        context: context,
+        builder: (dialog) => TgSheet(
+          TgSheetProps(
+            title: 'Compare',
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const TgBadge(TgBadgeProps(text: 'Theirs (now)')),
+                  Text(note.bodyMd),
+                  const SizedBox(height: 12),
+                  const TgBadge(
+                    TgBadgeProps(text: 'Mine', tone: TgTone.warning),
+                  ),
+                  Text(c.bodyMd),
+                ],
               ),
             ),
-          ],
+            actions: [
+              TgButton(
+                TgButtonProps(
+                  label: 'Close',
+                  semanticsLabel: 'Close',
+                  onPressed: () => Navigator.of(dialog).pop(),
+                ),
+              ),
+            ],
+          ),
         ),
-      ),
-    ),
-  );
+      );
 
   Widget _conflictAlert(NoteRow note, NoteConflictRow c) => TgAlert(
     TgAlertProps(
@@ -231,30 +237,30 @@ class _NoteScreenState extends State<NoteScreen> {
     ),
   );
 
-  Widget _backlinks(AppServices s, NoteRow note) =>
-      StreamBuilder<List<Backlink>>(
-        stream: s.notes.watchBacklinks(note),
-        builder: (context, snap) {
-          final links = snap.data ?? const <Backlink>[];
-          if (links.isEmpty) return const SizedBox.shrink();
-          return TgGroup(
-            TgGroupProps(
-              title: 'Backlinks (${links.length})',
-              children: [
-                for (final b in links)
-                  TgItemRow(
-                    TgItemRowProps(
-                      title: b.title,
-                      subtitle: b.quote,
-                      semanticsLabel: 'Open ${b.title}',
-                      onTap: () => context.go(Routes.note(b.noteId)),
-                    ),
-                  ),
-              ],
-            ),
-          );
-        },
+  Widget _backlinks(AppServices s, NoteRow note) => Watch<List<Backlink>>(
+    stream: () => s.notes.watchBacklinks(note),
+    inputs: [note.id, note.title, note.listId],
+    builder: (context, snap) {
+      final links = snap.data ?? const <Backlink>[];
+      if (links.isEmpty) return const SizedBox.shrink();
+      return TgGroup(
+        TgGroupProps(
+          title: 'Backlinks (${links.length})',
+          children: [
+            for (final b in links)
+              TgItemRow(
+                TgItemRowProps(
+                  title: b.title,
+                  subtitle: b.quote,
+                  semanticsLabel: 'Open ${b.title}',
+                  onTap: () => context.go(Routes.note(b.noteId)),
+                ),
+              ),
+          ],
+        ),
       );
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -276,8 +282,9 @@ class _NoteScreenState extends State<NoteScreen> {
           );
         }
         if (_editing) _editStart ??= note;
-        return StreamBuilder<List<Member>>(
-          stream: s.lists.watchMembers(note.listId),
+        return Watch<List<Member>>(
+          stream: () => s.lists.watchMembers(note.listId),
+          inputs: [note.listId],
           builder: (context, membersSnap) {
             final names = {
               for (final m in membersSnap.data ?? const <Member>[])
@@ -343,8 +350,8 @@ class _NoteScreenState extends State<NoteScreen> {
                     header: const PhoneSyncLabel(),
                     maxWidth: pageWidth(context),
                     navigation: [
-                      StreamBuilder<List<ListRow>>(
-                        stream: s.lists.watchLists(),
+                      Watch<List<ListRow>>(
+                        stream: () => s.lists.watchLists(),
                         builder: (context, lists) {
                           final list = (lists.data ?? const <ListRow>[])
                               .where((l) => l.id == note.listId)

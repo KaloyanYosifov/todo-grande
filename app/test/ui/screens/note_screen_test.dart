@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:todo_grande/data/db/app_database.dart';
+import 'package:todo_grande/data/repos/notes_repo.dart' show untitledNote;
 
 import '../harness.dart';
 
@@ -199,6 +200,21 @@ void main() {
       expect(h.notes.saves.single.body, 'my text');
     },
   );
+
+  testWidgets('a new note opens with an empty title field', (tester) async {
+    final h = await seeded();
+    h.notes.notes[0] = h.notes.notes[0].copyWith(title: untitledNote);
+    await h.pump(tester, location: '/notes/n1');
+    await tester.tap(find.bySemanticsLabel('Edit note'));
+    await tester.pumpAndSettle();
+    final title = tester.widget<TextField>(
+      find.widgetWithText(TextField, 'Note title'),
+    );
+    expect(title.controller!.text, '');
+    await tester.tap(find.bySemanticsLabel('Save note'));
+    await tester.pumpAndSettle();
+    expect(h.notes.notes[0].title, untitledNote);
+  });
 
   testWidgets('Cancel leaves the editor and saves nothing', (tester) async {
     final h = await seeded();

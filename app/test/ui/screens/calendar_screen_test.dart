@@ -87,6 +87,25 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('^Standup')), findsNothing);
   });
 
+  testWidgets('the side bar has no toggle for the app calendar', (
+    tester,
+  ) async {
+    final h = await seeded();
+    h.calendar.calendars.add(
+      const CalendarRow(
+        id: 'c2',
+        userId: me,
+        googleCalendarId: 'app@x',
+        name: 'Todo Grande',
+        shown: true,
+        isAppCalendar: true,
+      ),
+    );
+    await h.pump(tester, location: '/calendar?view=week&date=2026-12-06');
+    expect(find.bySemanticsLabel('Show Work'), findsOneWidget);
+    expect(find.bySemanticsLabel('Show Todo Grande'), findsNothing);
+  });
+
   testWidgets(
     'a task block opens the task sheet, and an event shows Make task',
     (tester) async {
@@ -99,7 +118,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.bySemanticsLabel(RegExp('^Standup')));
       await tester.pumpAndSettle();
-      expect(find.text('Work · 11:00 – 11:30'), findsOneWidget);
+      expect(find.text('Work'), findsWidgets);
+      expect(find.text('11:00 – 11:30'), findsOneWidget);
+      expect(find.text('read only'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('Make task'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(TextField, 'Standup'), findsOneWidget);

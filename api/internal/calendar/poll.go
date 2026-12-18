@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -176,7 +177,7 @@ func (p *Poller) pollCalendar(ctx context.Context, client *google.Client, userID
 					return err
 				}
 			}
-		} else if err := storeCalendarEvents(ctx, tx, userID, c.id, loc, events, full); err != nil {
+		} else if err := storeCalendarEvents(ctx, tx, userID, c.id, events, full); err != nil {
 			return err
 		}
 		if next == "" {
@@ -190,13 +191,14 @@ func (p *Poller) pollCalendar(ctx context.Context, client *google.Client, userID
 }
 
 // eventRange returns the start and end of an event, and whether it is all-day.
-func eventRange(ev google.Event, loc *time.Location) (start, end time.Time, allDay bool, err error) {
+func eventRange(ev google.Event) (start, end time.Time, allDay bool, err error) {
 	parse := func(t *google.EventTime) (time.Time, bool, error) {
 		if t == nil {
 			return time.Time{}, false, errors.New("no time")
 		}
+		// An all-day date has no zone. UTC midnight keeps the same date on each device.
 		if t.Date != "" {
-			v, err := time.ParseInLocation(time.DateOnly, t.Date, loc)
+			v, err := time.ParseInLocation(time.DateOnly, t.Date, time.UTC)
 			return v, true, err
 		}
 		v, err := time.Parse(time.RFC3339, t.DateTime)
@@ -211,7 +213,7 @@ func eventRange(ev google.Event, loc *time.Location) (start, end time.Time, allD
 
 // storeCalendarEvents writes the events of a shown calendar. A full read
 // replaces all events of the calendar.
-func storeCalendarEvents(ctx context.Context, tx pgx.Tx, userID, calendarID string, loc *time.Location,
+func storeCalendarEvents(ctx context.Context, tx pgx.Tx, userID, calendarID string,
 	events []google.Event, full bool) error {
 	if full {
 		if _, err := tx.Exec(ctx, `DELETE FROM calendar_events WHERE calendar_id = $1`, calendarID); err != nil {
@@ -226,7 +228,7 @@ func storeCalendarEvents(ctx context.Context, tx pgx.Tx, userID, calendarID stri
 			}
 			continue
 		}
-		start, end, allDay, err := eventRange(ev, loc)
+		start, end, allDay, err := eventRange(ev)
 		if err != nil {
 			continue
 		}
@@ -269,6 +271,22 @@ func applyTaskEvent(ctx context.Context, tx pgx.Tx, userID string, loc *time.Loc
 	}
 
 	if ev.Status == "cancelled" {
+		// The push removes the event of a user who is no longer a target,
+		// so that delete does not clear the date.
+		task, err := loadTask(ctx, tx, taskID)
+		if err != nil {
+			return err
+		}
+		if task != nil {
+			targets, err := Targets(ctx, tx, task.ListID, task.AssigneeID)
+			if err != nil {
+				return err
+			}
+			if !slices.Contains(targets, userID) {
+				_, err := tx.Exec(ctx, `DELETE FROM task_events WHERE task_id = $1 AND user_id = $2`, taskID, userID)
+				return err
+			}
+		}
 		// A delete in Google, or a move to another calendar: the task
 		// keeps its row and loses its date.
 		if _, err := tx.Exec(ctx,
@@ -285,6 +303,10 @@ func applyTaskEvent(ctx context.Context, tx pgx.Tx, userID string, loc *time.Loc
 		return nil
 	}
 
+	// The lock waits for an upload of the task, so the check below sees it.
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM tasks WHERE id = $1 FOR UPDATE`, taskID); err != nil {
+		return fmt.Errorf("lock task: %w", err)
+	}
 	task, err := loadTask(ctx, tx, taskID)
 	if err != nil || task == nil || task.Deleted {
 		return err
@@ -293,7 +315,7 @@ func applyTaskEvent(ctx context.Context, tx pgx.Tx, userID string, loc *time.Loc
 		// The app change is newer. The push writes it back to Google.
 		return enqueue()
 	}
-	start, end, allDay, err := eventRange(ev, loc)
+	start, end, allDay, err := eventRange(ev)
 	if err != nil {
 		return nil
 	}
@@ -312,8 +334,11 @@ func applyTaskEvent(ctx context.Context, tx pgx.Tx, userID string, loc *time.Loc
 		return fmt.Errorf("update task from Google: %w", err)
 	}
 	if _, err := tx.Exec(ctx,
-		`UPDATE task_events SET etag = $3, updated_at = now() WHERE task_id = $1 AND user_id = $2`,
-		taskID, userID, ev.Etag); err != nil {
+		// Later than the task time from Google, so the app shows the move even
+		// when the Google clock runs ahead of the database clock.
+		`UPDATE task_events SET etag = $3, updated_at = GREATEST(now(), $4::timestamptz + interval '1 millisecond')
+		 WHERE task_id = $1 AND user_id = $2`,
+		taskID, userID, ev.Etag, ev.Updated); err != nil {
 		return err
 	}
 	return enqueue()

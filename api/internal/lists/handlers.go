@@ -8,7 +8,8 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/KaloyanYosifov/go-shares/auth"
+	"github.com/KaloyanYosifov/auth/authverify"
+	"github.com/KaloyanYosifov/auth/ratelimit"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -19,7 +20,7 @@ const maxBodyBytes = 4 << 10
 type Handlers struct {
 	store    *Store
 	logger   *slog.Logger
-	limiter  *auth.IPLimiter
+	limiter  *ratelimit.IPLimiter
 	clientIP func(*http.Request) netip.Addr
 	// Now is the clock of the handlers. Nil means time.Now.
 	Now func() time.Time
@@ -29,7 +30,7 @@ func NewHandlers(pool *pgxpool.Pool, logger *slog.Logger, clientIP func(*http.Re
 	return &Handlers{
 		store:    NewStore(pool),
 		logger:   logger,
-		limiter:  auth.NewIPLimiter(),
+		limiter:  ratelimit.NewIPLimiter(),
 		clientIP: clientIP,
 	}
 }
@@ -66,7 +67,7 @@ func (h *Handlers) createInvite(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found")
 		return
 	}
-	code, expiresAt, err := h.store.CreateInvite(r.Context(), auth.UserID(r.Context()), listID, h.now())
+	code, expiresAt, err := h.store.CreateInvite(r.Context(), authverify.UserID(r.Context()), listID, h.now())
 	if err != nil {
 		h.writeStoreError(w, err)
 		return
@@ -82,7 +83,7 @@ func (h *Handlers) join(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_request")
 		return
 	}
-	listID, err := h.store.Join(r.Context(), auth.UserID(r.Context()), body.Code, h.now())
+	listID, err := h.store.Join(r.Context(), authverify.UserID(r.Context()), body.Code, h.now())
 	if err != nil {
 		h.writeStoreError(w, err)
 		return
@@ -96,7 +97,7 @@ func (h *Handlers) removeMember(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found")
 		return
 	}
-	if err := h.store.RemoveMember(r.Context(), auth.UserID(r.Context()), listID, targetID); err != nil {
+	if err := h.store.RemoveMember(r.Context(), authverify.UserID(r.Context()), listID, targetID); err != nil {
 		h.writeStoreError(w, err)
 		return
 	}

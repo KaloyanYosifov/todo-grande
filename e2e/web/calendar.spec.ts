@@ -25,6 +25,6 @@ test('week block, month chip and a calendar toggle', async ({ page }) => {
   await expect(button(page, 'Dentist')).toBeVisible();
 
   await tap(button(page, 'Week'));
-  await tap(page.getByRole('switch', { name: 'Show Work' }).or(page.getByText('Show Work')));
+  await tap(page.getByRole('checkbox', { name: 'Show Work' }));
   await expect(button(page, /^Standup/)).toHaveCount(0, { timeout: 20_000 });
 });

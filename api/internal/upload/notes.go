@@ -8,8 +8,8 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/KaloyanYosifov/go-shares/auth"
-	"github.com/KaloyanYosifov/go-shares/syncupload"
+	"github.com/KaloyanYosifov/auth/authverify"
+	"github.com/KaloyanYosifov/auth/syncupload"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -158,7 +158,7 @@ func RegisterConflictRoutes(mux *http.ServeMux, requireUser func(http.Handler) h
 			writeError(w, http.StatusBadRequest, "invalid_request")
 			return
 		}
-		err := resolveConflict(r.Context(), pool, auth.UserID(r.Context()), r.PathValue("id"), r.PathValue("cid"), body.Keep == "mine")
+		err := resolveConflict(r.Context(), pool, authverify.UserID(r.Context()), r.PathValue("id"), r.PathValue("cid"), body.Keep == "mine")
 		switch {
 		case errors.Is(err, errConflictNotFound):
 			writeError(w, http.StatusNotFound, "not_found")

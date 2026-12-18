@@ -31,17 +31,23 @@ class SyncInputs {
 }
 
 class SyncState {
-  const SyncState(this.label, this.kind);
+  const SyncState(this.label, this.kind, {this.pending = 0});
 
   final String label;
   final TgSyncKind kind;
 
-  @override
-  bool operator ==(Object other) =>
-      other is SyncState && other.label == label && other.kind == kind;
+  /// The local changes that the server does not have yet.
+  final int pending;
 
   @override
-  int get hashCode => Object.hash(label, kind);
+  bool operator ==(Object other) =>
+      other is SyncState &&
+      other.label == label &&
+      other.kind == kind &&
+      other.pending == pending;
+
+  @override
+  int get hashCode => Object.hash(label, kind, pending);
 }
 
 /// "just now", "5m ago", "2h ago" or "3d ago".
@@ -55,8 +61,14 @@ String timeAgo(Duration d) {
 /// The sync label, ported from money-tracker `syncState.ts`. The first rule
 /// that matches wins.
 SyncState deriveSyncState(SyncInputs s, DateTime now) {
-  if (s.updateRequired)
+  final state = _label(s, now);
+  return SyncState(state.label, state.kind, pending: s.pending);
+}
+
+SyncState _label(SyncInputs s, DateTime now) {
+  if (s.updateRequired) {
     return const SyncState('Update required', TgSyncKind.error);
+  }
   if (s.authFailed) return const SyncState('Log in again', TgSyncKind.error);
   if (s.problems > 0) {
     return SyncState(
@@ -64,16 +76,19 @@ SyncState deriveSyncState(SyncInputs s, DateTime now) {
       TgSyncKind.attention,
     );
   }
-  if (!s.connected)
+  if (!s.connected) {
     return SyncState('Offline · ${s.pending} pending', TgSyncKind.offline);
-  if (s.uploading || s.downloading)
+  }
+  if (s.uploading || s.downloading) {
     return SyncState('Syncing · ${s.pending} pending', TgSyncKind.syncing);
+  }
   final last = s.lastSyncedAt;
-  if (last != null)
+  if (last != null) {
     return SyncState(
       'Synced ${timeAgo(now.difference(last))} · ${s.pending} pending',
       TgSyncKind.synced,
     );
+  }
   return const SyncState('Not synced yet', TgSyncKind.notSynced);
 }
 

@@ -8,6 +8,7 @@ import '../data/db/app_database.dart';
 import '../data/sync/sync_state.dart';
 import 'components/components.dart';
 import 'screens/task_sheet.dart';
+import 'widgets/watch.dart';
 
 /// The width up to which the app uses the phone layout.
 const phoneMaxWidth = 840.0;
@@ -34,8 +35,8 @@ class GoogleSyncLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    return StreamBuilder<GoogleStatusRow?>(
-      stream: s.settings.watchGoogleStatus(),
+    return Watch<GoogleStatusRow?>(
+      stream: () => s.settings.watchGoogleStatus(),
       builder: (context, snap) {
         final status = snap.data;
         final last = DateTime.tryParse(status?.lastSyncedAt ?? '')?.toLocal();
@@ -97,10 +98,18 @@ class PhoneSyncLabel extends StatelessWidget {
 /// The frame around the screens: the side bar on a wide screen, the bottom
 /// nav bar on a phone.
 class Shell extends StatelessWidget {
-  const Shell({super.key, required this.location, required this.child});
+  const Shell({
+    super.key,
+    required this.location,
+    required this.child,
+    this.listId,
+  });
 
   final String location;
   final Widget child;
+
+  /// The list that Today shows, from `?list=`.
+  final String? listId;
 
   TgNavItem _item(
     BuildContext context,
@@ -154,31 +163,36 @@ class Shell extends StatelessWidget {
 
   /// The Google calendars to show or hide, on the calendar screen.
   Widget _calendars(BuildContext context, AppServices services) =>
-      StreamBuilder<List<CalendarRow>>(
-        stream: services.calendar.watchCalendars(),
+      Watch<List<CalendarRow>>(
+        stream: () => services.calendar.watchCalendars(),
         builder: (context, snap) {
-          final calendars = snap.data ?? const <CalendarRow>[];
+          // The tasks are the app calendar, and they always show.
+          final calendars = [
+            for (final c in snap.data ?? const <CalendarRow>[])
+              if (!c.isAppCalendar) c,
+          ];
           return TgGroup(
             TgGroupProps(
               title: 'Calendars',
               style: TgGroupStyle.label,
               children: [
                 if (calendars.isEmpty)
-                  TgItemRow(
-                    TgItemRowProps(
-                      title: 'No Google calendars',
-                      subtitle: 'Connect Google in Settings',
-                      semanticsLabel: 'Connect Google in Settings',
-                      onTap: () => context.go(Routes.settings),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TgButton(
+                      TgButtonProps(
+                        label: 'Connect Google',
+                        semanticsLabel: 'Connect Google in Settings',
+                        variant: TgButtonVariant.text,
+                        onPressed: () => context.go(Routes.settings),
+                      ),
                     ),
                   ),
                 for (final c in calendars)
                   TgCalendarToggle(
                     TgCalendarToggleProps(
                       name: c.name,
-                      colorKey: c.isAppCalendar
-                          ? 'task'
-                          : c.color ?? 'personal',
+                      colorKey: c.color ?? 'personal',
                       value: c.shown,
                       semanticsLabel: 'Show ${c.name}',
                       onChanged: (v) => services.calendar.setShown(c.id, v),
@@ -211,10 +225,11 @@ class Shell extends StatelessWidget {
         children: [
           KeyedSubtree(
             key: const ValueKey('tg-side-bar'),
-            child: StreamBuilder<List<NoteRow>>(
-              stream: onNotes ? services.notes.watchNotes() : null,
-              builder: (context, notes) => StreamBuilder<List<ListRow>>(
-                stream: services.lists.watchLists(),
+            child: Watch<List<NoteRow>>(
+              stream: () => onNotes ? services.notes.watchNotes() : null,
+              inputs: [onNotes],
+              builder: (context, notes) => Watch<List<ListRow>>(
+                stream: () => services.lists.watchLists(),
                 builder: (context, snap) => TgSideBar(
                   TgSideBarProps(
                     title: 'Todo Grande',
@@ -244,9 +259,16 @@ class Shell extends StatelessWidget {
                                 icon: l.ownerId == services.userId()
                                     ? Icons.list
                                     : Icons.people_outline,
-                                selected: location.startsWith(Routes.lists),
-                                onTap: () => context.go(Routes.lists),
+                                selected:
+                                    location == Routes.today && listId == l.id,
+                                onTap: () => context.go(Routes.todayList(l.id)),
                               ),
+                            TgNavItem(
+                              label: 'Manage lists',
+                              icon: Icons.tune,
+                              selected: location == Routes.lists,
+                              onTap: () => context.go(Routes.lists),
+                            ),
                           ],
                         ),
                     ],

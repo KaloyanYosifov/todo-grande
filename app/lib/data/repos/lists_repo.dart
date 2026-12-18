@@ -83,6 +83,11 @@ class ListsRepo {
         ),
       );
 
-  Future<void> delete(String id) =>
-      (db.delete(db.listsTable)..where((l) => l.id.equals(id))).go();
+  /// Deletes the list with its tasks and notes, as the server does. The
+  /// tasks and notes go first, while the user is still a member of the list.
+  Future<void> delete(String id) => db.transaction(() async {
+    await (db.delete(db.tasksTable)..where((t) => t.listId.equals(id))).go();
+    await (db.delete(db.notesTable)..where((n) => n.listId.equals(id))).go();
+    await (db.delete(db.listsTable)..where((l) => l.id.equals(id))).go();
+  });
 }

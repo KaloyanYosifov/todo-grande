@@ -441,6 +441,16 @@ class TgDayCellProps {
   final VoidCallback? onTap;
 }
 
+/// The app mark with its name. [large] is for a screen of its own, for
+/// example the login.
+class TgBrandProps {
+  const TgBrandProps({required this.title, this.subtitle, this.large = false});
+
+  final String title;
+  final String? subtitle;
+  final bool large;
+}
+
 /// A raised card, for example around the calendar grid.
 class TgPanelProps {
   const TgPanelProps({required this.child});
@@ -485,6 +495,26 @@ class TgCalendarToggleProps {
 }
 
 /// A small button that opens a menu of options, for example a list filter.
+/// A choice of one option, as the value of a form row. [selected] is an
+/// index in [options], or null for no choice.
+class TgSelectProps {
+  const TgSelectProps({
+    required this.options,
+    required this.selected,
+    required this.onSelect,
+    this.semanticsLabel,
+    this.expand = true,
+  });
+
+  final List<String> options;
+  final int? selected;
+  final ValueChanged<int> onSelect;
+  final String? semanticsLabel;
+
+  /// Fills the width of the row, with the chevron at the end.
+  final bool expand;
+}
+
 class TgMenuButtonProps {
   const TgMenuButtonProps({
     required this.options,

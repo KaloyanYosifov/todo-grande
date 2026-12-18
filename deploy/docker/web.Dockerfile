@@ -35,5 +35,6 @@ COPY --from=web /src/app/build/web/ /usr/share/nginx/html/
 # The entrypoint substitutes only variables that are set. An unset variable
 # stays as an nginx variable and nginx refuses to start.
 ENV POWERSYNC_URL="" \
-    POWERSYNC_WS_URL=""
+    POWERSYNC_WS_URL="" \
+    AUTH_URL=""
 EXPOSE 8080

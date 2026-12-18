@@ -4,8 +4,12 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/oauth2"
 
 	"github.com/KaloyanYosifov/todo-grande/api/internal/google"
 )
@@ -145,5 +149,24 @@ func Test429Retry(t *testing.T) {
 	var apiErr *google.APIError
 	if !errors.As(err, &apiErr) || apiErr.Status != http.StatusTooManyRequests || !apiErr.Temporary() {
 		t.Errorf("two 429s: error = %v, want a temporary 429 APIError", err)
+	}
+}
+
+// Google needs the same parameters as the first read with a sync token, so
+// recurring events stay single instances.
+func TestListEventsWithSyncTokenKeepsSingleEvents(t *testing.T) {
+	var query string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query = r.URL.RawQuery
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"items":[],"nextSyncToken":"t2"}`))
+	}))
+	t.Cleanup(srv.Close)
+	c := google.NewClient(context.Background(), srv.URL, oauth2.StaticTokenSource(&oauth2.Token{AccessToken: "x"}))
+	if _, _, err := c.ListEvents(context.Background(), "work", "t1", time.Time{}, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(query, "singleEvents=true") || !strings.Contains(query, "syncToken=t1") {
+		t.Errorf("query = %q, want singleEvents=true with the sync token", query)
 	}
 }

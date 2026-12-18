@@ -26,3 +26,5 @@ export 'tg_panel.dart';
 export 'tg_week_strip.dart';
 export 'tg_calendar_toggle.dart';
 export 'tg_menu_button.dart';
+export 'tg_brand.dart';
+export 'tg_select.dart';

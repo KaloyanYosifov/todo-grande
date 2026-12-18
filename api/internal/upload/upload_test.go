@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/KaloyanYosifov/go-shares/syncupload"
+	"github.com/KaloyanYosifov/auth/syncupload"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/KaloyanYosifov/todo-grande/api/internal/testutil"
@@ -36,9 +36,9 @@ func setup(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	pool := testutil.StartPostgres(t)
 	_, err := pool.Exec(context.Background(), `
-		INSERT INTO users (id, email, password_hash, role) VALUES
-			('`+userA+`', 'a@example.com', 'x', 'user'),
-			('`+userB+`', 'b@example.com', 'x', 'user');
+		INSERT INTO users (id, email) VALUES
+			('`+userA+`', 'a@example.com'),
+			('`+userB+`', 'b@example.com');
 		INSERT INTO lists (id, owner_id, name, is_inbox) VALUES
 			('`+inboxA+`', '`+userA+`', 'Inbox', true),
 			('`+inboxB+`', '`+userB+`', 'Inbox', true),
@@ -210,6 +210,30 @@ func TestUserSettingsTimeZone(t *testing.T) {
 	rejected(t, apply(t, pool, userA, op("PATCH", "user_settings", idA, `{"user_id":"`+userB+`"}`)), "forbidden")
 	rejected(t, apply(t, pool, userA, op("PATCH", "user_settings", idB, `{"time_zone":"Europe/Berlin"}`)), "forbidden")
 	rejected(t, apply(t, pool, userA, op("PUT", "user_settings", idA, `{"user_id":"`+userA+`","time_zone":"UTC","week_start":1}`)), "not_allowed")
+}
+
+// The Google events of the user keep their clock time in the new zone.
+func TestTimeZoneChangeQueuesThePush(t *testing.T) {
+	pool := setup(t)
+	ctx := context.Background()
+	var id string
+	if err := pool.QueryRow(ctx,
+		`INSERT INTO user_settings (user_id, time_zone) VALUES ($1, 'Europe/Sofia') RETURNING id`, userA).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO tasks (id, list_id, title, date, time, created_by) VALUES ('`+taskID+`', '`+inboxA+`', 'Dentist', '2026-12-16', '16:00', '`+userA+`');
+		INSERT INTO task_events (task_id, user_id, google_event_id, status) VALUES ('`+taskID+`', '`+userA+`', 'ev1', 'ok')`); err != nil {
+		t.Fatal(err)
+	}
+	applied(t, apply(t, pool, userA, op("PATCH", "user_settings", id, `{"week_start":0}`)))
+	if n := count(t, pool, `SELECT count(*) FROM calendar_outbox`); n != 0 {
+		t.Errorf("outbox rows after a week start change = %d, want 0", n)
+	}
+	applied(t, apply(t, pool, userA, op("PATCH", "user_settings", id, `{"time_zone":"Europe/London"}`)))
+	if n := count(t, pool, `SELECT count(*) FROM calendar_outbox WHERE task_id = $1`, taskID); n != 1 {
+		t.Errorf("outbox rows after a time zone change = %d, want 1", n)
+	}
 }
 
 func TestCalendarShownOnly(t *testing.T) {

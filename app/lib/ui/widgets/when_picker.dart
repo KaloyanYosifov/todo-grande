@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter/material.dart';
 
-import '../../domain/quick_add.dart' show formatDate;
+import '../../domain/quick_add.dart'
+    show addDays, daysBetween, formatDate, twoDigits;
 import '../calendar/month_view.dart' show monthShort;
 import '../calendar/week_view.dart' show dayName;
 import '../components/components.dart';
+import 'sheet_dialog.dart';
 
 /// A task date (`YYYY-MM-DD`) with an optional time (`HH:MM`). A null date
 /// means no date.
@@ -15,8 +17,6 @@ class When {
   final String? time;
 }
 
-String _two(int n) => n.toString().padLeft(2, '0');
-
 DateTime? _parseDate(String? date) =>
     date == null ? null : DateTime.tryParse(date);
 
@@ -24,8 +24,7 @@ DateTime? _parseDate(String? date) =>
 String describeWhen(String? date, String? time, DateTime now) {
   final d = _parseDate(date);
   if (d == null) return 'No date';
-  final today = DateTime(now.year, now.month, now.day);
-  final days = DateTime(d.year, d.month, d.day).difference(today).inDays;
+  final days = daysBetween(now, d);
   final day = switch (days) {
     0 => 'Today',
     1 => 'Tomorrow',
@@ -44,13 +43,10 @@ Future<When?> showWhenPicker(
   String? time,
   required DateTime now,
   int weekStart = DateTime.monday,
-}) => showDialog<When>(
+}) => showSheetDialog<When>(
   context: context,
-  builder: (_) => Dialog(
-    backgroundColor: Colors.transparent,
-    elevation: 0,
-    child: _WhenPicker(date: date, time: time, now: now, weekStart: weekStart),
-  ),
+  builder: (_) =>
+      _WhenPicker(date: date, time: time, now: now, weekStart: weekStart),
 );
 
 /// The English Material texts with the first day of the week of the user.
@@ -131,7 +127,7 @@ class _WhenPickerState extends State<_WhenPicker> {
     formatDate(_day),
     _hour == null || _minute == null
         ? null
-        : '${_two(_hour!)}:${_two(_minute!)}',
+        : '${twoDigits(_hour!)}:${twoDigits(_minute!)}',
   );
 
   Widget _shortcut(String label, DateTime day) => TgButton(
@@ -165,32 +161,28 @@ class _WhenPickerState extends State<_WhenPicker> {
       children: [
         const Icon(Icons.schedule, size: 20),
         const SizedBox(width: 12),
-        Semantics(
-          label: 'Hour',
-          child: DropdownButton<int>(
-            key: const ValueKey('when-hour'),
-            value: hour,
-            items: [
-              for (var h = 0; h < 24; h++)
-                DropdownMenuItem(value: h, child: Text(_two(h))),
-            ],
-            onChanged: (v) => setState(() => _hour = v),
+        TgSelect(
+          key: const ValueKey('when-hour'),
+          TgSelectProps(
+            semanticsLabel: 'Hour',
+            expand: false,
+            options: [for (var h = 0; h < 24; h++) twoDigits(h)],
+            selected: hour,
+            onSelect: (h) => setState(() => _hour = h),
           ),
         ),
         const Padding(
           padding: EdgeInsets.symmetric(horizontal: 6),
           child: Text(':'),
         ),
-        Semantics(
-          label: 'Minute',
-          child: DropdownButton<int>(
-            key: const ValueKey('when-minute'),
-            value: minute,
-            items: [
-              for (final m in minutes)
-                DropdownMenuItem(value: m, child: Text(_two(m))),
-            ],
-            onChanged: (v) => setState(() => _minute = v),
+        TgSelect(
+          key: const ValueKey('when-minute'),
+          TgSelectProps(
+            semanticsLabel: 'Minute',
+            expand: false,
+            options: [for (final m in minutes) twoDigits(m)],
+            selected: minutes.indexOf(minute),
+            onSelect: (i) => setState(() => _minute = minutes[i]),
           ),
         ),
         const Spacer(),
@@ -232,8 +224,8 @@ class _WhenPickerState extends State<_WhenPicker> {
                   runSpacing: 8,
                   children: [
                     _shortcut('Today', today),
-                    _shortcut('Tomorrow', today.add(const Duration(days: 1))),
-                    _shortcut('Next week', today.add(const Duration(days: 7))),
+                    _shortcut('Tomorrow', addDays(today, 1)),
+                    _shortcut('Next week', addDays(today, 7)),
                   ],
                 ),
                 Localizations.override(

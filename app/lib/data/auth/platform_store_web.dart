@@ -4,13 +4,11 @@ import 'package:web/web.dart' as web;
 
 import 'session.dart';
 
-/// The web store keeps no token. The refresh token is in the HttpOnly cookie
-/// `tg_refresh`, so the store holds only the last user id.
+/// The web store keeps no token, so it holds only the last user id. The auth
+/// client keeps the tokens in memory.
 SecureStore platformStore() => const LocalStorageStore();
 
-/// The web build sends requests with credentials, so the refresh cookie goes
-/// with them.
-http.Client platformHttpClient() => BrowserClient()..withCredentials = true;
+http.Client platformHttpClient() => BrowserClient();
 
 class LocalStorageStore implements SecureStore {
   const LocalStorageStore();

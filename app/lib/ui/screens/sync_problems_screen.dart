@@ -8,6 +8,7 @@ import '../../app/router.dart';
 import '../../data/sync/upload_problems.dart';
 import '../components/components.dart';
 import '../shell.dart';
+import '../widgets/watch.dart';
 import 'task_sheet.dart';
 
 String problemText(UploadProblem p) => switch (p.code) {
@@ -46,8 +47,9 @@ class SyncProblemsScreen extends StatelessWidget {
     final s = AppScope.of(context);
     switch (p.tableName) {
       case 'tasks':
-        if (await showTaskSheet(context, taskId: p.rowId))
+        if (await showTaskSheet(context, taskId: p.rowId)) {
           await s.problems.remove(p.id);
+        }
       case 'notes':
         await s.problems.remove(p.id);
         if (context.mounted) context.go('${Routes.note(p.rowId)}?edit=1');
@@ -65,12 +67,13 @@ class SyncProblemsScreen extends StatelessWidget {
         title: 'Sync problems',
         header: const PhoneSyncLabel(),
         maxWidth: pageWidth(context),
-        body: StreamBuilder<List<UploadProblem>>(
-          stream: s.problems.watch(),
+        body: Watch<List<UploadProblem>>(
+          stream: () => s.problems.watch(),
           builder: (context, snap) {
             final problems = snap.data ?? const <UploadProblem>[];
-            if (problems.isEmpty)
+            if (problems.isEmpty) {
               return const TgEmpty(TgEmptyProps(message: 'No sync problems'));
+            }
             return pageBody(
               context,
               ListView(

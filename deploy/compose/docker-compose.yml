@@ -40,13 +40,37 @@ services:
     build: *api-build
     command: ["serve"]
     env_file: dev.env
-    environment:
-      # Run "DISABLE_TOTP=true make stack-up" to log in without TOTP.
-      DISABLE_TOTP: ${DISABLE_TOTP:-false}
     ports:
       - "127.0.0.1:17080:8080"
     depends_on:
       migrate:
+        condition: service_completed_successfully
+      auth-server:
+        condition: service_started
+
+  # Set AUTH_SERVER_IMAGE to test with an image built from a local auth repo.
+  auth-migrate:
+    image: ${AUTH_SERVER_IMAGE:-kyosifov/auth-server:latest}
+    command: ["migrate"]
+    env_file: auth.env
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  auth-server:
+    image: ${AUTH_SERVER_IMAGE:-kyosifov/auth-server:latest}
+    command: ["serve"]
+    env_file: auth.env
+    environment:
+      # Run "DISABLE_TOTP=true make stack-up" to log in without TOTP.
+      DISABLE_TOTP: ${DISABLE_TOTP:-false}
+    volumes:
+      - ./auth-clients.yaml:/config/auth-clients.yaml:ro
+    ports:
+      - "127.0.0.1:17090:8080"
+    depends_on:
+      auth-migrate:
         condition: service_completed_successfully
 
   fakegoogle:
@@ -68,7 +92,7 @@ services:
       POWERSYNC_CONFIG_PATH: /config/powersync.yaml
       PS_DATA_SOURCE_URI: postgres://powersync_repl:powersync-repl-dev@postgres:5432/todo
       PS_STORAGE_SOURCE_URI: postgres://powersync_storage:powersync-storage-dev@postgres:5432/powersync_storage
-      PS_JWKS_URI: http://api:8080/api/.well-known/jwks.json
+      PS_JWKS_URI: http://auth-server:8080/keys
     volumes:
       - ./powersync.yaml:/config/powersync.yaml:ro
     ports:
@@ -76,7 +100,7 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
-      api:
+      auth-server:
         condition: service_started
 
   web:
@@ -87,6 +111,7 @@ services:
       API_UPSTREAM: http://api:8080
       POWERSYNC_URL: http://localhost:17081
       POWERSYNC_WS_URL: ws://localhost:17081
+      AUTH_URL: http://localhost:17090
     ports:
       - "127.0.0.1:17088:8080"
     depends_on:

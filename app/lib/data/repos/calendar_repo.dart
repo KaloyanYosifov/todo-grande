@@ -1,6 +1,6 @@
 import 'package:drift/drift.dart';
 
-import '../../domain/quick_add.dart' show formatDate;
+import '../../domain/quick_add.dart' show addDays, formatDate;
 import '../db/app_database.dart';
 
 enum CalendarItemKind { task, event }
@@ -56,8 +56,9 @@ CalendarItem? taskItem(TaskRow t, {DateTime? movedAt}) {
   if (day == null) return null;
   // Only a Google change newer than the last local edit counts as a move.
   final edited = DateTime.tryParse(t.updatedAt ?? '');
-  if (movedAt != null && edited != null && !movedAt.isAfter(edited))
+  if (movedAt != null && edited != null && !movedAt.isAfter(edited)) {
     movedAt = null;
+  }
   final time = t.time;
   if (time == null || !time.contains(':')) {
     return CalendarItem(
@@ -65,7 +66,7 @@ CalendarItem? taskItem(TaskRow t, {DateTime? movedAt}) {
       id: t.id,
       title: t.title,
       start: day,
-      end: day.add(const Duration(days: 1)),
+      end: addDays(day, 1),
       allDay: true,
       colorKey: 'task',
       done: t.doneAt != null,
@@ -73,8 +74,12 @@ CalendarItem? taskItem(TaskRow t, {DateTime? movedAt}) {
     );
   }
   final parts = time.split(':');
-  final start = day.add(
-    Duration(hours: int.parse(parts[0]), minutes: int.parse(parts[1])),
+  final start = DateTime(
+    day.year,
+    day.month,
+    day.day,
+    int.parse(parts[0]),
+    int.parse(parts[1]),
   );
   return CalendarItem(
     kind: CalendarItemKind.task,
@@ -138,12 +143,8 @@ class CalendarRepo {
     final events =
         (db.select(e).join([innerJoin(c, c.id.equalsExp(e.calendarId))])..where(
           c.shown.equals(true) &
-              e.startAt.isSmallerThanValue(
-                formatDate(end.add(const Duration(days: 1))),
-              ) &
-              e.endAt.isBiggerOrEqualValue(
-                formatDate(start.subtract(const Duration(days: 1))),
-              ),
+              e.startAt.isSmallerThanValue(formatDate(addDays(end, 1))) &
+              e.endAt.isBiggerOrEqualValue(formatDate(addDays(start, -1))),
         ));
     // One watch on the four tables. Each change runs the three queries.
     final trigger = db
@@ -156,8 +157,9 @@ class CalendarRepo {
       final movedAt = <String, DateTime>{};
       for (final m in taskEvents) {
         final at = DateTime.tryParse(m.updatedAt ?? '');
-        if (at != null && (movedAt[m.taskId]?.isBefore(at) ?? true))
+        if (at != null && (movedAt[m.taskId]?.isBefore(at) ?? true)) {
           movedAt[m.taskId] = at;
+        }
       }
       final items =
           <CalendarItem>[

@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/KaloyanYosifov/go-shares/auth"
-	"github.com/KaloyanYosifov/go-shares/httpx"
-	"github.com/KaloyanYosifov/go-shares/syncupload"
+	"github.com/KaloyanYosifov/auth/authverify"
+	"github.com/KaloyanYosifov/auth/httpx"
+	"github.com/KaloyanYosifov/auth/syncupload"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/KaloyanYosifov/todo-grande/api/internal/accounts"
@@ -37,25 +37,18 @@ const (
 	uploadTimeout      = 2 * time.Minute
 )
 
-// AuthConfig returns the todo-grande names of the go-shares auth code.
-func AuthConfig(issuer string) auth.Config {
-	return auth.Config{
-		Issuer: issuer,
-		Audiences: auth.Audiences{
-			API:  "tg-api",
-			Sync: "tg-powersync",
-			MFA:  "tg-mfa",
-		},
-		TOTPIssuer:        "Todo Grande",
-		RefreshCookieName: "tg_refresh",
-		CSRFValue:         "todo-grande",
-	}
-}
-
 // New returns an http.Server with the routes and the middleware. The poller
 // serves /api/google/sync-now. It can be nil in tests.
 // The caller calls ListenAndServe and Shutdown.
-func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, poller *calendar.Poller) *http.Server {
+func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, poller *calendar.Poller) (*http.Server, error) {
+	verifier, err := authverify.New(authverify.Config{Issuer: cfg.AuthIssuer, JWKSURL: cfg.AuthJWKSURL, Audience: "tg-api"})
+	if err != nil {
+		return nil, err
+	}
+	// The token check runs first, then the users row and the seed of a new user.
+	provision := accounts.Middleware(pool)
+	requireUser := func(next http.Handler) http.Handler { return verifier.RequireUser(provision(next)) }
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -64,29 +57,22 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, poller *ca
 	// The web nginx proxies only /api/, so /metrics is reachable only in the cluster.
 	mux.Handle("GET /metrics", MetricsHandler())
 
+	// The app calls this route before each sync connect, so that a new user
+	// gets the Inbox before the first download.
+	mux.Handle("POST /api/me", requireUser(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})))
+
 	clientIP := func(r *http.Request) netip.Addr { return httpx.ClientIP(r, cfg.TrustedProxyCIDRs) }
-	authCfg := AuthConfig(cfg.JWTIssuer)
-	authHandlers := auth.NewHandlers(auth.Deps{
-		Pool:         pool,
-		Tokens:       auth.NewTokens(cfg.JWTPrivateKey, cfg.JWTIssuer, authCfg.Audiences),
-		TOTPKey:      cfg.TOTPEncKey,
-		CookieSecure: cfg.CookieSecure,
-		TOTPDisabled: cfg.TOTPDisabled,
-		ClientIP:     clientIP,
-		Config:       authCfg,
-		// The hook seeds the Inbox list, the settings and the profile of a new user.
-		OnInviteConfirmed: accounts.OnInviteConfirmed,
-	})
-	authHandlers.Register(mux)
-	lists.NewHandlers(pool, logger, clientIP).Register(mux, authHandlers.RequireUser)
+	lists.NewHandlers(pool, logger, clientIP).Register(mux, requireUser)
 	googleService := GoogleService(cfg, logger, pool)
 	if poller != nil {
 		googleService.SyncNow = poller.PollUser
 	}
-	googleService.Register(mux, authHandlers.RequireUser)
-	calendar.RegisterRetry(mux, authHandlers.RequireUser, pool, logger)
-	upload.RegisterConflictRoutes(mux, authHandlers.RequireUser, pool, logger)
-	mux.Handle("POST "+uploadPath, authHandlers.RequireUser(countRejects(
+	googleService.Register(mux, requireUser)
+	calendar.RegisterRetry(mux, requireUser, pool, logger)
+	upload.RegisterConflictRoutes(mux, requireUser, pool, logger)
+	mux.Handle("POST "+uploadPath, requireUser(countRejects(
 		syncupload.NewUploadHandler(pool, logger, upload.Registry(), syncupload.HandlerConfig{
 			MaxBodyBytes:     maxUploadBodyBytes,
 			MinSchemaVersion: schema.MinSupportedSchemaVersion,
@@ -107,7 +93,7 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, poller *ca
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelWarn),
-	}
+	}, nil
 }
 
 // TokenStore returns the store of the sealed Google refresh tokens.

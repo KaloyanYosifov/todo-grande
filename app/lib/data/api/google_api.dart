@@ -30,11 +30,12 @@ Future<Map<String, dynamic>> apiCall(
       json = const {};
     }
   }
-  if (res.statusCode >= 300)
+  if (res.statusCode >= 300) {
     throw ApiException(
       json['error'] as String? ?? 'http_${res.statusCode}',
       res.statusCode,
     );
+  }
   return json;
 }
 

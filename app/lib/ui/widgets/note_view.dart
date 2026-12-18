@@ -5,6 +5,12 @@ import '../../domain/markdown.dart';
 import '../components/components.dart';
 import 'when_picker.dart' show describeWhen;
 
+/// The font of code blocks and inline code.
+const _mono = 'DroidSansMono';
+
+/// A word with the spaces after it, or a run of spaces.
+final _wordRe = RegExp(r'\S+\s*|\s+');
+
 /// Shows a note: headings, text with `[[links]]` and `#tags`, and the task
 /// lines as live checkboxes. The task record is the truth for each checkbox.
 class NoteView extends StatelessWidget {
@@ -72,24 +78,42 @@ class NoteView extends StatelessWidget {
     return Wrap(
       children: [
         for (final s in lineSegments(line))
-          switch (s.kind) {
-            SegmentKind.text => Text(s.text),
-            SegmentKind.link => Semantics(
-              container: true,
-              link: true,
-              child: GestureDetector(
-                onTap: () => onLink(s.text),
-                child: Text(s.text, style: link),
+          ...switch (s.kind) {
+            // One Text a word, so that the Wrap flows like a paragraph.
+            SegmentKind.text => [
+              for (final w in _wordRe.allMatches(s.text)) Text(w[0]!),
+            ],
+            SegmentKind.link => [
+              Semantics(
+                container: true,
+                link: true,
+                child: GestureDetector(
+                  onTap: () => onLink(s.text),
+                  child: Text(s.text, style: link),
+                ),
               ),
-            ),
-            SegmentKind.tag => Semantics(
-              container: true,
-              link: true,
-              child: GestureDetector(
-                onTap: () => onTag(s.text),
-                child: Text('#${s.text}', style: link),
+            ],
+            SegmentKind.code => [
+              Text(
+                s.text,
+                style: TextStyle(
+                  fontFamily: _mono,
+                  backgroundColor: theme.colorScheme.onSurface.withValues(
+                    alpha: 0.08,
+                  ),
+                ),
               ),
-            ),
+            ],
+            SegmentKind.tag => [
+              Semantics(
+                container: true,
+                link: true,
+                child: GestureDetector(
+                  onTap: () => onTag(s.text),
+                  child: Text('#${s.text}', style: link),
+                ),
+              ),
+            ],
           },
       ],
     );
@@ -105,9 +129,7 @@ class NoteView extends StatelessWidget {
         continue;
       }
       if (inFence) {
-        children.add(
-          Text(line, style: const TextStyle(fontFamily: 'DroidSansMono')),
-        );
+        children.add(Text(line, style: const TextStyle(fontFamily: _mono)));
         continue;
       }
       final t = parseTaskLine(line);

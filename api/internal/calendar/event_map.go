@@ -13,7 +13,7 @@ import (
 const DefaultDurationMin = 30
 
 // TaskPropKey is the private event property that holds the task id.
-const TaskPropKey = "taskId"
+const TaskPropKey = google.TaskPropKey
 
 // Task is a task row with the fields that the sync uses. Date is YYYY-MM-DD
 // and Time is HH:MM, both in the user's time zone.
@@ -42,7 +42,7 @@ func TaskToEvent(t Task, loc *time.Location) (google.Event, error) {
 	ev := google.Event{
 		Summary:      t.Title,
 		PrivateProps: map[string]string{TaskPropKey: t.ID},
-		Reminders:    &google.Reminders{UseDefault: true},
+		Reminders:    &google.Reminders{},
 	}
 	if t.ReminderMin != nil {
 		ev.Reminders = &google.Reminders{Overrides: []google.Reminder{{Method: "popup", Minutes: *t.ReminderMin}}}

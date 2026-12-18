@@ -260,7 +260,9 @@ func eventsPath(calendarID string) string {
 // With a sync token it returns only the changes, with deleted events as
 // status "cancelled", and the time range is not used. It follows pageToken.
 func (c *Client) ListEvents(ctx context.Context, calendarID, syncToken string, timeMin, timeMax time.Time) ([]Event, string, error) {
-	q := url.Values{}
+	// A read with a sync token needs the same parameters as the first read,
+	// except the time range.
+	q := url.Values{"singleEvents": {"true"}}
 	if syncToken != "" {
 		q.Set("syncToken", syncToken)
 	} else {
@@ -270,7 +272,6 @@ func (c *Client) ListEvents(ctx context.Context, calendarID, syncToken string, t
 		if !timeMax.IsZero() {
 			q.Set("timeMax", timeMax.UTC().Format(time.RFC3339))
 		}
-		q.Set("singleEvents", "true")
 	}
 	if c.PageSize > 0 {
 		q.Set("maxResults", strconv.Itoa(c.PageSize))

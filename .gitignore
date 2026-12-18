@@ -3,12 +3,13 @@ node_modules/
 .env*
 *.secret.plaintext.yaml
 
-# A local go.work can point at a go-shares checkout.
+# A local go.work can point at a local checkout of the auth module.
 api/go.work
 api/go.work.sum
 api/bin/
 
 deploy/compose/dev.env
+deploy/compose/auth.env
 
 e2e/test-results/
 e2e/playwright-report/

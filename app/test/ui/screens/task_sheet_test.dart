@@ -145,6 +145,26 @@ void main() {
     expect(h.google.retried, ['t1']);
   });
 
+  testWidgets('a failed Retry shows an error', (tester) async {
+    final h = await open(
+      tester,
+      event: const TaskEventRow(
+        id: 'x',
+        taskId: 't1',
+        userId: me,
+        status: 'error',
+        error: 'quota',
+      ),
+    );
+    h.google.offline = true;
+    await tester.tap(find.bySemanticsLabel('Retry Google'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('The server cannot be reached. Try again.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('Delete asks first', (tester) async {
     final h = await open(tester);
     await tester.tap(find.bySemanticsLabel('Delete task'));
@@ -167,5 +187,41 @@ void main() {
     );
     await tapAndSettle(tester, find.bySemanticsLabel('Save task'));
     expect(h.tasks.rows.single.bodyMd, 'two litres');
+  });
+
+  testWidgets('From note on a task link opens the note', (tester) async {
+    final h = await Harness.create();
+    h.tasks.rows.add(task('t1', 'Buy milk', date: '2026-12-06', noteId: 'n1'));
+    h.notes.notes.add(
+      const NoteRow(
+        id: 'n1',
+        listId: 'inbox',
+        title: 'Trip',
+        version: 1,
+        bodyMd: 'plan',
+      ),
+    );
+    await h.pump(tester, location: '/task/t1');
+    await tapAndSettle(tester, find.bySemanticsLabel('From note: Trip'));
+    expect(find.bySemanticsLabel('Edit note'), findsOneWidget);
+  });
+
+  testWidgets('the selects have the row label as their name', (tester) async {
+    await open(
+      tester,
+      row: task('t1', 'Buy milk', date: '2026-12-06', time: '09:00'),
+    );
+    // One node has the field name and the value.
+    for (final (name, value) in [
+      ('List', 'Inbox'),
+      ('Duration', 'None'),
+      ('Reminder', 'None'),
+    ]) {
+      expect(
+        find.bySemanticsLabel(RegExp('$name\\W+$value')),
+        findsOneWidget,
+        reason: name,
+      );
+    }
   });
 }

@@ -28,19 +28,20 @@ class FlutterSecureStore implements SecureStore {
 }
 
 /// The stored login of the user. The access token lives only in memory, in
-/// the auth client. The web build stores no refresh token, because it lives
-/// in the HttpOnly cookie `tg_refresh`.
+/// the auth client. The web build keeps the refresh token and the ID token in
+/// memory only.
 class Session {
   Session(this._store);
 
   static const _prefix = 'todo_grande.';
-  static const _keys = ['userId', 'refreshToken'];
+  static const _keys = ['userId', 'refreshToken', 'idToken'];
 
   final SecureStore _store;
   final _values = <String, String?>{};
 
   String? get userId => _values['userId'];
   String? get refreshToken => _values['refreshToken'];
+  String? get idToken => _values['idToken'];
 
   /// The user logged in on this device before. The app opens with the local
   /// data, also while offline.
@@ -53,8 +54,16 @@ class Session {
   }
 
   /// Saves the given fields and keeps the others.
-  Future<void> save({String? userId, String? refreshToken}) async {
-    final changes = {'userId': userId, 'refreshToken': refreshToken};
+  Future<void> save({
+    String? userId,
+    String? refreshToken,
+    String? idToken,
+  }) async {
+    final changes = {
+      'userId': userId,
+      'refreshToken': refreshToken,
+      'idToken': idToken,
+    };
     for (final MapEntry(:key, :value) in changes.entries) {
       if (value == null) continue;
       _values[key] = value;

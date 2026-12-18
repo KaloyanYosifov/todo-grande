@@ -45,6 +45,16 @@ void main() {
     ]);
   });
 
+  test('lineSegments keeps tags and links in inline code as code', () {
+    final segments = lineSegments('run `git tag #v1 [[x]]` then #ship');
+    expect(segments.map((s) => (s.kind, s.text)), [
+      (SegmentKind.text, 'run '),
+      (SegmentKind.code, 'git tag #v1 [[x]]'),
+      (SegmentKind.text, ' then '),
+      (SegmentKind.tag, 'ship'),
+    ]);
+  });
+
   test('a task line gives its state, title and id', () {
     final t = parseTaskLine('- [x] Buy tickets ^t-$taskId')!;
     expect(t.done, isTrue);

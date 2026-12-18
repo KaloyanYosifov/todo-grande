@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/KaloyanYosifov/go-shares/auth"
+	"github.com/KaloyanYosifov/auth/authverify"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/oauth2"
@@ -23,6 +23,8 @@ import (
 const (
 	// AppCalendarName is the name of the calendar that the app makes for the tasks.
 	AppCalendarName = "Todo Grande"
+	// TaskPropKey is the private event property with the task id.
+	TaskPropKey = "taskId"
 
 	stateTTL        = 10 * time.Minute
 	syncNowInterval = 10 * time.Second
@@ -80,7 +82,7 @@ func (s *Service) connect(w http.ResponseWriter, r *http.Request) {
 	verifier := oauth2.GenerateVerifier()
 	_, err := s.Pool.Exec(r.Context(),
 		`INSERT INTO google_oauth_states (state, user_id, code_verifier, expires_at) VALUES ($1, $2, $3, $4)`,
-		state, auth.UserID(r.Context()), verifier, s.now().Add(stateTTL))
+		state, authverify.UserID(r.Context()), verifier, s.now().Add(stateTTL))
 	if err != nil {
 		s.Logger.Error("store oauth state", "error", err)
 		writeError(w, http.StatusInternalServerError, "internal")
@@ -185,6 +187,19 @@ func (s *Service) finishConnect(ctx context.Context, userID string, tok *oauth2.
 			return fmt.Errorf("get app calendar: %w", err)
 		}
 	}
+	// The events of a reused app calendar, so that the push updates them.
+	var found []Event
+	if appCalID != "" {
+		events, _, err := client.ListEvents(ctx, appCalID, "", time.Time{}, time.Time{})
+		if err != nil {
+			return fmt.Errorf("list app calendar events: %w", err)
+		}
+		for _, ev := range events {
+			if ev.PrivateProps[TaskPropKey] != "" && ev.Status != "cancelled" {
+				found = append(found, ev)
+			}
+		}
+	}
 	if appCalID == "" {
 		cal, err := client.CreateCalendar(ctx, AppCalendarName, timeZone)
 		if err != nil {
@@ -223,6 +238,25 @@ func (s *Service) finishConnect(ctx context.Context, userID string, tok *oauth2.
 			return fmt.Errorf("store calendar: %w", err)
 		}
 	}
+	for _, ev := range found {
+		_, err := tx.Exec(ctx,
+			`INSERT INTO task_events (task_id, user_id, google_event_id, etag, status, updated_at)
+			 SELECT t.id, $2, $3, $4, 'ok', t.updated_at FROM tasks t WHERE t.id::text = $1
+			 ON CONFLICT (task_id, user_id) DO UPDATE SET google_event_id = EXCLUDED.google_event_id,
+			     etag = EXCLUDED.etag, status = 'ok', error = NULL`,
+			ev.PrivateProps[TaskPropKey], userID, ev.ID, ev.Etag)
+		if err != nil {
+			return fmt.Errorf("store found event: %w", err)
+		}
+	}
+	// The push makes, updates or removes the events of the user's tasks.
+	if _, err := tx.Exec(ctx,
+		`INSERT INTO calendar_outbox (task_id)
+		 SELECT t.id FROM tasks t JOIN list_members m ON m.list_id = t.list_id AND m.user_id = $1
+		 WHERE (t.date IS NOT NULL AND t.deleted_at IS NULL AND (t.assignee_id IS NULL OR t.assignee_id = $1))
+		    OR EXISTS (SELECT 1 FROM task_events te WHERE te.task_id = t.id AND te.user_id = $1)`, userID); err != nil {
+		return fmt.Errorf("enqueue outbox: %w", err)
+	}
 	_, err = tx.Exec(ctx,
 		`INSERT INTO google_status (user_id, status, error) VALUES ($1, 'ok', NULL)
 		 ON CONFLICT (user_id) DO UPDATE SET status = 'ok', error = NULL`, userID)
@@ -246,7 +280,7 @@ func containsCalendar(cals []Calendar, id string) bool {
 // reconnect keeps the app calendar.
 func (s *Service) disconnect(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	userID := auth.UserID(ctx)
+	userID := authverify.UserID(ctx)
 	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		for _, stmt := range []string{
 			`UPDATE google_accounts SET refresh_token_sealed = NULL WHERE user_id = $1`,
@@ -273,7 +307,7 @@ func (s *Service) disconnect(w http.ResponseWriter, r *http.Request) {
 
 // syncNow polls Google for the user, at most once per 10 s.
 func (s *Service) syncNow(w http.ResponseWriter, r *http.Request) {
-	userID := auth.UserID(r.Context())
+	userID := authverify.UserID(r.Context())
 	now := s.now()
 	s.mu.Lock()
 	if s.lastSync == nil {

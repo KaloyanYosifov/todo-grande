@@ -1,4 +1,4 @@
-// Package upload applies the PowerSync upload queue with the go-shares
+// Package upload applies the PowerSync upload queue with the auth module
 // syncupload registry and the todo-grande rules.
 package upload
 
@@ -11,7 +11,7 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/KaloyanYosifov/go-shares/syncupload"
+	"github.com/KaloyanYosifov/auth/syncupload"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/KaloyanYosifov/todo-grande/api/internal/schema"

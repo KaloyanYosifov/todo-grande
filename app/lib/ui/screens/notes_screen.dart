@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/app_scope.dart';
 import '../../app/router.dart';
 import '../../data/db/app_database.dart';
+import '../../data/repos/notes_repo.dart' show untitledNote;
 import '../../domain/quick_add.dart' show formatDate;
 import '../components/components.dart';
 import '../shell.dart';
@@ -36,8 +37,9 @@ class _NotesScreenState extends State<NotesScreen> {
     _notes = widget.tag == null
         ? s.notes.watchNotes()
         : s.notes.watchTag(widget.tag!);
-    if (widget.createNew)
+    if (widget.createNew) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _newNote());
+    }
   }
 
   @override
@@ -64,7 +66,7 @@ class _NotesScreenState extends State<NotesScreen> {
     final s = AppScope.of(context);
     final inbox = await _inboxId();
     if (inbox == null) return;
-    final id = await s.notes.create(listId: inbox, title: 'Untitled');
+    final id = await s.notes.create(listId: inbox, title: untitledNote);
     if (mounted) context.go('${Routes.note(id)}?edit=1');
   }
 
@@ -98,8 +100,9 @@ class _NotesScreenState extends State<NotesScreen> {
           stream: _notes,
           builder: (context, snap) {
             final notes = snap.data ?? const <NoteRow>[];
-            if (notes.isEmpty && snap.hasData)
+            if (notes.isEmpty && snap.hasData) {
               return const TgEmpty(TgEmptyProps(message: 'No notes yet'));
+            }
             final list = ListView(
               children: [
                 for (final n in notes)

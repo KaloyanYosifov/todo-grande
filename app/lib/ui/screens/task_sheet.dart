@@ -11,6 +11,8 @@ import '../../data/repos/lists_repo.dart';
 import '../../data/repos/tasks_repo.dart';
 import '../../domain/quick_add.dart' show formatDate;
 import '../components/components.dart';
+import '../widgets/sheet_dialog.dart';
+import '../widgets/watch.dart';
 import '../widgets/when_picker.dart';
 
 /// Opens the task sheet: a dialog on a wide screen, a bottom sheet on a
@@ -32,10 +34,9 @@ Future<bool> showTaskSheet(
     );
     return saved ?? false;
   }
-  final saved = await showDialog<bool>(
+  final saved = await showSheetDialog<bool>(
     context: context,
-    builder: (_) =>
-        Dialog(backgroundColor: Colors.transparent, elevation: 0, child: sheet),
+    builder: (_) => sheet,
   );
   return saved ?? false;
 }
@@ -47,34 +48,30 @@ Future<bool> confirm(
   String action = 'Delete',
   String? semanticsLabel,
 }) async {
-  final yes = await showDialog<bool>(
+  final yes = await showSheetDialog<bool>(
     context: context,
-    builder: (dialog) => Dialog(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      child: TgSheet(
-        TgSheetProps(
-          title: question,
-          child: const SizedBox(height: 8),
-          actions: [
-            TgButton(
-              TgButtonProps(
-                label: 'Cancel',
-                variant: TgButtonVariant.text,
-                onPressed: () => Navigator.of(dialog).pop(false),
-              ),
+    builder: (dialog) => TgSheet(
+      TgSheetProps(
+        title: question,
+        child: const SizedBox(height: 8),
+        actions: [
+          TgButton(
+            TgButtonProps(
+              label: 'Cancel',
+              variant: TgButtonVariant.text,
+              onPressed: () => Navigator.of(dialog).pop(false),
             ),
-            TgButton(
-              TgButtonProps(
-                label: action,
-                semanticsLabel:
-                    semanticsLabel ?? 'Confirm ${action.toLowerCase()}',
-                variant: TgButtonVariant.danger,
-                onPressed: () => Navigator.of(dialog).pop(true),
-              ),
+          ),
+          TgButton(
+            TgButtonProps(
+              label: action,
+              semanticsLabel:
+                  semanticsLabel ?? 'Confirm ${action.toLowerCase()}',
+              variant: TgButtonVariant.danger,
+              onPressed: () => Navigator.of(dialog).pop(true),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     ),
   );
@@ -100,6 +97,7 @@ class _TaskSheetState extends State<TaskSheet> {
   int? _durationMin;
   int? _reminderMin;
   String? _titleError;
+  String? _retryError;
   String? _listId;
   String? _assigneeId;
   bool _loaded = false;
@@ -115,8 +113,9 @@ class _TaskSheetState extends State<TaskSheet> {
     final s = AppScope.of(context);
     _listsSub = s.lists.watchLists().listen((lists) {
       setState(() => _lists = lists);
-      if (_listId == null && lists.isNotEmpty && widget.taskId == null)
+      if (_listId == null && lists.isNotEmpty && widget.taskId == null) {
         _setList(lists.first.id);
+      }
     });
     unawaited(_load(s));
   }
@@ -154,15 +153,17 @@ class _TaskSheetState extends State<TaskSheet> {
   void _setList(String listId) {
     _listId = listId;
     _membersSub?.cancel();
-    _membersSub = AppScope.of(context).lists.watchMembers(listId).listen((
-      members,
-    ) {
-      setState(() {
-        _members = members;
-        if (_assigneeId != null && !members.any((m) => m.userId == _assigneeId))
-          _assigneeId = null;
-      });
-    });
+    _membersSub = AppScope.of(context).lists
+        .watchMembers(listId)
+        .listen((members) {
+          setState(() {
+            _members = members;
+            if (_assigneeId != null &&
+                !members.any((m) => m.userId == _assigneeId)) {
+              _assigneeId = null;
+            }
+          });
+        });
     setState(() {});
   }
 
@@ -207,7 +208,7 @@ class _TaskSheetState extends State<TaskSheet> {
     final id = widget.taskId;
     final body = _body.text.trim().isEmpty ? null : _body.text;
     if (id == null) {
-      final newId = await s.tasks.create(
+      await s.tasks.create(
         TaskDraft(
           listId: listId,
           title: _title.text.trim(),
@@ -216,11 +217,9 @@ class _TaskSheetState extends State<TaskSheet> {
           durationMin: durationMin,
           reminderMin: reminderMin,
           assigneeId: _assigneeId,
+          bodyMd: body,
         ),
       );
-      if (body != null) {
-        await s.tasks.update(newId, TasksTableCompanion(bodyMd: Value(body)));
-      }
     } else {
       await s.tasks.update(
         id,
@@ -248,64 +247,78 @@ class _TaskSheetState extends State<TaskSheet> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  Future<void> _retry(AppServices s, String taskId) async {
+    try {
+      await s.google.retryTask(taskId);
+      if (mounted) setState(() => _retryError = null);
+    } on Object {
+      if (mounted) {
+        setState(
+          () => _retryError = 'The server cannot be reached. Try again.',
+        );
+      }
+    }
+  }
+
   /// The Google row of a saved task, and an alert when Google refused it.
-  Widget _googleLine(AppServices s, String taskId) =>
-      StreamBuilder<List<TaskEventRow>>(
-        stream: s.tasks.watchEvents(taskId),
-        builder: (context, snap) {
-          final events = snap.data ?? const <TaskEventRow>[];
-          if (events.isEmpty) return const SizedBox.shrink();
-          final errors = events.where((e) => e.status == 'error').toList();
-          if (errors.isNotEmpty) {
-            return Padding(
-              padding: const EdgeInsets.all(14),
-              child: TgAlert(
-                TgAlertProps(
-                  message:
-                      'Not in Google: ${errors.first.error ?? 'unknown error'}',
-                  tone: TgTone.danger,
-                  actions: [
-                    TgButton(
-                      TgButtonProps(
-                        label: 'Retry',
-                        semanticsLabel: 'Retry Google',
-                        variant: TgButtonVariant.secondary,
-                        onPressed: () => s.google.retryTask(taskId),
-                      ),
-                    ),
-                  ],
+  Widget _googleLine(AppServices s, String taskId) => Watch<List<TaskEventRow>>(
+    stream: () => s.tasks.watchEvents(taskId),
+    inputs: [taskId],
+    builder: (context, snap) {
+      final events = snap.data ?? const <TaskEventRow>[];
+      if (events.isEmpty) return const SizedBox.shrink();
+      final errors = events.where((e) => e.status == 'error').toList();
+      if (errors.isNotEmpty) {
+        return Padding(
+          padding: const EdgeInsets.all(14),
+          child: TgAlert(
+            TgAlertProps(
+              message:
+                  _retryError ??
+                  'Not in Google: ${errors.first.error ?? 'unknown error'}',
+              tone: TgTone.danger,
+              actions: [
+                TgButton(
+                  TgButtonProps(
+                    label: 'Retry',
+                    semanticsLabel: 'Retry Google',
+                    variant: TgButtonVariant.secondary,
+                    onPressed: () => _retry(s, taskId),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+      String name(String userId) =>
+          _members.where((m) => m.userId == userId).firstOrNull?.name ??
+          'Someone';
+      final ok = events
+          .where((e) => e.status == 'ok')
+          .map((e) => "${name(e.userId)}'s calendar")
+          .toList();
+      return TgFormRow(
+        TgFormRowProps(
+          label: 'Google',
+          child: Row(
+            children: [
+              TgBadge(
+                TgBadgeProps(
+                  text: ok.isEmpty ? 'Sending' : 'In Google',
+                  tone: ok.isEmpty ? TgTone.neutral : TgTone.success,
                 ),
               ),
-            );
-          }
-          String name(String userId) =>
-              _members.where((m) => m.userId == userId).firstOrNull?.name ??
-              'Someone';
-          final ok = events
-              .where((e) => e.status == 'ok')
-              .map((e) => "${name(e.userId)}'s calendar")
-              .toList();
-          return TgFormRow(
-            TgFormRowProps(
-              label: 'Google',
-              child: Row(
-                children: [
-                  TgBadge(
-                    TgBadgeProps(
-                      text: ok.isEmpty ? 'Sending' : 'In Google',
-                      tone: ok.isEmpty ? TgTone.neutral : TgTone.success,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(ok.join(', '), overflow: TextOverflow.ellipsis),
-                  ),
-                ],
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(ok.join(', '), overflow: TextOverflow.ellipsis),
               ),
-            ),
-          );
-        },
+            ],
+          ),
+        ),
       );
+    },
+  );
 
   static const _durations = {
     15: '15 min',
@@ -342,22 +355,18 @@ class _TaskSheetState extends State<TaskSheet> {
       ...presets,
       if (value != null && !presets.containsKey(value)) value: '$value min',
     };
-    final sorted = options.keys.toList()..sort();
+    final values = <int?>[null, ...options.keys.toList()..sort()];
     return TgFormRow(
       TgFormRowProps(
         label: label,
-        child: DropdownButton<int?>(
+        child: TgSelect(
           key: ValueKey(key),
-          isExpanded: true,
-          underline: const SizedBox.shrink(),
-          icon: const Icon(Icons.chevron_right),
-          value: value,
-          items: [
-            const DropdownMenuItem<int?>(value: null, child: Text('None')),
-            for (final m in sorted)
-              DropdownMenuItem<int?>(value: m, child: Text(options[m]!)),
-          ],
-          onChanged: (v) => setState(() => set(v)),
+          TgSelectProps(
+            semanticsLabel: label,
+            options: [for (final m in values) m == null ? 'None' : options[m]!],
+            selected: values.indexOf(value),
+            onSelect: (i) => setState(() => set(values[i])),
+          ),
         ),
       ),
     );
@@ -386,12 +395,12 @@ class _TaskSheetState extends State<TaskSheet> {
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
     final id = widget.taskId;
-    if (!_loaded)
-      return const SizedBox(
-        height: 120,
-        child: Center(child: CircularProgressIndicator()),
-      );
+    if (!_loaded) {
+      // The local database answers at once, so a spinner only flashes.
+      return const SizedBox(height: 120);
+    }
     final when = describeWhen(_date, _time, s.now());
+    final listIndex = _lists.indexWhere((l) => l.id == _listId);
     final noteId = _noteId;
     return TgSheet(
       TgSheetProps(
@@ -406,169 +415,163 @@ class _TaskSheetState extends State<TaskSheet> {
             onPressed: _save,
           ),
         ),
-        child: DropdownButtonHideUnderline(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TgGroup(
-                TgGroupProps(
-                  title: 'Task',
-                  children: [
-                    TgFormRow(
-                      TgFormRowProps(
-                        label: 'Title',
-                        child: TgTextField(
-                          TgTextFieldProps(
-                            label: 'Title',
-                            bare: true,
-                            controller: _title,
-                            autofocus: id == null && _title.text.isEmpty,
-                            errorText: _titleError,
-                            onChanged: (_) => _titleError == null
-                                ? null
-                                : setState(() => _titleError = null),
-                            onSubmitted: (_) => _save(),
-                          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TgGroup(
+              TgGroupProps(
+                title: 'Task',
+                children: [
+                  TgFormRow(
+                    TgFormRowProps(
+                      label: 'Title',
+                      child: TgTextField(
+                        TgTextFieldProps(
+                          label: 'Title',
+                          bare: true,
+                          controller: _title,
+                          autofocus: id == null && _title.text.isEmpty,
+                          errorText: _titleError,
+                          onChanged: (_) => _titleError == null
+                              ? null
+                              : setState(() => _titleError = null),
+                          onSubmitted: (_) => _save(),
                         ),
                       ),
                     ),
-                    TgFormRow(
-                      TgFormRowProps(
-                        label: 'List',
-                        child: DropdownButton<String>(
-                          key: const ValueKey('task-list'),
-                          isExpanded: true,
-                          icon: const Icon(Icons.chevron_right),
-                          value: _lists.any((l) => l.id == _listId)
-                              ? _listId
-                              : null,
-                          items: [
-                            for (final l in _lists)
-                              DropdownMenuItem(
-                                value: l.id,
-                                child: Text(l.name),
-                              ),
-                          ],
-                          onChanged: (v) => v == null ? null : _setList(v),
+                  ),
+                  TgFormRow(
+                    TgFormRowProps(
+                      label: 'List',
+                      child: TgSelect(
+                        key: const ValueKey('task-list'),
+                        TgSelectProps(
+                          semanticsLabel: 'List',
+                          options: [for (final l in _lists) l.name],
+                          selected: listIndex < 0 ? null : listIndex,
+                          onSelect: (i) => _setList(_lists[i].id),
                         ),
                       ),
                     ),
-                    // A list with one member has nobody else to assign.
-                    if (_members.length > 1 || _assigneeId != null)
-                      TgFormRow(
-                        TgFormRowProps(
-                          label: 'Assignee',
-                          child: DropdownButton<String?>(
-                            key: const ValueKey('task-assignee'),
-                            isExpanded: true,
-                            icon: const Icon(Icons.chevron_right),
-                            value: _assigneeId,
-                            items: [
-                              const DropdownMenuItem<String?>(
-                                value: null,
-                                child: Text('Nobody'),
-                              ),
-                              for (final m in _members)
-                                DropdownMenuItem<String?>(
-                                  value: m.userId,
-                                  child: Text(m.name),
-                                ),
+                  ),
+                  // A list with one member has nobody else to assign.
+                  if (_members.length > 1 || _assigneeId != null)
+                    TgFormRow(
+                      TgFormRowProps(
+                        label: 'Assignee',
+                        child: TgSelect(
+                          key: const ValueKey('task-assignee'),
+                          TgSelectProps(
+                            semanticsLabel: 'Assignee',
+                            options: [
+                              'Nobody',
+                              for (final m in _members) m.name,
                             ],
-                            onChanged: (v) => setState(() => _assigneeId = v),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              TgGroup(
-                TgGroupProps(
-                  title: 'When',
-                  children: [
-                    TgFormRow(
-                      TgFormRowProps(
-                        label: 'Date',
-                        semanticsLabel: 'When: $when',
-                        onTap: _pickWhen,
-                        child: Text(
-                          describeWhen(_date, null, s.now()),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                    if (_date != null)
-                      TgFormRow(
-                        TgFormRowProps(
-                          label: 'Time',
-                          semanticsLabel: 'Time: ${_timeText()}',
-                          onTap: _pickWhen,
-                          child: Text(_timeText()),
-                        ),
-                      ),
-                    if (_time != null) ...[
-                      _preset(
-                        'Duration',
-                        'task-duration',
-                        _durationMin,
-                        _durations,
-                        (v) => _durationMin = v,
-                      ),
-                      _preset(
-                        'Reminder',
-                        'task-reminder',
-                        _reminderMin,
-                        _reminders,
-                        (v) => _reminderMin = v,
-                      ),
-                    ],
-                    if (id != null) _googleLine(s, id),
-                  ],
-                ),
-              ),
-              TgGroup(
-                TgGroupProps(
-                  title: 'Notes',
-                  children: [
-                    TgFormRow(
-                      TgFormRowProps(
-                        label: 'Body',
-                        child: TgTextField(
-                          TgTextFieldProps(
-                            label: 'Body',
-                            hint: 'Add a note',
-                            bare: true,
-                            maxLines: null,
-                            keyboardType: TextInputType.multiline,
-                            controller: _body,
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (noteId != null)
-                      StreamBuilder<NoteRow?>(
-                        stream: s.notes.watchNote(noteId),
-                        builder: (context, snap) => TgFormRow(
-                          TgFormRowProps(
-                            label: 'From note',
-                            semanticsLabel:
-                                'From note: ${snap.data?.title ?? ''}',
-                            onTap: () {
-                              final router = GoRouter.of(context);
-                              Navigator.of(context).pop(false);
-                              router.go(Routes.note(noteId));
-                            },
-                            child: Text(
-                              snap.data?.title ?? '',
-                              overflow: TextOverflow.ellipsis,
+                            selected:
+                                _members.indexWhere(
+                                  (m) => m.userId == _assigneeId,
+                                ) +
+                                1,
+                            onSelect: (i) => setState(
+                              () => _assigneeId = i == 0
+                                  ? null
+                                  : _members[i - 1].userId,
                             ),
                           ),
                         ),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
-            ],
-          ),
+            ),
+            TgGroup(
+              TgGroupProps(
+                title: 'When',
+                children: [
+                  TgFormRow(
+                    TgFormRowProps(
+                      label: 'Date',
+                      semanticsLabel: 'When: $when',
+                      onTap: _pickWhen,
+                      child: Text(
+                        describeWhen(_date, null, s.now()),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                  if (_date != null)
+                    TgFormRow(
+                      TgFormRowProps(
+                        label: 'Time',
+                        semanticsLabel: 'Time: ${_timeText()}',
+                        onTap: _pickWhen,
+                        child: Text(_timeText()),
+                      ),
+                    ),
+                  if (_time != null) ...[
+                    _preset(
+                      'Duration',
+                      'task-duration',
+                      _durationMin,
+                      _durations,
+                      (v) => _durationMin = v,
+                    ),
+                    _preset(
+                      'Reminder',
+                      'task-reminder',
+                      _reminderMin,
+                      _reminders,
+                      (v) => _reminderMin = v,
+                    ),
+                  ],
+                  if (id != null) _googleLine(s, id),
+                ],
+              ),
+            ),
+            TgGroup(
+              TgGroupProps(
+                title: 'Notes',
+                children: [
+                  TgFormRow(
+                    TgFormRowProps(
+                      label: 'Body',
+                      child: TgTextField(
+                        TgTextFieldProps(
+                          label: 'Body',
+                          hint: 'Add a note',
+                          bare: true,
+                          maxLines: null,
+                          keyboardType: TextInputType.multiline,
+                          controller: _body,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (noteId != null)
+                    Watch<NoteRow?>(
+                      stream: () => s.notes.watchNote(noteId),
+                      inputs: [noteId],
+                      builder: (context, snap) => TgFormRow(
+                        TgFormRowProps(
+                          label: 'From note',
+                          semanticsLabel:
+                              'From note: ${snap.data?.title ?? ''}',
+                          onTap: () {
+                            final router = GoRouter.of(context);
+                            Navigator.of(context).pop(false);
+                            router.go(Routes.note(noteId));
+                          },
+                          child: Text(
+                            snap.data?.title ?? '',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
         actions: [
           if (id != null)

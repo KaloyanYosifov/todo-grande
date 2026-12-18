@@ -1,12 +1,12 @@
 # Smoke test of the iOS app against the e2e stack.
-# Run: make e2e-maestro (it invites a new user and passes EMAIL, PASSWORD and SECRET).
+# Run: make e2e-maestro (it makes a new user and passes EMAIL, PASSWORD and SECRET).
 appId: com.kyosifov.todoGrande
 ---
 - launchApp:
     clearState: true
 # clearState keeps the iOS keychain, so the last session can still be there.
 - extendedWaitUntil:
-    visible: "Email|Add a task"
+    visible: "Log in|Add a task"
     timeout: 60000
 - runFlow:
     when:
@@ -15,14 +15,31 @@ appId: com.kyosifov.todoGrande
       - tapOn: "Lists"
       - tapOn: "Settings"
       - tapOn: "Log out"
+      # iOS asks before it opens the end-session page of the auth host.
+      - runFlow:
+          when:
+            visible: "Continue"
+          commands:
+            - tapOn: "Continue"
       - extendedWaitUntil:
-          visible: "Email"
+          visible: "Log in"
           timeout: 20000
+- tapOn: "Log in"
+# iOS asks before it opens the auth host in the login sheet.
+- extendedWaitUntil:
+    visible: "Continue"
+    timeout: 20000
+- tapOn: "Continue"
+# The login and code pages of the auth host.
+- extendedWaitUntil:
+    visible: "Email"
+    timeout: 20000
 - tapOn: "Email"
 - inputText: ${EMAIL}
 - tapOn: "Password"
 - inputText: ${PASSWORD}
-- tapOn: "Log in"
+# The page has a "Log in" heading and a "Log in" button, so Enter submits.
+- pressKey: Enter
 - extendedWaitUntil:
     visible: "Code"
     timeout: 20000
@@ -32,7 +49,7 @@ appId: com.kyosifov.todoGrande
       SECRET: ${SECRET}
 - tapOn: "Code"
 - inputText: ${output.code}
-- tapOn: "Verify"
+- tapOn: "Continue"
 - extendedWaitUntil:
     visible: "Add a task"
     timeout: 30000

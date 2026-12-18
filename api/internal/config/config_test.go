@@ -1,11 +1,7 @@
 package config
 
 import (
-	"crypto/ed25519"
-	"crypto/rand"
-	"crypto/x509"
 	"encoding/base64"
-	"encoding/pem"
 	"strings"
 	"testing"
 	"time"
@@ -13,19 +9,6 @@ import (
 
 func envFunc(env map[string]string) func(string) string {
 	return func(key string) string { return env[key] }
-}
-
-func testKeyPEM(t *testing.T) string {
-	t.Helper()
-	_, priv, err := ed25519.GenerateKey(rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	der, err := x509.MarshalPKCS8PrivateKey(priv)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))
 }
 
 func key32() string {
@@ -37,9 +20,8 @@ func validEnv(t *testing.T) map[string]string {
 	return map[string]string{
 		"DATABASE_URL":         "postgres://u:p@localhost:5432/todo",
 		"PUBLIC_URL":           "https://todo.example.com",
-		"JWT_PRIVATE_KEY_PEM":  testKeyPEM(t),
-		"JWT_ISSUER":           "https://todo.example.com",
-		"TOTP_ENC_KEY":         key32(),
+		"AUTH_ISSUER":          "https://auth.example.com",
+		"AUTH_JWKS_URL":        "http://auth-server:8080/keys",
 		"SECRETBOX_KEY":        key32(),
 		"GOOGLE_CLIENT_ID":     "client-id",
 		"GOOGLE_CLIENT_SECRET": "client-secret",
@@ -74,5 +56,47 @@ func TestLoadDefaults(t *testing.T) {
 	}
 	if cfg.ListenAddr != ":8080" {
 		t.Errorf("ListenAddr = %q, want :8080", cfg.ListenAddr)
+	}
+}
+
+func TestLoadAuthSettings(t *testing.T) {
+	cfg, err := Load(envFunc(validEnv(t)))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.AuthIssuer != "https://auth.example.com" {
+		t.Errorf("AuthIssuer = %q, want https://auth.example.com", cfg.AuthIssuer)
+	}
+	if cfg.AuthJWKSURL != "http://auth-server:8080/keys" {
+		t.Errorf("AuthJWKSURL = %q, want http://auth-server:8080/keys", cfg.AuthJWKSURL)
+	}
+}
+
+func TestLoadAuthSettingsRequired(t *testing.T) {
+	env := validEnv(t)
+	delete(env, "AUTH_ISSUER")
+	delete(env, "AUTH_JWKS_URL")
+	_, err := Load(envFunc(env))
+	if err == nil {
+		t.Fatal("Load without the auth settings: got no error")
+	}
+	for _, want := range []string{"AUTH_ISSUER is required", "AUTH_JWKS_URL is required"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q does not contain %q", err, want)
+		}
+	}
+}
+
+func TestLoadAuthSettingsMustBeURLs(t *testing.T) {
+	for _, name := range []string{"AUTH_ISSUER", "AUTH_JWKS_URL"} {
+		t.Run(name, func(t *testing.T) {
+			env := validEnv(t)
+			env[name] = "auth.example.com"
+			_, err := Load(envFunc(env))
+			want := name + ": must be an absolute URL with a scheme and a host"
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Fatalf("Load with %s=auth.example.com: got %v, want %q", name, err, want)
+			}
+		})
 	}
 }

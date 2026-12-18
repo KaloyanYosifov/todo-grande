@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:todo_grande/app/app_scope.dart';
 import 'package:todo_grande/app/config.dart';
 import 'package:todo_grande/main.dart' as app;
+import 'package:uuid/uuid.dart';
 
 import 'forwarder.dart';
 import 'helpers.dart';
@@ -15,7 +16,7 @@ import 'helpers.dart';
 /// onSubmitted like the Enter key does.
 Future<void> quickAdd(WidgetTester tester, String text) async {
   final field = tester.widget<TextField>(
-    find.widgetWithText(TextField, 'Quick add'),
+    find.widgetWithText(TextField, 'Add a task'),
   );
   field.controller!.text = text;
   field.onSubmitted!(text);
@@ -28,7 +29,11 @@ void main() {
   testWidgets('log in, add tasks offline, sync, and see the calendar', (
     tester,
   ) async {
-    final secret = await acceptInvite();
+    expect(
+      refreshToken,
+      isNotEmpty,
+      reason: 'run the test with make e2e-macos or make e2e-ios',
+    );
     final api = await GatewayForwarder.open(Uri.parse(apiUrl));
     final sync = await GatewayForwarder.open(Uri.parse(powersyncUrl));
     final dir = await getApplicationSupportDirectory();
@@ -38,42 +43,29 @@ void main() {
     addTearDown(api.stop);
     addTearDown(sync.stop);
 
+    // With a user ID in the store the app starts with a refresh, which puts
+    // the sub of the new access token in place of this random ID.
+    final store = MemoryStore();
+    await store.write('todo_grande.refreshToken', refreshToken);
+    await store.write('todo_grande.userId', const Uuid().v4());
+
     await app.startApp(
-      MemoryStore(),
-      config: AppConfig(apiUrl: api.url, powersyncUrl: sync.url),
+      store,
+      config: AppConfig(
+        apiUrl: api.url,
+        powersyncUrl: sync.url,
+        authUrl: const String.fromEnvironment(
+          'AUTH_URL',
+          defaultValue: 'http://localhost:27090',
+        ),
+      ),
       dbPath: '$folder/e2e-${DateTime.now().microsecondsSinceEpoch}.db',
     );
+    // 1. The refresh logs in the user that token.mjs made.
     await waitFor(
       tester,
-      'login screen',
-      () => find.text('Log in').evaluate().isNotEmpty,
-    );
-
-    // 1. Log in with TOTP. The invite used the current step.
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Email'),
-      inviteEmail,
-    );
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Password'),
-      password,
-    );
-    await tester.tap(find.text('Log in'));
-    await waitFor(
-      tester,
-      'TOTP step',
-      () => find.widgetWithText(TextField, 'Code').evaluate().isNotEmpty,
-    );
-    await nextStep();
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Code'),
-      totp(secret, DateTime.now()),
-    );
-    await tester.tap(find.text('Verify'));
-    await waitFor(
-      tester,
-      'Today',
-      () => find.widgetWithText(TextField, 'Quick add').evaluate().isNotEmpty,
+      'Today of $email',
+      () => find.widgetWithText(TextField, 'Add a task').evaluate().isNotEmpty,
     );
     await waitFor(
       tester,
@@ -127,7 +119,7 @@ void main() {
       () => find.textContaining('Synced').evaluate().isNotEmpty,
       timeout: const Duration(seconds: 20),
     );
-    final context = tester.element(find.widgetWithText(TextField, 'Quick add'));
+    final context = tester.element(find.widgetWithText(TextField, 'Add a task'));
     final token = await AppScope.of(context).auth.accessToken();
     expect(await serverHasTask(token!, 'Call landlord', folder), isTrue);
 

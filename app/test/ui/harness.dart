@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
@@ -123,6 +124,7 @@ class FakeTasksRepo extends Fake implements TasksRepo {
         reminderMin: d.reminderMin,
         assigneeId: d.assigneeId,
         noteId: d.noteId,
+        bodyMd: d.bodyMd,
         createdBy: me,
       ),
     );
@@ -223,8 +225,8 @@ class FakeNotesRepo extends Fake implements NotesRepo {
       _changes.watch(() => notes.where((n) => n.id == id).firstOrNull);
 
   @override
-  Future<NoteRow?> byTitle(String title) async =>
-      notes.where((n) => n.title == title).firstOrNull;
+  Future<NoteRow?> byTitle(String title, {required String listId}) async =>
+      notes.where((n) => n.title == title && n.listId == listId).firstOrNull;
 
   @override
   Stream<List<NoteRow>> watchTag(String tag) => _changes.watch(() {
@@ -250,7 +252,9 @@ class FakeNotesRepo extends Fake implements NotesRepo {
   Stream<List<Backlink>> watchBacklinks(NoteRow note) => _changes.watch(() {
     final from = {
       for (final l in links)
-        if (l.toNoteId == note.id || l.toTitle == note.title) l.noteId,
+        if ((l.toNoteId == note.id || l.toTitle == note.title) &&
+            l.listId == note.listId)
+          l.noteId,
     };
     return [
       for (final n in notes)
@@ -396,12 +400,16 @@ class FakeSettingsRepo extends Fake implements SettingsRepo {
 class FakeGoogleApi extends Fake implements GoogleApi {
   final retried = <String>[];
   final calls = <String>[];
+  bool offline = false;
   Uri connectUrl = Uri.parse(
     'https://accounts.google.test/o/oauth2/v2/auth?state=s1',
   );
 
   @override
-  Future<void> retryTask(String taskId) async => retried.add(taskId);
+  Future<void> retryTask(String taskId) async {
+    if (offline) throw const SocketException('offline');
+    retried.add(taskId);
+  }
 
   @override
   Future<Uri> connect() async {
@@ -487,6 +495,7 @@ class Harness {
   static Future<Harness> create({
     bool loggedIn = true,
     Future<http.Response> Function(http.Request)? api,
+    DateTime Function()? now,
   }) async {
     final store = MemoryStore();
     final session = Session(store);
@@ -496,15 +505,16 @@ class Harness {
     final auth = AuthClient(
       client: MockClient((r) async {
         requests.add(r);
-        if (r.url.path == '/api/auth/refresh')
-          return reply(tokens(refresh: 'rt2'));
+        if (r.url.path == '/oauth/token') return reply(tokens(refresh: 'rt2'));
         return api == null ? reply({}) : api(r);
       }),
       config: const AppConfig(
         apiUrl: 'http://api.test',
         powersyncUrl: 'http://ps.test',
+        authUrl: 'http://auth.test',
       ),
       session: session,
+      oidc: FakeOidcFlow(),
       isWeb: false,
       now: () => testNow,
     );
@@ -536,7 +546,7 @@ class Harness {
       problems: problems,
       openUrl: (u) async => opened.add(u),
       userId: () => session.userId,
-      now: () => testNow,
+      now: now ?? () => testNow,
     );
     return Harness._(
         services,

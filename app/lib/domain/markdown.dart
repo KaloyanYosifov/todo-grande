@@ -51,7 +51,7 @@ ParsedNote parseNote(String body) {
   return ParsedNote(links: links, tags: tags, taskIds: tasks);
 }
 
-enum SegmentKind { text, link, tag }
+enum SegmentKind { text, link, tag, code }
 
 class Segment {
   const Segment(this.kind, this.text);
@@ -60,16 +60,28 @@ class Segment {
   final String text;
 }
 
-/// Splits one line into plain text, `[[links]]` and `#tags`.
+/// Splits one line into plain text, `[[links]]`, `#tags` and inline code.
 List<Segment> lineSegments(String line) {
-  final marks = <(int, int, Segment)>[];
+  // Inline code has no links or tags, as in [parseNote].
+  final code = [for (final m in _inlineRe.allMatches(line)) (m.start, m.end)];
+  bool inCode(int at) => code.any((c) => at >= c.$1 && at < c.$2);
+  final marks = <(int, int, Segment)>[
+    for (final (start, end) in code)
+      (
+        start,
+        end,
+        Segment(SegmentKind.code, line.substring(start + 1, end - 1)),
+      ),
+  ];
   for (final m in linkRe.allMatches(line)) {
     final title = m[1]!.trim();
-    if (title.isNotEmpty)
+    if (title.isNotEmpty && !inCode(m.start)) {
       marks.add((m.start, m.end, Segment(SegmentKind.link, title)));
+    }
   }
   for (final m in tagRe.allMatches(line)) {
     final start = m.start + m[1]!.length;
+    if (inCode(start)) continue;
     if (marks.any((k) => start >= k.$1 && start < k.$2)) continue;
     marks.add((start, m.end, Segment(SegmentKind.tag, m[2]!)));
   }
@@ -77,8 +89,9 @@ List<Segment> lineSegments(String line) {
   final out = <Segment>[];
   var at = 0;
   for (final (start, end, seg) in marks) {
-    if (start > at)
+    if (start > at) {
       out.add(Segment(SegmentKind.text, line.substring(at, start)));
+    }
     out.add(seg);
     at = end;
   }

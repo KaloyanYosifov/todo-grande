@@ -6,13 +6,20 @@ name: todo-grande-e2e
 services:
   api:
     environment:
-      # The e2e suites log in with TOTP.
-      DISABLE_TOTP: "false"
+      AUTH_ISSUER: http://localhost:27090
       GOOGLE_POLL_INTERVAL: "2s"
       PUBLIC_URL: http://localhost:28088
       GOOGLE_AUTH_URL: http://localhost:28099/o/oauth2/v2/auth
     ports: !override
       - "127.0.0.1:28080:8080"
+
+  auth-server:
+    environment:
+      AUTH_ISSUER: http://localhost:27090
+      # The e2e suites log in with TOTP.
+      DISABLE_TOTP: "false"
+    ports: !override
+      - "127.0.0.1:27090:8080"
 
   fakegoogle:
     environment:
@@ -28,5 +35,6 @@ services:
     environment:
       POWERSYNC_URL: http://localhost:28081
       POWERSYNC_WS_URL: ws://localhost:28081
+      AUTH_URL: http://localhost:27090
     ports: !override
       - "127.0.0.1:28088:8080"

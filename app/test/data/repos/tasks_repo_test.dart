@@ -80,6 +80,16 @@ void main() {
     expect(crud.single['n'], 2);
   });
 
+  test('create with a body is one upload', () async {
+    final id = await repo.create(
+      const TaskDraft(listId: 'inbox', title: 'One', bodyMd: 'Bring the form'),
+    );
+    final tx = await ps.getNextCrudTransaction();
+    expect(tx!.crud, hasLength(1));
+    expect(tx.crud.single.opData!['body_md'], 'Bring the form');
+    expect(tx.crud.single.id, id);
+  });
+
   test('toggleDone sets and clears done_at', () async {
     final id = await repo.create(
       const TaskDraft(listId: 'inbox', title: 'One'),

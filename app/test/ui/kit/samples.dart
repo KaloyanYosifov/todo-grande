@@ -97,6 +97,16 @@ List<Sample> samples() {
     onSelect: (_) {},
     semanticsLabel: 'Filter by list',
   );
+  const brand = TgBrandProps(
+    title: 'Todo Grande',
+    subtitle: 'Tasks',
+    large: true,
+  );
+  final select = TgSelectProps(
+    options: const ['Inbox', 'Us'],
+    selected: 0,
+    onSelect: (_) {},
+  );
   return [
     s('button', button, TgButton(button)),
     s('textField', textField, TgTextField(textField)),
@@ -122,5 +132,7 @@ List<Sample> samples() {
     s('weekStrip', strip, TgWeekStrip(strip)),
     s('calendarToggle', toggle2, TgCalendarToggle(toggle2)),
     s('menuButton', menu, TgMenuButton(menu)),
+    s('brand', brand, const TgBrand(brand)),
+    s('select', select, TgSelect(select)),
   ];
 }

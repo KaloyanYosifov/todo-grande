@@ -26,6 +26,33 @@ void main() {
     expect(config.api('/api/sync/upload').toString(), '/api/sync/upload');
   });
 
+  test('fromDefines reads AUTH_URL', () {
+    final config = AppConfig.fromDefines({
+      'API_URL': 'http://a',
+      'POWERSYNC_URL': 'http://p',
+      'AUTH_URL': 'http://auth/',
+    });
+    expect(config.authUrl, 'http://auth');
+  });
+
+  test('fromJson reads authUrl', () {
+    final config = AppConfig.fromJson({
+      'apiUrl': '',
+      'powersyncUrl': 'http://p',
+      'authUrl': 'https://auth.kyosifov.com',
+    });
+    expect(config.authUrl, 'https://auth.kyosifov.com');
+  });
+
+  test('auth builds an auth host URL', () {
+    const config = AppConfig(
+      apiUrl: '',
+      powersyncUrl: '',
+      authUrl: 'http://auth',
+    );
+    expect(config.auth('/oauth/token'), Uri.parse('http://auth/oauth/token'));
+  });
+
   test('the web loader reads /config.json from the origin', () async {
     Uri? asked;
     final client = MockClient((req) async {

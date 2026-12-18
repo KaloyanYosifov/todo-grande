@@ -98,4 +98,10 @@ class FakeKit extends TgKit {
   @override
   Widget menuButton(BuildContext context, TgMenuButtonProps p) =>
       _record('menuButton', p);
+
+  @override
+  Widget brand(BuildContext context, TgBrandProps p) => _record('brand', p);
+
+  @override
+  Widget select(BuildContext context, TgSelectProps p) => _record('select', p);
 }

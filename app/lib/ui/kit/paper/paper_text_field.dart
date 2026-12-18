@@ -4,15 +4,21 @@ import '../props.dart';
 import 'paper_tokens.dart';
 
 Widget paperTextField(BuildContext context, TgTextFieldProps p) {
-  // The field itself is the text-field node, with the label as its name. A
-  // hidden label stays the name through the hint.
+  // The field itself is the text-field node, with the label as its name.
+  // The hint is not in the semantics tree while the field has text, so the
+  // label merges into the node.
   final multiLine = !p.obscure && p.maxLines != 1;
   final c = KColors.of(context);
+  // The merged label below is the only name, so the visible texts leave the
+  // semantics tree.
+  Widget? quiet(String? text) => text == null
+      ? null
+      : ExcludeSemantics(child: Text(text, overflow: TextOverflow.ellipsis));
   final areaBorder = OutlineInputBorder(
     borderRadius: BorderRadius.circular(KRadius.md),
     borderSide: BorderSide(color: c.border),
   );
-  return TextField(
+  final field = TextField(
     controller: p.controller,
     focusNode: p.focusNode,
     obscureText: p.obscure,
@@ -30,7 +36,7 @@ Widget paperTextField(BuildContext context, TgTextFieldProps p) {
             focusedBorder: InputBorder.none,
             filled: false,
             isDense: true,
-            hintText: p.hint ?? p.label,
+            hint: quiet(p.hint ?? p.label),
             errorText: p.errorText,
             contentPadding: const EdgeInsets.symmetric(vertical: KSpace.s2),
           )
@@ -38,8 +44,8 @@ Widget paperTextField(BuildContext context, TgTextFieldProps p) {
             border: multiLine ? areaBorder : null,
             enabledBorder: multiLine ? areaBorder : null,
             alignLabelWithHint: multiLine,
-            labelText: p.showLabel ? p.label : null,
-            hintText: p.showLabel ? p.hint : (p.hint ?? p.label),
+            label: quiet(p.showLabel ? p.label : null),
+            hint: quiet(p.showLabel ? p.hint : (p.hint ?? p.label)),
             errorText: p.errorText,
             isDense: true,
             prefixIcon: p.prefixIcon == null
@@ -54,5 +60,8 @@ Widget paperTextField(BuildContext context, TgTextFieldProps p) {
               vertical: KSpace.s3,
             ),
           ),
+  );
+  return MergeSemantics(
+    child: Semantics(label: p.label, child: field),
   );
 }

@@ -7,11 +7,16 @@ async function connectGoogle(page: Page) {
   await open(page, '/settings');
   // The fake signs in at once and sends the browser back to the settings.
   await tap(button(page, 'Connect Google'));
-  // The OAuth redirect loads the page again, so the semantics tree is off.
+  // The OAuth redirect and then the silent login load the page again, so the
+  // semantics tree is off until the last load.
+  await page.waitForURL((url) => url.pathname === '/auth/callback', { timeout: 30_000 });
   await page.waitForURL(/google=/, { timeout: 30_000 });
-  await enableSemantics(page);
-  await expect(page.getByText('Google connected', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByLabel(/Google: connected/).first()).toBeVisible({ timeout: 30_000 });
+  await expect(async () => {
+    await enableSemantics(page);
+    await expect(page.getByText('Google connected', { exact: true }).first()).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  // Disconnect shows when the synced Google status is connected.
+  await expect(button(page, 'Disconnect Google')).toBeVisible({ timeout: 30_000 });
 }
 
 function appCalendar(email: string): string {

@@ -10,6 +10,8 @@ import '../../data/db/app_database.dart';
 import '../../data/repos/lists_repo.dart';
 import '../components/components.dart';
 import '../shell.dart';
+import '../widgets/sheet_dialog.dart';
+import '../widgets/watch.dart';
 import 'task_sheet.dart' show confirm;
 
 String joinErrorText(String code) => switch (code) {
@@ -58,24 +60,27 @@ class _ListsScreenState extends State<ListsScreen> {
       await action();
       if (mounted) setState(() => _error = null);
     } on ApiException catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _error =
               message?.call(e.code) ?? 'The server did not accept this ($e).',
         );
+      }
     } on Object {
-      if (mounted)
+      if (mounted) {
         setState(() => _error = 'The server cannot be reached. Try again.');
+      }
     }
   }
 
   Future<void> _rename(ListRow list) async {
-    final name = await showDialog<String>(
+    final name = await showSheetDialog<String>(
       context: context,
       builder: (_) => _RenameDialog(name: list.name),
     );
-    if (name != null && name.isNotEmpty && mounted)
+    if (name != null && name.isNotEmpty && mounted) {
       await AppScope.of(context).lists.rename(list.id, name);
+    }
   }
 
   /// A new list reaches the server only after its upload, so a share right
@@ -94,63 +99,60 @@ class _ListsScreenState extends State<ListsScreen> {
   Future<void> _share(ListRow list) => _api(() async {
     final invite = await _createInvite(AppScope.of(context).listsApi, list.id);
     if (!mounted) return;
-    await showDialog<void>(
+    await showSheetDialog<void>(
       context: context,
-      builder: (dialog) => Dialog(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        child: TgSheet(
-          TgSheetProps(
-            title: 'Share ${list.name}',
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Give this code to the person who joins. It works once.',
-                  ),
-                  const SizedBox(height: 8),
-                  // SelectableText has no text node in the web semantics tree, so a screen reader needs the label.
-                  Semantics(
-                    label: invite.code,
-                    excludeSemantics: true,
-                    child: SelectableText(
-                      invite.code,
-                      style: const TextStyle(
-                        fontFamily: 'DroidSansMono',
-                        fontSize: 22,
-                      ),
+      builder: (dialog) => TgSheet(
+        TgSheetProps(
+          title: 'Share ${list.name}',
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Give this code to the person who joins. It works once.',
+                ),
+                const SizedBox(height: 8),
+                // SelectableText has no text node in the web semantics tree, so a screen reader needs the label.
+                Semantics(
+                  label: invite.code,
+                  excludeSemantics: true,
+                  child: SelectableText(
+                    invite.code,
+                    style: const TextStyle(
+                      fontFamily: 'DroidSansMono',
+                      fontSize: 22,
                     ),
                   ),
-                ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TgButton(
+              TgButtonProps(
+                label: 'Copy',
+                semanticsLabel: 'Copy code',
+                variant: TgButtonVariant.secondary,
+                onPressed: () =>
+                    Clipboard.setData(ClipboardData(text: invite.code)),
               ),
             ),
-            actions: [
-              TgButton(
-                TgButtonProps(
-                  label: 'Copy',
-                  semanticsLabel: 'Copy code',
-                  variant: TgButtonVariant.secondary,
-                  onPressed: () =>
-                      Clipboard.setData(ClipboardData(text: invite.code)),
-                ),
+            TgButton(
+              TgButtonProps(
+                label: 'Done',
+                onPressed: () => Navigator.of(dialog).pop(),
               ),
-              TgButton(
-                TgButtonProps(
-                  label: 'Done',
-                  onPressed: () => Navigator.of(dialog).pop(),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   });
 
-  Widget _list(AppServices s, ListRow list) => StreamBuilder<List<Member>>(
-    stream: s.lists.watchMembers(list.id),
+  Widget _list(AppServices s, ListRow list) => Watch<List<Member>>(
+    stream: () => s.lists.watchMembers(list.id),
+    inputs: [list.id],
     builder: (context, snap) {
       final members = snap.data ?? const <Member>[];
       final me = s.userId();
@@ -241,8 +243,9 @@ class _ListsScreenState extends State<ListsScreen> {
                         semanticsLabel: 'Delete ${list.name}',
                         variant: TgButtonVariant.text,
                         onPressed: () async {
-                          if (await confirm(context, 'Delete this list?'))
+                          if (await confirm(context, 'Delete this list?')) {
                             await s.lists.delete(list.id);
+                          }
                         },
                       ),
                     ),
@@ -377,40 +380,35 @@ class _RenameDialogState extends State<_RenameDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => Dialog(
-    backgroundColor: Colors.transparent,
-    elevation: 0,
-    child: TgSheet(
-      TgSheetProps(
-        title: 'Rename list',
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: TgTextField(
-            TgTextFieldProps(
-              label: 'Name',
-              controller: _controller,
-              autofocus: true,
-            ),
+  Widget build(BuildContext context) => TgSheet(
+    TgSheetProps(
+      title: 'Rename list',
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: TgTextField(
+          TgTextFieldProps(
+            label: 'Name',
+            controller: _controller,
+            autofocus: true,
           ),
         ),
-        actions: [
-          TgButton(
-            TgButtonProps(
-              label: 'Cancel',
-              variant: TgButtonVariant.text,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ),
-          TgButton(
-            TgButtonProps(
-              label: 'Save',
-              semanticsLabel: 'Save name',
-              onPressed: () =>
-                  Navigator.of(context).pop(_controller.text.trim()),
-            ),
-          ),
-        ],
       ),
+      actions: [
+        TgButton(
+          TgButtonProps(
+            label: 'Cancel',
+            variant: TgButtonVariant.text,
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ),
+        TgButton(
+          TgButtonProps(
+            label: 'Save',
+            semanticsLabel: 'Save name',
+            onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+          ),
+        ),
+      ],
     ),
   );
 }

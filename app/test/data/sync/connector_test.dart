@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:powersync/powersync.dart';
 import 'package:todo_grande/app/config.dart';
 import 'package:todo_grande/data/auth/auth_client.dart';
+import 'package:todo_grande/data/auth/oidc.dart';
 import 'package:todo_grande/data/auth/session.dart';
 import 'package:todo_grande/data/generated/schema.g.dart';
 import 'package:todo_grande/data/sync/connector.dart';
@@ -26,11 +27,13 @@ void main() {
   const config = AppConfig(
     apiUrl: 'http://api.test',
     powersyncUrl: 'http://ps.test',
+    authUrl: 'http://auth.test',
   );
   late List<http.Request> requests;
   late FakeProblems problems;
   late ValueNotifier<bool> updateRequired;
   late int completed;
+  final at1 = jwt('u1', sig: 'at1');
 
   Future<ApiConnector> connector(
     Future<http.Response> Function(http.Request) upload,
@@ -43,16 +46,24 @@ void main() {
     await session.load();
     final auth = AuthClient(
       client: MockClient((r) async {
-        if (r.url.path == '/api/auth/login')
-          return reply(tokens(access: 'at1', refresh: 'rt1'));
+        if (r.url.path == '/oauth/token') {
+          return reply(tokens(access: at1, refresh: 'rt1'));
+        }
         requests.add(r);
         return upload(r);
       }),
       config: config,
       session: session,
+      oidc: FakeOidcFlow(
+        const OidcResult(
+          code: 'c1',
+          verifier: 'v1',
+          redirectUri: nativeRedirectUri,
+        ),
+      ),
       isWeb: false,
     );
-    await auth.login('you@example.com', 'pw');
+    await auth.login();
     return ApiConnector(
       auth: auth,
       config: config,
@@ -84,7 +95,7 @@ void main() {
       final r = requests.single;
       expect(r.method, 'POST');
       expect(r.url.toString(), 'http://api.test/api/sync/upload');
-      expect(r.headers['Authorization'], 'Bearer at1');
+      expect(r.headers['Authorization'], 'Bearer $at1');
       expect(jsonDecode(r.body), {
         'schema_version': kSchemaVersion,
         'ops': [
@@ -184,8 +195,35 @@ void main() {
     () async {
       final c = await connector((_) async => reply({}));
       final creds = await c.fetchCredentials();
-      expect(creds!.token, 'at1');
+      expect(creds!.token, at1);
       expect(creds.endpoint, 'http://ps.test');
+    },
+  );
+
+  test(
+    'fetchCredentials calls POST /api/me once, so the api seeds the Inbox',
+    () async {
+      final c = await connector((_) async => http.Response('', 204));
+      await c.fetchCredentials();
+      await c.fetchCredentials();
+      expect(
+        [for (final r in requests) '${r.method} ${r.url.path}'],
+        ['POST /api/me'],
+      );
+    },
+  );
+
+  test(
+    'fetchCredentials throws while /api/me fails, so PowerSync retries',
+    () async {
+      var status = 503;
+      final c = await connector((_) async => http.Response('', status));
+      await expectLater(
+        c.fetchCredentials(),
+        throwsA(isA<UploadRetryException>()),
+      );
+      status = 204;
+      expect(await c.fetchCredentials(), isNotNull);
     },
   );
 }

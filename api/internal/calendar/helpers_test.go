@@ -59,10 +59,10 @@ func setup(t *testing.T) *env {
 	pool := testutil.StartPostgres(t)
 	ctx := context.Background()
 	for _, stmt := range []string{
-		`INSERT INTO users (id, email, password_hash, role) VALUES
-			('` + userA + `', 'a@example.com', 'x', 'user'),
-			('` + userB + `', 'b@example.com', 'x', 'user'),
-			('` + userC + `', 'c@example.com', 'x', 'user')`,
+		`INSERT INTO users (id, email) VALUES
+			('` + userA + `', 'a@example.com'),
+			('` + userB + `', 'b@example.com'),
+			('` + userC + `', 'c@example.com')`,
 		`INSERT INTO user_settings (user_id, time_zone) VALUES
 			('` + userA + `', 'Europe/Sofia'), ('` + userB + `', 'Europe/Sofia'), ('` + userC + `', 'Europe/Sofia')`,
 		`INSERT INTO google_status (user_id) VALUES ('` + userA + `'), ('` + userB + `'), ('` + userC + `')`,

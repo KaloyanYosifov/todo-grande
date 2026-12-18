@@ -94,8 +94,9 @@ NoteTasksResult syncNoteTasks(
       continue;
     }
     seen.add(id);
-    if (task.title != t.title)
+    if (task.title != t.title) {
       actions.add(NoteTaskAction.updateTitle(id, t.title));
+    }
     if (task.done != t.done) actions.add(NoteTaskAction.setDone(id, t.done));
     out.add(line);
   }
@@ -109,9 +110,12 @@ NoteTasksResult syncNoteTasks(
 /// the editor opens. A tick in Today then shows in the text.
 String refreshTaskLines(String body, List<NoteTask> tasks) {
   final byId = {for (final t in tasks) t.id: t};
+  var inFence = false;
   return body
       .split('\n')
       .map((line) {
+        if (isFence(line)) inFence = !inFence;
+        if (inFence || isFence(line)) return line;
         final t = parseTaskLine(line);
         final task = t?.id == null ? null : byId[t!.id];
         if (t == null || task == null) return line;
