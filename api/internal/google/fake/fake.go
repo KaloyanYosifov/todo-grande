@@ -214,7 +214,7 @@ func (s *Server) auth(w http.ResponseWriter, r *http.Request) {
 	rq.Set("code", code)
 	rq.Set("state", q.Get("state"))
 	redirect.RawQuery = rq.Encode()
-	http.Redirect(w, r, redirect.String(), http.StatusFound)
+	http.Redirect(w, r, redirect.String(), http.StatusFound) // #nosec G710 -- the fake sends the browser back to the client redirect_uri
 }
 
 func (s *Server) token(w http.ResponseWriter, r *http.Request) {

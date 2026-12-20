@@ -14,7 +14,7 @@ import (
 // The real Google endpoints. The e2e stack points the settings at fakegoogle.
 const (
 	DefaultGoogleAuthURL  = "https://accounts.google.com/o/oauth2/v2/auth"
-	DefaultGoogleTokenURL = "https://oauth2.googleapis.com/token"
+	DefaultGoogleTokenURL = "https://oauth2.googleapis.com/token" // #nosec G101 -- a public endpoint, not a credential
 	DefaultGoogleAPIBase  = "https://www.googleapis.com"
 )
 

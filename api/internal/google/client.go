@@ -154,14 +154,14 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 		u += "?" + query.Encode()
 	}
 	for attempt := 0; ; attempt++ {
-		req, err := http.NewRequestWithContext(ctx, method, u, bytes.NewReader(raw))
+		req, err := http.NewRequestWithContext(ctx, method, u, bytes.NewReader(raw)) // #nosec G704 -- the base URL comes from the config
 		if err != nil {
 			return err
 		}
 		if in != nil {
 			req.Header.Set("Content-Type", "application/json")
 		}
-		resp, err := c.http.Do(req)
+		resp, err := c.http.Do(req) // #nosec G704 -- the base URL comes from the config
 		if err != nil {
 			if errors.Is(err, ErrRevoked) {
 				return ErrRevoked
@@ -169,7 +169,7 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 			return fmt.Errorf("google: %s %s: %w", method, path, err)
 		}
 		body, err := io.ReadAll(io.LimitReader(resp.Body, 10<<20))
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		if err != nil {
 			return fmt.Errorf("google: read answer: %w", err)
 		}

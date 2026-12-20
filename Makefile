@@ -5,7 +5,7 @@ E2E_COMPOSE := docker compose -f $(COMPOSE_FILE) -f deploy/compose/docker-compos
 IOS_SIMULATOR ?= iPhone 17e
 E2E_DEFINES := --dart-define=API_URL=http://localhost:28080 --dart-define=POWERSYNC_URL=http://localhost:28081 --dart-define=AUTH_URL=http://localhost:27090
 
-.PHONY: generate check-generated generate-app test-api test-app test stack-up stack-down e2e-stack-up e2e-stack-down e2e-web e2e-macos e2e-ios e2e-maestro
+.PHONY: vulncheck gosec security generate check-generated generate-app test-api test-app test stack-up stack-down e2e-stack-up e2e-stack-down e2e-web e2e-macos e2e-ios e2e-maestro
 
 generate:
 	npm --prefix schema ci --no-audit --no-fund --silent
@@ -25,6 +25,17 @@ test-app:
 	cd app && flutter analyze && TZ=Europe/Sofia flutter test
 
 test: test-api test-app
+
+GOVULNCHECK_VERSION := v1.10.0
+GOSEC_VERSION := v2.30.0
+
+vulncheck:
+	go -C api run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
+
+gosec:
+	go -C api run github.com/securego/gosec/v2/cmd/gosec@$(GOSEC_VERSION) ./...
+
+security: vulncheck gosec
 
 # The compose files load dev.env and auth.env. A fresh checkout gets them from the examples.
 $(DEV_ENV):
