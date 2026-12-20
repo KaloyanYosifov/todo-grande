@@ -6,6 +6,9 @@ version: 0.1.0+1
 
 environment:
   sdk: ^3.13.7
+  # Dependabot resolves with the newest Flutter in this range. Keep it on the
+  # minor of FLUTTER_VERSION in web.Dockerfile and flutter-version in CI.
+  flutter: ">=3.47.0 <3.48.0"
 
 dependencies:
   flutter:
