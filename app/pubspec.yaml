@@ -13,7 +13,7 @@ dependencies:
   powersync: ^2.6.3
   drift: ^2.35.4
   drift_sqlite_async: ^0.3.1
-  go_router: ^18.1.2
+  go_router: ^18.2.1
   http: ^1.6.0
   flutter_secure_storage: ^11.2.0
   path_provider: ^2.1.6
