@@ -6,7 +6,7 @@ require (
 	github.com/KaloyanYosifov/auth v0.0.0-20261210021835-de1ab877bfa5
 	github.com/atombender/go-jsonschema v0.24.1
 	github.com/google/uuid v1.6.0
-	github.com/jackc/pgx/v5 v5.12.0
+	github.com/jackc/pgx/v5 v5.13.0
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
 	go.yaml.in/yaml/v3 v3.0.6
