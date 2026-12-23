@@ -8,6 +8,8 @@ services:
     environment:
       AUTH_ISSUER: http://localhost:27090
       GOOGLE_POLL_INTERVAL: "2s"
+      APPLE_POLL_INTERVAL: "2s"
+      APPLE_CALDAV_URL: http://fakeicloud:5232
       PUBLIC_URL: http://localhost:28088
       GOOGLE_AUTH_URL: http://localhost:28099/o/oauth2/v2/auth
     ports: !override
@@ -26,6 +28,10 @@ services:
       PUBLIC_BASE: http://localhost:28099
     ports: !override
       - "127.0.0.1:28099:8099"
+
+  fakeicloud:
+    ports: !override
+      - "127.0.0.1:28232:5232"
 
   powersync:
     ports: !override

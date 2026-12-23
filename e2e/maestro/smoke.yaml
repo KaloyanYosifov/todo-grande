@@ -60,7 +60,7 @@ appId: com.kyosifov.todoGrande
 
 # A task from quick add shows in Today.
 - tapOn: "Add a task"
-- inputText: "Dentist 15:00"
+- inputText: "Dentist today 15:00"
 - pressKey: Enter
 - extendedWaitUntil:
     visible: "Open Dentist.*"

@@ -6,21 +6,23 @@ import 'package:path_provider/path_provider.dart';
 import 'package:todo_grande/app/app_scope.dart';
 import 'package:todo_grande/app/config.dart';
 import 'package:todo_grande/main.dart' as app;
-import 'package:uuid/uuid.dart';
 
 import 'forwarder.dart';
 import 'helpers.dart';
 
 /// Types into the quick-add field and submits it. A second submit through
 /// the test text input does not reach the field on macOS, so this calls
-/// onSubmitted like the Enter key does.
+/// onSubmitted like the Enter key does. The app keeps the text until the
+/// Inbox is there, so this submits again until the field is empty.
 Future<void> quickAdd(WidgetTester tester, String text) async {
-  final field = tester.widget<TextField>(
+  TextField field() => tester.widget<TextField>(
     find.widgetWithText(TextField, 'Add a task'),
   );
-  field.controller!.text = text;
-  field.onSubmitted!(text);
-  await tester.pump();
+  field().controller!.text = text;
+  await waitFor(tester, 'quick add of $text', () {
+    if (field().controller!.text.isNotEmpty) field().onSubmitted!(text);
+    return field().controller!.text.isEmpty;
+  });
 }
 
 void main() {
@@ -43,11 +45,11 @@ void main() {
     addTearDown(api.stop);
     addTearDown(sync.stop);
 
-    // With a user ID in the store the app starts with a refresh, which puts
-    // the sub of the new access token in place of this random ID.
+    // With a user ID in the store the app starts with a refresh. A refresh
+    // for a different user deletes the local data and stops the sync.
     final store = MemoryStore();
     await store.write('todo_grande.refreshToken', refreshToken);
-    await store.write('todo_grande.userId', const Uuid().v4());
+    await store.write('todo_grande.userId', userId);
 
     await app.startApp(
       store,
@@ -74,7 +76,7 @@ void main() {
     );
 
     // 2. Quick add.
-    await quickAdd(tester, 'Buy milk 09:00');
+    await quickAdd(tester, 'Buy milk today 09:00');
     await waitFor(
       tester,
       'Buy milk in Today',

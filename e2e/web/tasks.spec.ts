@@ -5,7 +5,7 @@ test('quick add, edit, done and delete a task', async ({ page }) => {
   const user = await newUser('Tasks');
   await logIn(page, user);
 
-  await quickAdd(page, 'Buy milk 18:00');
+  await quickAdd(page, 'Buy milk today 18:00');
   await expect(button(page, /^Open Buy milk /)).toBeVisible();
 
   await openTask(page, 'Buy milk');

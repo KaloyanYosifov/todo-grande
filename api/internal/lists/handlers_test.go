@@ -288,3 +288,66 @@ func TestJoinEnqueuesDatedTasks(t *testing.T) {
 		t.Errorf("outbox rows = %d, want 1", n)
 	}
 }
+
+func TestLeaveStopsTheTurns(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	addRepeat := func(assignee, turnWith *string) string {
+		t.Helper()
+		var id string
+		if err := e.pool.QueryRow(ctx,
+			`INSERT INTO repeats (list_id, mode, unit, every, start_date, title, assignee_id, turn_with_id, created_by)
+			 VALUES ($1, 'after_done', 'week', 1, '2026-12-16', 'Bins', $2, $3, $4) RETURNING id`,
+			sharedID, assignee, turnWith, ownerID).Scan(&id); err != nil {
+			t.Fatalf("insert repeat: %v", err)
+		}
+		return id
+	}
+	addTask := func(repeatID, date, assignee string, done bool) string {
+		t.Helper()
+		var id string
+		if err := e.pool.QueryRow(ctx,
+			`INSERT INTO tasks (list_id, title, date, assignee_id, created_by, repeat_id, repeat_date, done_at)
+			 VALUES ($1, 'Bins', $2, $3, $4, $5, $2, CASE WHEN $6 THEN now() END) RETURNING id`,
+			sharedID, date, assignee, ownerID, repeatID, done).Scan(&id); err != nil {
+			t.Fatalf("insert task: %v", err)
+		}
+		return id
+	}
+	owner, member := ownerID, memberID
+	turns := addRepeat(&owner, &member)
+	ownerOpen := addTask(turns, "2026-12-16", ownerID, false)
+	memberOpen := addTask(turns, "2026-12-23", memberID, false)
+	ownerDone := addTask(turns, "2026-12-09", ownerID, true)
+	ownerOnly := addRepeat(&owner, nil)
+	memberOnly := addRepeat(&member, nil)
+
+	expect(t, e.do(memberID, http.MethodDelete, "/api/lists/"+sharedID+"/members/"+memberID, nil), http.StatusNoContent, "")
+
+	people := func(repeatID string) (assignee, turnWith *string) {
+		t.Helper()
+		if err := e.pool.QueryRow(ctx, `SELECT assignee_id::text, turn_with_id::text FROM repeats WHERE id = $1`, repeatID).
+			Scan(&assignee, &turnWith); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	if a, w := people(turns); a != nil || w != nil {
+		t.Error("the repeat with turns still names people")
+	}
+	e.checkUnassigned(ownerOpen)
+	e.checkUnassigned(memberOpen)
+	var doneAssignee *string
+	if err := e.pool.QueryRow(ctx, `SELECT assignee_id::text FROM tasks WHERE id = $1`, ownerDone).Scan(&doneAssignee); err != nil {
+		t.Fatal(err)
+	}
+	if doneAssignee == nil || *doneAssignee != ownerID {
+		t.Errorf("finished task assignee = %v, want the owner", doneAssignee)
+	}
+	if a, _ := people(ownerOnly); a == nil || *a != ownerID {
+		t.Errorf("repeat of the owner = %v, want the owner", a)
+	}
+	if a, _ := people(memberOnly); a != nil {
+		t.Errorf("repeat of the member = %v, want no assignee", *a)
+	}
+}

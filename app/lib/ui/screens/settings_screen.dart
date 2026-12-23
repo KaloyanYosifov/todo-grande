@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/app_scope.dart';
 import '../../app/router.dart';
-import '../../data/auth/session.dart';
 import '../../data/db/app_database.dart';
 import '../../data/repos/lists_repo.dart';
 import '../../data/repos/settings_repo.dart';
@@ -11,27 +10,21 @@ import '../../data/sync/sync_state.dart';
 import '../../domain/quick_add.dart' show hhmm;
 import '../components/components.dart';
 import '../shell.dart';
+import '../widgets/sheet_dialog.dart';
 import '../widgets/watch.dart';
-import 'task_sheet.dart' show confirm;
+import 'apple_calendar_group.dart';
 
-const _tzMarker = 'todo_grande.timeZoneSet';
-
-/// Sets the time zone of the user to the device zone once per user on this
-/// device. Later changes are the user's choice.
+/// Sets the time zone of the user to the device zone when the two differ.
 Future<void> applyDeviceTimeZone(
   SettingsRepo repo,
   Future<String> Function() deviceZone,
-  SecureStore store,
 ) async {
   final settings = await repo.settings();
   if (settings == null) return;
-  final marker = '$_tzMarker.${settings.userId}';
-  if (await store.read(marker) != null) return;
   final zone = await deviceZone();
   if (zone.isNotEmpty && zone != settings.timeZone) {
     await repo.setTimeZone(zone);
   }
-  await store.write(marker, zone);
 }
 
 String _googleReason(String? reason) => switch (reason) {
@@ -39,7 +32,7 @@ String _googleReason(String? reason) => switch (reason) {
   _ => 'Google did not connect (${reason ?? 'unknown'}). Try again.',
 };
 
-/// Google Calendar, the shown calendars and the time zone.
+/// The calendar connections, the shown calendars and the time zone.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, this.googleResult, this.googleReason});
 
@@ -75,9 +68,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (pending > 0 &&
         !await confirm(
           context,
-          '$pending ${pending == 1 ? 'change is' : 'changes are'} not on the '
-          'server yet. Log out and lose them?',
+          'Log out and lose changes?',
+          text:
+              '$pending ${pending == 1 ? 'change is' : 'changes are'} not on '
+              'the server yet.',
           action: 'Log out',
+          icon: Icons.logout,
         )) {
       return;
     }
@@ -122,7 +118,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return Watch<List<CalendarRow>>(
           stream: () => s.calendar.watchCalendars(),
           builder: (context, snap) {
-            final calendars = snap.data ?? const <CalendarRow>[];
+            final calendars = [
+              for (final c in snap.data ?? const <CalendarRow>[])
+                if (c.provider != 'apple') c,
+            ];
             final app = calendars.where((c) => c.isAppCalendar).firstOrNull;
             return TgGroup(
               TgGroupProps(
@@ -183,7 +182,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           if (await confirm(
                             context,
                             'Disconnect Google?',
+                            text:
+                                'Your tasks stay here. The events stay in '
+                                'Google Calendar and no longer change.',
                             action: 'Disconnect',
+                            icon: Icons.link_off,
                           )) {
                             await _run(s.google.disconnect);
                           }
@@ -284,6 +287,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           stream: () => s.settings.watchGoogleStatus(),
           builder: (context, snap) => _google(s, snap.data),
         ),
+        const AppleCalendarGroup(),
         _sharedLists(s),
         TgGroup(
           TgGroupProps(

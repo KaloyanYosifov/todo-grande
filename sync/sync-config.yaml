@@ -20,6 +20,12 @@ streams:
   my_google_status:
     auto_subscribe: true
     query: SELECT * FROM google_status WHERE user_id = auth.user_id()
+  my_apple_task_events:
+    auto_subscribe: true
+    query: SELECT * FROM apple_task_events WHERE user_id = auth.user_id()
+  my_apple_status:
+    auto_subscribe: true
+    query: SELECT * FROM apple_status WHERE user_id = auth.user_id()
 
   # By list membership.
   my_lists:
@@ -31,6 +37,9 @@ streams:
   my_tasks:
     auto_subscribe: true
     query: SELECT * FROM tasks WHERE list_id IN (SELECT list_id FROM list_members WHERE user_id = auth.user_id())
+  my_repeats:
+    auto_subscribe: true
+    query: SELECT * FROM repeats WHERE list_id IN (SELECT list_id FROM list_members WHERE user_id = auth.user_id())
   my_notes:
     auto_subscribe: true
     query: SELECT * FROM notes WHERE list_id IN (SELECT list_id FROM list_members WHERE user_id = auth.user_id())

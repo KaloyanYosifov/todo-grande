@@ -33,6 +33,20 @@ export async function fakeGoogle(method: 'GET' | 'POST' | 'DELETE', path: string
   return text === '' ? null : JSON.parse(text);
 }
 
+export const fakeICloudURL = process.env.E2E_FAKE_ICLOUD_URL ?? 'http://localhost:28232';
+
+/** Calls the CalDAV server that stands in for iCloud, as the Apple Account. */
+export async function fakeICloud(method: string, path: string, appleId: string, body?: string): Promise<string> {
+  const headers: Record<string, string> = {
+    Authorization: `Basic ${Buffer.from(`${appleId}:any`).toString('base64')}`,
+    Depth: '1',
+  };
+  if (method === 'PUT') headers['Content-Type'] = 'text/calendar';
+  const response = await fetch(`${fakeICloudURL}${path}`, { method, headers, body });
+  if (!response.ok) throw new Error(`iCloud ${method} ${path}: ${response.status} ${await response.text()}`);
+  return response.text();
+}
+
 /** Turns on the Flutter accessibility tree, which the role and text locators read. */
 export async function enableSemantics(page: Page) {
   // A goto that changes only the hash keeps the page, and the tree is on already.
@@ -139,6 +153,8 @@ async function status(url: string, method = 'GET'): Promise<number> {
 /** Starts the api and PowerSync again and waits until both answer. */
 export async function serverUp() {
   execFileSync('docker', ['compose', '-p', composeProject, 'start', ...syncServices], { stdio: 'ignore' });
+  // The containers can swap their IP addresses, and nginx keeps the old address of the api.
+  execFileSync('docker', ['compose', '-p', composeProject, 'exec', '-T', 'web', 'nginx', '-s', 'reload'], { stdio: 'ignore' });
   // The api answers 401 to a call with no token. The web proxy answers 502 while the api is down.
   await expect.poll(() => status(`${baseURL}/api/lists/join`, 'POST'), { timeout: 60_000 }).toBe(401);
   await expect.poll(() => status(`${powersyncURL}/probes/liveness`), { timeout: 60_000 }).toBe(200);

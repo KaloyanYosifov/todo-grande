@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:todo_grande/ui/components/components.dart';
 import 'package:todo_grande/ui/kit/paper/paper_event_block.dart';
@@ -69,6 +70,113 @@ void main() {
     expect(find.text('Buy milk'), findsOneWidget);
     expect(find.text('Inbox'), findsOneWidget);
     expect(find.text('18:00'), findsOneWidget);
+  });
+
+  testWidgets('TgItemRow shows a subtitle icon and a subtitle alert', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pumpPaper(
+      tester,
+      TgItemRow(
+        TgItemRowProps(
+          title: 'Bins',
+          subtitle: 'every Saturday · Us',
+          subtitleIcon: Icons.repeat,
+          subtitleAlert: 'missed 2 times',
+          onTap: () {},
+        ),
+      ),
+    );
+    final subtitle = find.text('every Saturday · Us');
+    final alert = find.text('missed 2 times');
+    expect(
+      tester.getTopLeft(find.byIcon(Icons.repeat)).dx,
+      lessThan(tester.getTopLeft(subtitle).dx),
+    );
+    expect(
+      tester.getTopLeft(alert).dx,
+      greaterThan(tester.getTopRight(subtitle).dx - 1),
+    );
+    expect(
+      tester.widget<Text>(alert).style?.color,
+      KColors.of(tester.element(alert)).danger,
+    );
+    expect(find.bySemanticsLabel('Bins'), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('TgWeekdays shows seven days from the week start', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    var selected = {DateTime.saturday};
+    Widget build() => TgWeekdays(
+      TgWeekdaysProps(
+        selected: selected,
+        onChanged: (s) => selected = s,
+        weekStart: DateTime.sunday,
+      ),
+    );
+    await pumpPaper(tester, build());
+    const names = [
+      'Sunday',
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+    ];
+    final xs = [
+      for (final n in names) tester.getCenter(find.bySemanticsLabel(n)).dx,
+    ];
+    expect(xs, [...xs]..sort());
+    for (final n in names) {
+      expect(
+        tester.getSize(find.bySemanticsLabel(n)).height,
+        greaterThanOrEqualTo(44),
+      );
+    }
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Saturday')),
+      matchesSemantics(
+        label: 'Saturday',
+        isButton: true,
+        hasSelectedState: true,
+        isSelected: true,
+        hasTapAction: true,
+      ),
+    );
+    expect(
+      tester.getSemantics(find.bySemanticsLabel('Monday')),
+      matchesSemantics(
+        label: 'Monday',
+        isButton: true,
+        hasSelectedState: true,
+        hasTapAction: true,
+      ),
+    );
+    expect(find.text('Su'), findsOneWidget);
+    expect(find.text('Mo'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Monday'));
+    expect(selected, {DateTime.saturday, DateTime.monday});
+    await pumpPaper(tester, build());
+    await tester.tap(find.bySemanticsLabel('Saturday'));
+    expect(selected, {DateTime.monday});
+
+    // A tap on the only selected day does nothing.
+    var called = false;
+    await pumpPaper(
+      tester,
+      TgWeekdays(
+        TgWeekdaysProps(selected: selected, onChanged: (_) => called = true),
+      ),
+    );
+    await tester.tap(find.bySemanticsLabel('Monday'));
+    expect(called, isFalse);
+    handle.dispose();
   });
 
   testWidgets('TgSyncLabel shows the text and a warning dot when offline', (
@@ -161,6 +269,83 @@ void main() {
     await tester.tap(find.text('Us').last);
     await tester.pumpAndSettle();
     expect(picked, 1);
+  });
+
+  testWidgets('a form row in a sheet has its value at the right end', (
+    tester,
+  ) async {
+    const row = TgFormRow(TgFormRowProps(label: 'Ends', child: Text('Never')));
+    await pumpPaper(tester, const SizedBox(width: 400, child: row));
+    final plain = tester.getTopLeft(find.text('Never')).dx;
+    await pumpPaper(
+      tester,
+      const SizedBox(
+        width: 400,
+        child: TgSheet(
+          TgSheetProps(
+            title: 'Repeat',
+            child: TgGroup(TgGroupProps(title: '', children: [row])),
+          ),
+        ),
+      ),
+    );
+    final text = tester.widget<RichText>(
+      find.descendant(of: find.text('Never'), matching: find.byType(RichText)),
+    );
+    expect(text.textAlign, TextAlign.end);
+    expect(tester.getTopRight(find.text('Never')).dx, greaterThan(plain + 100));
+  });
+
+  testWidgets('TgQuestion shows the question, the text and the answers', (
+    tester,
+  ) async {
+    var deleted = false;
+    await pumpPaper(
+      tester,
+      TgQuestion(
+        TgQuestionProps(
+          icon: Icons.delete_outline,
+          tone: TgTone.danger,
+          question: 'Delete this list?',
+          text: 'You cannot undo this.',
+          actions: [
+            TgButton(
+              TgButtonProps(
+                label: 'Delete',
+                variant: TgButtonVariant.danger,
+                onPressed: () => deleted = true,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+    expect(find.text('Delete this list?'), findsOneWidget);
+    expect(find.text('You cannot undo this.'), findsOneWidget);
+    await tester.tap(find.text('Delete'));
+    expect(deleted, isTrue);
+  });
+
+  testWidgets('TgSelect keeps a long choice on one line', (tester) async {
+    await pumpPaper(
+      tester,
+      SizedBox(
+        width: 120,
+        child: TgSelect(
+          TgSelectProps(
+            options: const ['You, then somebody with a long name'],
+            selected: 0,
+            onSelect: (_) {},
+          ),
+        ),
+      ),
+    );
+    final text = tester.renderObject<RenderParagraph>(
+      find.text('You, then somebody with a long name'),
+    );
+    expect(text.size.height, lessThan(KTextSize.lg * 2));
+    expect(text.didExceedMaxLines, isTrue);
   });
 
   testWidgets('TgButton with onPressed null is disabled', (tester) async {

@@ -54,7 +54,7 @@ class GoogleApi {
 
   Future<void> syncNow() => apiCall(auth, 'POST', '/api/google/sync-now');
 
-  /// Pushes the task to Google again after an error.
+  /// Pushes the task to the connected calendars again after an error.
   Future<void> retryTask(String taskId) =>
       apiCall(auth, 'POST', '/api/tasks/$taskId/google-retry');
 }

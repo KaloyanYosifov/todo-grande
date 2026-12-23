@@ -62,7 +62,7 @@ func TestTaskToEvent(t *testing.T) {
 		}
 		ev, _ = calendar.TaskToEvent(calendar.Task{ID: "t1", Date: ptr("2026-12-16")}, sofia)
 		// "None" means no popup, not the default of the calendar.
-		if ev.Reminders == nil || ev.Reminders.UseDefault || len(ev.Reminders.Overrides) != 0 {
+		if ev.Reminders == nil || ev.Reminders.UseDefault || ev.Reminders.Overrides == nil || len(ev.Reminders.Overrides) != 0 {
 			t.Errorf("no reminder = %+v", ev.Reminders)
 		}
 	})

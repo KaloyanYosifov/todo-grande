@@ -17,10 +17,21 @@ var (
 		"Failed Google Calendar sync steps, by kind.", "kind")
 	GooglePushes = NewCounterVec("todo_google_pushes_total",
 		"Task changes pushed to Google Calendar.")
+	AppleSyncFailures = NewCounterVec("todo_apple_sync_failures_total",
+		"Failed Apple Calendar sync steps, by kind.", "kind")
+	ApplePushes = NewCounterVec("todo_apple_pushes_total",
+		"Task changes pushed to Apple Calendar.")
+	RepeatRuns = NewCounterVec("todo_repeat_runs_total",
+		"Runs of the repeat maker.")
+	RepeatFailures = NewCounterVec("todo_repeat_failures_total",
+		"Repeats whose next tasks could not be made.")
 )
 
 func init() {
 	GooglePushes.Init()
+	ApplePushes.Init()
+	RepeatRuns.Init()
+	RepeatFailures.Init()
 }
 
 // CounterVec is a counter with one value for each combination of label values.

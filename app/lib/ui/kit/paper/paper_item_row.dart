@@ -32,7 +32,35 @@ Widget paperItemRow(BuildContext context, TgItemRowProps p) {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(p.title, overflow: TextOverflow.ellipsis, style: titleStyle),
-            if (p.subtitle != null)
+            if (p.subtitleIcon != null || p.subtitleAlert != null)
+              Row(
+                children: [
+                  if (p.subtitleIcon != null) ...[
+                    Icon(
+                      p.subtitleIcon,
+                      size: KTextSize.sm,
+                      color: c.textMuted,
+                    ),
+                    const SizedBox(width: KSpace.s1),
+                  ],
+                  if (p.subtitle != null)
+                    Flexible(
+                      child: Text(
+                        p.subtitle!,
+                        overflow: TextOverflow.ellipsis,
+                        style: subtitleStyle,
+                      ),
+                    ),
+                  if (p.subtitleAlert != null) ...[
+                    const SizedBox(width: KSpace.s2),
+                    Text(
+                      p.subtitleAlert!,
+                      style: subtitleStyle.copyWith(color: c.danger),
+                    ),
+                  ],
+                ],
+              )
+            else if (p.subtitle != null)
               Text(
                 p.subtitle!,
                 overflow: TextOverflow.ellipsis,

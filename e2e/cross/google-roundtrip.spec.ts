@@ -1,7 +1,12 @@
 import { expect, Page, test } from '@playwright/test';
 import { button, closeContexts, db, enableSemantics, fakeGoogle, logIn, newUser, open, quickAdd, tap, typeInto, userId } from '../helpers';
 
-type FakeEvent = { id: string; summary: string; start?: { dateTime?: string; date?: string } };
+type FakeEvent = {
+  id: string;
+  summary: string;
+  start?: { dateTime?: string; date?: string };
+  reminders?: { overrides?: { method: string; minutes: number }[] };
+};
 
 async function connectGoogle(page: Page) {
   await open(page, '/settings');
@@ -56,7 +61,7 @@ test('Google round trip for a shared dated task', async ({ browser }) => {
 
   // A dated task in Us with no assignee goes to both calendars.
   await open(a, '/today');
-  await quickAdd(a, 'Concert 15:00 #us');
+  await quickAdd(a, 'Concert today 15:00 #us');
   const calA = appCalendar(userA.email);
   const calB = appCalendar(userB.email);
   await expect.poll(async () => (await events(calA)).map((e) => e.summary), { timeout: 30_000 }).toContain('Concert');
@@ -85,6 +90,22 @@ test('Google round trip for a shared dated task', async ({ browser }) => {
   await expect
     .poll(() => db(`SELECT coalesce(date::text, 'none') FROM tasks WHERE title = 'Concert' AND created_by = '${userId(userA.email)}'`)[0]?.[0], { timeout: 30_000 })
     .toBe('none');
+
+  // A task with a time gets a popup 15 minutes before. A done task has none.
+  await open(a, '/today');
+  const added = Date.now();
+  await quickAdd(a, 'Call mom in 45 minutes');
+  await expect.poll(async () => (await events(calA)).map((e) => e.summary), { timeout: 30_000 }).toContain('Call mom');
+  const call = (await events(calA)).find((e) => e.summary === 'Call mom')!;
+  expect(Math.abs(Date.parse(call.start?.dateTime ?? '') - (added + 45 * 60_000))).toBeLessThanOrEqual(2 * 60_000);
+  expect(call.reminders?.overrides).toEqual([{ method: 'popup', minutes: 15 }]);
+  await tap(a.getByRole('checkbox', { name: 'Done: Call mom' }));
+  await expect
+    .poll(async () => (await events(calA)).find((e) => e.summary === 'Call mom')?.reminders?.overrides ?? [], {
+      timeout: 30_000,
+    })
+    .toEqual([]);
+  expect((await events(calA)).map((e) => e.summary)).toContain('Call mom');
 
   // When Google drops the app access, the settings ask for a new connection.
   await fakeGoogle('POST', '/revoke-all');

@@ -21,20 +21,32 @@ var (
 	ErrSyncTokenGone = errors.New("google: sync token is no longer valid")
 	// ErrNotFound means the calendar or the event does not exist.
 	ErrNotFound = errors.New("google: not found")
+	// ErrChanged means the event no longer has the etag of the write.
+	ErrChanged = errors.New("google: the event changed")
 )
+
+// requestTimeout is the time limit of one request to Google.
+var requestTimeout = 20 * time.Second
 
 // APIError is a Calendar API answer with an error status.
 type APIError struct {
 	Status  int
 	Message string
+	// Reason is error.errors[0].reason of the answer, for example
+	// "rateLimitExceeded".
+	Reason string
 }
 
 func (e *APIError) Error() string {
 	return fmt.Sprintf("google: status %d: %s", e.Status, e.Message)
 }
 
-// Temporary reports whether a later try can succeed (429 and 5xx).
+// Temporary reports whether a later try can succeed: 429, 5xx, and a 403
+// rate limit.
 func (e *APIError) Temporary() bool {
+	if e.Status == http.StatusForbidden {
+		return e.Reason == "rateLimitExceeded" || e.Reason == "userRateLimitExceeded"
+	}
 	return e.Status == http.StatusTooManyRequests || e.Status >= 500
 }
 
@@ -54,7 +66,7 @@ type Reminder struct {
 // Reminders are the reminders of an event.
 type Reminders struct {
 	UseDefault bool       `json:"useDefault"`
-	Overrides  []Reminder `json:"overrides,omitempty"`
+	Overrides  []Reminder `json:"overrides"`
 }
 
 // Event is a Calendar API event with the fields that the sync uses.
@@ -136,12 +148,21 @@ type Client struct {
 // NewClient returns a client on the API base (GOOGLE_API_BASE) that
 // authorizes each call with the token source.
 func NewClient(ctx context.Context, base string, ts oauth2.TokenSource) *Client {
-	return &Client{base: base, http: oauth2.NewClient(ctx, ts), Sleep: time.Sleep}
+	hc := oauth2.NewClient(ctx, ts)
+	hc.Timeout = requestTimeout
+	return &Client{base: base, http: hc, Sleep: time.Sleep}
 }
 
-// do sends one request and decodes the answer into out. It retries a 429
-// once, after Retry-After or 1 s.
+// do is doMatch with no etag.
 func (c *Client) do(ctx context.Context, method, path string, query url.Values, in, out any) error {
+	return c.doMatch(ctx, method, path, "", query, in, out)
+}
+
+// doMatch sends one request and decodes the answer into out. With an etag,
+// Google does the write only if the event still has it, else ErrChanged. It retries a 429
+// once, after Retry-After or 1 s. A longer Retry-After than requestTimeout
+// returns the 429, because the outbox has its own waits.
+func (c *Client) doMatch(ctx context.Context, method, path, etag string, query url.Values, in, out any) error {
 	var raw []byte
 	if in != nil {
 		var err error
@@ -161,6 +182,9 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 		if in != nil {
 			req.Header.Set("Content-Type", "application/json")
 		}
+		if etag != "" {
+			req.Header.Set("If-Match", etag)
+		}
 		resp, err := c.http.Do(req) // #nosec G704 -- the base URL comes from the config
 		if err != nil {
 			if errors.Is(err, ErrRevoked) {
@@ -178,8 +202,13 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 			if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && s >= 0 {
 				wait = time.Duration(s) * time.Second
 			}
-			c.Sleep(wait)
-			continue
+			if wait <= requestTimeout {
+				c.Sleep(wait)
+				continue
+			}
+		}
+		if resp.StatusCode == http.StatusPreconditionFailed {
+			return ErrChanged
 		}
 		if resp.StatusCode >= 300 {
 			return apiError(resp.StatusCode, body)
@@ -197,6 +226,9 @@ func apiError(status int, body []byte) error {
 	var e struct {
 		Error struct {
 			Message string `json:"message"`
+			Errors  []struct {
+				Reason string `json:"reason"`
+			} `json:"errors"`
 		} `json:"error"`
 	}
 	_ = json.Unmarshal(body, &e)
@@ -204,7 +236,11 @@ func apiError(status int, body []byte) error {
 	if msg == "" {
 		msg = http.StatusText(status)
 	}
-	return &APIError{Status: status, Message: msg}
+	out := &APIError{Status: status, Message: msg}
+	if len(e.Error.Errors) > 0 {
+		out.Reason = e.Error.Errors[0].Reason
+	}
+	return out
 }
 
 // ListCalendars returns the calendar list of the user.
@@ -309,11 +345,25 @@ func (c *Client) InsertEvent(ctx context.Context, calendarID string, e Event) (E
 	return out.event(), nil
 }
 
-// PatchEvent writes the app fields of e to the event. A gone event gives
-// ErrNotFound.
-func (c *Client) PatchEvent(ctx context.Context, calendarID, eventID string, e Event) (Event, error) {
+// GetEvent returns the event. A deleted event can have the status
+// "cancelled" or give ErrNotFound.
+func (c *Client) GetEvent(ctx context.Context, calendarID, eventID string) (Event, error) {
 	var out wireEvent
-	err := c.do(ctx, http.MethodPatch, eventsPath(calendarID)+"/"+url.PathEscape(eventID), nil, e.body(), &out)
+	err := c.do(ctx, http.MethodGet, eventsPath(calendarID)+"/"+url.PathEscape(eventID), nil, nil, &out)
+	if isStatus(err, http.StatusNotFound, http.StatusGone) {
+		return Event{}, ErrNotFound
+	}
+	if err != nil {
+		return Event{}, err
+	}
+	return out.event(), nil
+}
+
+// PatchEvent writes the app fields of e to the event. A gone event gives
+// ErrNotFound. With an etag, a changed event gives ErrChanged.
+func (c *Client) PatchEvent(ctx context.Context, calendarID, eventID, etag string, e Event) (Event, error) {
+	var out wireEvent
+	err := c.doMatch(ctx, http.MethodPatch, eventsPath(calendarID)+"/"+url.PathEscape(eventID), etag, nil, e.body(), &out)
 	if isStatus(err, http.StatusNotFound, http.StatusGone) {
 		return Event{}, ErrNotFound
 	}
@@ -324,11 +374,29 @@ func (c *Client) PatchEvent(ctx context.Context, calendarID, eventID string, e E
 }
 
 // DeleteEvent deletes the event. An event that is already gone is not an
-// error.
-func (c *Client) DeleteEvent(ctx context.Context, calendarID, eventID string) error {
-	err := c.do(ctx, http.MethodDelete, eventsPath(calendarID)+"/"+url.PathEscape(eventID), nil, nil, nil)
+// error. With an etag, a changed event gives ErrChanged.
+func (c *Client) DeleteEvent(ctx context.Context, calendarID, eventID, etag string) error {
+	err := c.doMatch(ctx, http.MethodDelete, eventsPath(calendarID)+"/"+url.PathEscape(eventID), etag, nil, nil, nil)
 	if isStatus(err, http.StatusNotFound, http.StatusGone) {
 		return nil
 	}
 	return err
+}
+
+// FindTaskEvent returns the event of the task in the calendar, or
+// ErrNotFound. It leaves out cancelled events.
+func (c *Client) FindTaskEvent(ctx context.Context, calendarID, taskID string) (Event, error) {
+	q := url.Values{"privateExtendedProperty": {TaskPropKey + "=" + taskID}}
+	var out struct {
+		Items []wireEvent `json:"items"`
+	}
+	if err := c.do(ctx, http.MethodGet, eventsPath(calendarID), q, nil, &out); err != nil {
+		return Event{}, err
+	}
+	for _, w := range out.Items {
+		if w.Status != "cancelled" {
+			return w.event(), nil
+		}
+	}
+	return Event{}, ErrNotFound
 }

@@ -191,7 +191,7 @@ func TestPollShownCalendars(t *testing.T) {
 		t.Fatalf("first poll = %v, want [Standup]", got)
 	}
 
-	if _, err := client.PatchEvent(e.ctx, "work", inRange.ID, timedGoogleEvent("Standup (late)", now.AddDate(0, 0, 2))); err != nil {
+	if _, err := client.PatchEvent(e.ctx, "work", inRange.ID, "", timedGoogleEvent("Standup (late)", now.AddDate(0, 0, 2))); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := client.InsertEvent(e.ctx, "work", timedGoogleEvent("Review", now.AddDate(0, 0, 3))); err != nil {
@@ -201,7 +201,7 @@ func TestPollShownCalendars(t *testing.T) {
 	if got := workEvents(); len(got) != 2 || got[0] != "Review" || got[1] != "Standup (late)" {
 		t.Fatalf("second poll = %v", got)
 	}
-	if err := client.DeleteEvent(e.ctx, "work", inRange.ID); err != nil {
+	if err := client.DeleteEvent(e.ctx, "work", inRange.ID, ""); err != nil {
 		t.Fatal(err)
 	}
 	e.poll()
@@ -326,5 +326,124 @@ func TestPollCancelledEventOfAnOldTargetKeepsTheDate(t *testing.T) {
 	date, clock, _, _ := e.taskState()
 	if deref(date) != "2026-12-16" || deref(clock) != "15:00" {
 		t.Errorf("task = %v %v, want 2026-12-16 15:00", deref(date), deref(clock))
+	}
+}
+
+const repeatID = "7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e"
+
+// addRepeatTask stores a repeat of A in the shared list with its first open
+// task in 14 days, due one hour from now, and one outbox row.
+func (e *env) addRepeatTask(mode string) {
+	e.t.Helper()
+	var weekdays any
+	if mode == "fixed" {
+		weekdays = 2
+	}
+	e.exec(`INSERT INTO repeats (id, list_id, mode, unit, every, weekdays, start_date, title, time, created_by)
+		VALUES ($1, $2, $3, 'week', 1, $4, CURRENT_DATE + 14, 'Bins', '15:00', $5)`, repeatID, shared, mode, weekdays, userA)
+	e.exec(`INSERT INTO repeat_state (repeat_id, due_at) VALUES ($1, now() + interval '1 hour')`, repeatID)
+	e.exec(`INSERT INTO tasks (id, list_id, title, date, time, repeat_id, repeat_date, created_by)
+		VALUES ($1, $2, 'Bins', CURRENT_DATE + 14, '15:00', $3, CURRENT_DATE + 14, $4)`, taskID, shared, repeatID, userA)
+	e.enqueue()
+}
+
+// repeatDue reports if the repeat is due now.
+func (e *env) repeatDue() bool {
+	e.t.Helper()
+	return e.count(`SELECT count(*) FROM repeat_state WHERE repeat_id = $1 AND due_at <= now()`, repeatID) == 1
+}
+
+// pushedRepeatEvent pushes an open repeat task to A and B and returns the id
+// of the event of A.
+func (e *env) pushedRepeatEvent(mode string) string {
+	e.t.Helper()
+	e.connect(userA)
+	e.connect(userB)
+	e.addRepeatTask(mode)
+	e.push()
+	if len(e.events(userA)) != 1 || len(e.events(userB)) != 1 {
+		e.t.Fatalf("events = %+v %+v", e.events(userA), e.events(userB))
+	}
+	e.poll()
+	e.backdateTask()
+	return e.events(userA)[0].ID
+}
+
+func TestPollDeletedRepeatEventSkipsTheDate(t *testing.T) {
+	e := setup(t)
+	id := e.pushedRepeatEvent("fixed")
+	e.fakeDelete("/_fake/events/" + e.appCal[userA] + "/" + id)
+	e.poll()
+	if n := e.count(`SELECT count(*) FROM tasks WHERE id = $1`, taskID); n != 0 {
+		t.Errorf("tasks = %d, want 0", n)
+	}
+	if n := e.count(`SELECT count(*) FROM deleted_records WHERE table_name = 'tasks' AND id = $1 AND user_id = $2`,
+		taskID, userA); n != 1 {
+		t.Errorf("tombstones = %d, want 1", n)
+	}
+	if !e.repeatDue() {
+		t.Error("the repeat is not due")
+	}
+	e.push()
+	if evs := e.events(userB); len(evs) != 0 {
+		t.Errorf("events of B = %+v, want none", evs)
+	}
+}
+
+func TestPollDeletedAfterDoneEventNotesTheSkip(t *testing.T) {
+	e := setup(t)
+	id := e.pushedRepeatEvent("after_done")
+	e.fakeDelete("/_fake/events/" + e.appCal[userA] + "/" + id)
+	e.poll()
+	if n := e.count(`SELECT count(*) FROM tasks WHERE id = $1`, taskID); n != 0 {
+		t.Errorf("tasks = %d, want 0", n)
+	}
+	if n := e.count(`SELECT count(*) FROM repeat_state WHERE repeat_id = $1 AND skipped_on = CURRENT_DATE + 14`, repeatID); n != 1 {
+		t.Error("skipped_on is not the date of the task")
+	}
+	if !e.repeatDue() {
+		t.Error("the repeat is not due")
+	}
+}
+
+func TestPollDeletedEventOfADoneRepeatTask(t *testing.T) {
+	e := setup(t)
+	id := e.pushedRepeatEvent("fixed")
+	e.exec(`UPDATE tasks SET done_at = now() - interval '1 minute' WHERE id = $1`, taskID)
+	e.fakeDelete("/_fake/events/" + e.appCal[userA] + "/" + id)
+	e.poll()
+	date, clock, _, title := e.taskState()
+	if date != nil || clock != nil || title != "Bins" {
+		t.Errorf("task = %v %v %q, want no date and no time", deref(date), deref(clock), title)
+	}
+	if n := e.count(`SELECT count(*) FROM deleted_records WHERE id = $1`, taskID); n != 0 {
+		t.Errorf("tombstones = %d, want 0", n)
+	}
+}
+
+// An upload finishes the task while the poll reads the deleted event.
+func TestPollKeepsATaskThatWasJustFinished(t *testing.T) {
+	e := setup(t)
+	id := e.pushedRepeatEvent("fixed")
+	e.fakeDelete("/_fake/events/" + e.appCal[userA] + "/" + id)
+	tx, err := e.pool.Begin(e.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(e.ctx) }()
+	if _, err := tx.Exec(e.ctx, `UPDATE tasks SET done_at = now() WHERE id = $1`, taskID); err != nil {
+		t.Fatal(err)
+	}
+	ended := make(chan error, 1)
+	go func() { ended <- e.poller.RunOnce(e.ctx) }()
+	time.Sleep(500 * time.Millisecond)
+	if err := tx.Commit(e.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-ended; err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*) FROM tasks WHERE id = $1 AND done_at IS NOT NULL`, taskID); n != 1 {
+		t.Error("the finished task is gone")
 	}
 }

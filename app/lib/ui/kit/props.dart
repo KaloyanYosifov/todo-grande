@@ -4,7 +4,18 @@ import 'package:flutter/widgets.dart';
 /// props only, so the props hold everything that a look needs.
 
 /// A round button holds one short sign, for example ‹, › or +.
-enum TgButtonVariant { primary, secondary, text, danger, round }
+/// A soft danger button is the second answer of a question. A danger text
+/// button starts a question. A chip is a small quick choice.
+enum TgButtonVariant {
+  primary,
+  secondary,
+  text,
+  danger,
+  dangerSoft,
+  dangerText,
+  chip,
+  round,
+}
 
 enum TgTone { neutral, info, success, warning, danger }
 
@@ -23,8 +34,11 @@ class TgButtonProps {
     this.icon,
     this.semanticsLabel,
     this.shortcut,
+    this.selected = false,
   });
 
+  /// Marks the chosen chip.
+  final bool selected;
   final String label;
   final VoidCallback? onPressed;
   final TgButtonVariant variant;
@@ -51,8 +65,11 @@ class TgTextFieldProps {
     this.showLabel = true,
     this.prefixIcon,
     this.bare = false,
+    this.heading = false,
   });
 
+  /// The field is the title of a sheet and has the size of a title.
+  final bool heading;
   final String label;
   final TextEditingController? controller;
   final String? hint;
@@ -81,8 +98,10 @@ class TgCheckboxProps {
     required this.value,
     required this.onChanged,
     required this.label,
+    this.round = false,
   });
 
+  final bool round;
   final bool value;
   final ValueChanged<bool>? onChanged;
   final String label;
@@ -94,8 +113,11 @@ class TgSwitchProps {
     required this.onChanged,
     required this.label,
     this.text,
+    this.icon,
   });
 
+  /// Shows before the label in a sheet.
+  final IconData? icon;
   final bool value;
   final ValueChanged<bool>? onChanged;
 
@@ -166,10 +188,18 @@ class TgItemRowProps {
     this.selected = false,
     this.actions = const [],
     this.inline = false,
+    this.subtitleIcon,
+    this.subtitleAlert,
   });
 
   final String title;
   final String? subtitle;
+
+  /// A small icon before the subtitle, for example for a repeat.
+  final IconData? subtitleIcon;
+
+  /// A text after the subtitle in the danger color.
+  final String? subtitleAlert;
 
   /// An inline row has no line under it and shows the subtitle after the
   /// title, for example a task line in a note.
@@ -193,6 +223,29 @@ class TgItemRowProps {
   final List<Widget> actions;
 }
 
+/// A question with a few answers, for example before a delete.
+class TgQuestionProps {
+  const TgQuestionProps({
+    required this.icon,
+    required this.question,
+    required this.actions,
+    this.text,
+    this.tone = TgTone.neutral,
+  });
+
+  final IconData icon;
+
+  /// Danger for an answer that the user cannot undo.
+  final TgTone tone;
+  final String question;
+
+  /// What the answers do.
+  final String? text;
+
+  /// The answers, the main one first.
+  final List<Widget> actions;
+}
+
 /// A band is a full-width title strip. A label is a small title, for
 /// example in the side bar.
 enum TgGroupStyle { band, label }
@@ -213,11 +266,15 @@ class TgFormRowProps {
   const TgFormRowProps({
     required this.label,
     required this.child,
+    this.icon,
     this.onTap,
     this.semanticsLabel,
   });
 
   final String label;
+
+  /// Shows before the label in a sheet.
+  final IconData? icon;
   final Widget child;
 
   /// A row with a tap shows a chevron, for example to open a picker.
@@ -229,24 +286,36 @@ class TgSheetProps {
   const TgSheetProps({
     required this.title,
     required this.child,
+    this.titleField,
+    this.leading,
+    this.tags = const [],
     this.actions = const [],
+    this.startAction,
     this.onClose,
     this.closeLabel = 'Close',
-    this.headerAction,
   });
 
   final String title;
   final Widget child;
 
-  /// Buttons under the content.
+  /// Shows in place of [title], which then only names the sheet.
+  final Widget? titleField;
+
+  /// Shows before the title, for example a checkbox.
+  final Widget? leading;
+
+  /// Small choices under the title.
+  final List<Widget> tags;
+
+  /// Buttons under the content, the main one last.
   final List<Widget> actions;
 
-  /// Shows a close button before the title.
+  /// A quiet button away from [actions], for example Delete.
+  final Widget? startAction;
+
+  /// Shows a close button after the title.
   final VoidCallback? onClose;
   final String closeLabel;
-
-  /// A button at the end of the title row, for example Save.
-  final Widget? headerAction;
 }
 
 class TgSummaryLine {
@@ -349,10 +418,15 @@ class TgPageProps {
     this.navigation = const [],
     this.header,
     this.maxWidth,
+    this.titleOptions = const [],
   });
 
   final String title;
   final Widget body;
+
+  /// Other titles of this page. The title keeps the width of the widest one,
+  /// so that [navigation] does not move when the title changes.
+  final List<String> titleOptions;
 
   /// Shows at the right end of the title row.
   final List<Widget> actions;
@@ -387,7 +461,7 @@ class TgEventBlockProps {
   final TgColorKey colorKey;
   final VoidCallback? onTap;
 
-  /// A dashed border marks a task that Google moved in the last 24 hours.
+  /// A dashed border marks a task that a calendar moved in the last 24 hours.
   final bool dashed;
   final bool done;
 
@@ -476,6 +550,23 @@ class TgWeekStripProps {
   final ValueChanged<int> onSelect;
 }
 
+/// Seven day buttons. A tap adds or removes a day, but the last selected day
+/// stays.
+class TgWeekdaysProps {
+  const TgWeekdaysProps({
+    required this.selected,
+    required this.onChanged,
+    this.weekStart = DateTime.monday,
+  });
+
+  /// [DateTime] weekdays.
+  final Set<int> selected;
+  final ValueChanged<Set<int>> onChanged;
+
+  /// The first button, as a [DateTime] weekday.
+  final int weekStart;
+}
+
 /// A calendar that the user can show or hide: a color mark, the name and a
 /// check box.
 class TgCalendarToggleProps {
@@ -504,8 +595,11 @@ class TgSelectProps {
     required this.onSelect,
     this.semanticsLabel,
     this.expand = true,
+    this.chip = false,
   });
 
+  /// A small rounded choice, for example under the title of a sheet.
+  final bool chip;
   final List<String> options;
   final int? selected;
   final ValueChanged<int> onSelect;

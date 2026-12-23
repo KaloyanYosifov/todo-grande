@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:todo_grande/data/db/app_database.dart';
 
 import 'harness.dart';
 
@@ -48,12 +49,12 @@ void main() {
     expect(find.bySemanticsLabel('Connect Google'), findsOneWidget);
   });
 
-  testWidgets('with no Google calendars the side bar links to Settings', (
+  testWidgets('with no calendars the side bar links to Settings', (
     tester,
   ) async {
     final h = await Harness.create();
     await h.pump(tester, width: 1280, location: '/calendar');
-    await tester.tap(find.bySemanticsLabel('Connect Google in Settings'));
+    await tester.tap(find.bySemanticsLabel('Connect a calendar in Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Settings'), findsWidgets);
     expect(find.bySemanticsLabel('Connect Google'), findsWidgets);
@@ -67,5 +68,36 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Manage lists'));
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Create list'), findsOneWidget);
+  });
+
+  testWidgets('two calendars with one name show their provider', (
+    tester,
+  ) async {
+    final h = await Harness.create();
+    for (final (id, name, provider) in [
+      ('c1', 'Home', 'google'),
+      ('c2', 'Home', 'apple'),
+      ('c3', 'Work', 'google'),
+    ]) {
+      h.calendar.calendars.add(
+        CalendarRow(
+          id: id,
+          userId: me,
+          googleCalendarId: id,
+          provider: provider,
+          name: name,
+          shown: true,
+          isAppCalendar: false,
+        ),
+      );
+    }
+    await h.pump(tester, location: '/calendar');
+    for (final label in [
+      'Show Home (Google)',
+      'Show Home (Apple)',
+      'Show Work',
+    ]) {
+      expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
+    }
   });
 }

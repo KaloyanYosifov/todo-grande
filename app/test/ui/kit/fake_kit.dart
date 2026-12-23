@@ -55,6 +55,10 @@ class FakeKit extends TgKit {
   Widget sheet(BuildContext context, TgSheetProps p) => _record('sheet', p);
 
   @override
+  Widget question(BuildContext context, TgQuestionProps p) =>
+      _record('question', p);
+
+  @override
   Widget summaryBoard(BuildContext context, TgSummaryBoardProps p) =>
       _record('summaryBoard', p);
 
@@ -104,4 +108,8 @@ class FakeKit extends TgKit {
 
   @override
   Widget select(BuildContext context, TgSelectProps p) => _record('select', p);
+
+  @override
+  Widget weekdays(BuildContext context, TgWeekdaysProps p) =>
+      _record('weekdays', p);
 }

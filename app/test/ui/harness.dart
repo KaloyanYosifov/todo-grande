@@ -9,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:todo_grande/app/app_scope.dart';
 import 'package:todo_grande/app/config.dart';
 import 'package:todo_grande/app/router.dart';
+import 'package:todo_grande/data/api/apple_api.dart';
 import 'package:todo_grande/data/api/google_api.dart';
 import 'package:todo_grande/data/api/lists_api.dart';
 import 'package:todo_grande/data/api/notes_api.dart';
@@ -18,10 +19,12 @@ import 'package:todo_grande/data/db/app_database.dart';
 import 'package:todo_grande/data/repos/calendar_repo.dart';
 import 'package:todo_grande/data/repos/lists_repo.dart';
 import 'package:todo_grande/data/repos/notes_repo.dart';
+import 'package:todo_grande/data/repos/repeats_repo.dart';
 import 'package:todo_grande/data/repos/settings_repo.dart';
 import 'package:todo_grande/data/repos/tasks_repo.dart';
 import 'package:todo_grande/data/sync/sync_state.dart';
 import 'package:todo_grande/data/sync/upload_problems.dart';
+import 'package:todo_grande/domain/quick_add.dart' show formatDate;
 import 'package:todo_grande/main.dart';
 import 'package:todo_grande/ui/kit/props.dart';
 
@@ -56,6 +59,9 @@ TaskRow task(
   String? doneAt,
   String? noteId,
   String? assignee,
+  int? reminderMin,
+  String? repeatId,
+  String? repeatDate,
 }) => TaskRow(
   id: id,
   listId: list,
@@ -66,11 +72,56 @@ TaskRow task(
   createdBy: me,
   noteId: noteId,
   assigneeId: assignee,
+  reminderMin: reminderMin,
+  repeatId: repeatId,
+  repeatDate: repeatDate,
+);
+
+/// A repeat row. The default is every Saturday from Saturday 2026-12-05.
+RepeatRow repeat(
+  String id, {
+  String list = 'inbox',
+  String mode = 'fixed',
+  String unit = 'week',
+  int every = 1,
+  int? weekdays = 32,
+  int? monthDay,
+  String startDate = '2026-12-05',
+  String? endDate,
+  String title = 'Take out the bins',
+  String? time,
+  int? reminderMin,
+  String? assignee,
+  String? turnWith,
+  String? error,
+  String? deletedAt,
+}) => RepeatRow(
+  id: id,
+  listId: list,
+  mode: mode,
+  unit: unit,
+  every: every,
+  weekdays: weekdays,
+  monthDay: monthDay,
+  startDate: startDate,
+  endDate: endDate,
+  title: title,
+  time: time,
+  reminderMin: reminderMin,
+  assigneeId: assignee,
+  turnWithId: turnWith,
+  error: error,
+  createdBy: me,
+  deletedAt: deletedAt,
 );
 
 class FakeTasksRepo extends Fake implements TasksRepo {
   final rows = <TaskRow>[];
+
+  /// The repeats of [FakeRepeatsRepo], for Today.
+  final repeats = <RepeatRow>[];
   final events = <TaskEventRow>[];
+  final appleEvents = <AppleTaskEventRow>[];
   final created = <TaskDraft>[];
   final updates = <(String, TasksTableCompanion)>[];
   final deleted = <String>[];
@@ -80,8 +131,14 @@ class FakeTasksRepo extends Fake implements TasksRepo {
   void changed() => _changes.changed();
 
   @override
-  Stream<TodayTasks> watchToday({DateTime? day}) =>
-      _changes.watch(() => splitToday(rows, day ?? testNow));
+  Stream<TodayTasks> watchToday({DateTime? day}) => _changes.watch(
+    () => splitToday(
+      rows,
+      day ?? testNow,
+      repeats: repeats,
+      current: day == null || formatDate(day) == formatDate(testNow),
+    ),
+  );
 
   @override
   Stream<TaskRow?> watchTask(String id) =>
@@ -108,6 +165,15 @@ class FakeTasksRepo extends Fake implements TasksRepo {
         if (e.taskId == taskId) e,
     ],
   );
+
+  @override
+  Stream<List<AppleTaskEventRow>> watchAppleEvents(String taskId) =>
+      _changes.watch(
+        () => [
+          for (final e in appleEvents)
+            if (e.taskId == taskId) e,
+        ],
+      );
 
   @override
   Future<String> create(TaskDraft d, {String? id}) async {
@@ -158,6 +224,41 @@ class FakeTasksRepo extends Fake implements TasksRepo {
     deleted.add(id);
     rows.removeWhere((r) => r.id == id);
     changed();
+  }
+}
+
+/// Records its calls. Its rows are [FakeTasksRepo.repeats].
+class FakeRepeatsRepo extends Fake implements RepeatsRepo {
+  FakeRepeatsRepo(this.tasks);
+
+  final FakeTasksRepo tasks;
+  final stopped = <String>[];
+  final changes = <(String, TaskDraft)>[];
+
+  /// The start argument of the last [change].
+  String? start;
+  var _next = 0;
+
+  List<RepeatRow> get rows => tasks.repeats;
+
+  @override
+  Stream<RepeatRow?> watchRepeat(String id) => tasks._changes.watch(
+    () => rows.where((r) => r.id == id && r.deletedAt == null).firstOrNull,
+  );
+
+  @override
+  Future<void> stop(String id) async {
+    stopped.add(id);
+    final i = rows.indexWhere((r) => r.id == id);
+    if (i >= 0) rows[i] = rows[i].copyWith(deletedAt: Value(nowIso(testNow)));
+    tasks.changed();
+  }
+
+  @override
+  Future<String> change(TaskRow task, TaskDraft d, {String? start}) async {
+    changes.add((task.id, d));
+    this.start = start;
+    return 'repeat${_next++}';
   }
 }
 
@@ -375,6 +476,7 @@ class FakeSettingsRepo extends Fake implements SettingsRepo {
     weekStart: 1,
   );
   GoogleStatusRow? google;
+  AppleStatusRow? apple;
   final zones = <String>[];
   final _changes = _Changes();
 
@@ -388,6 +490,9 @@ class FakeSettingsRepo extends Fake implements SettingsRepo {
 
   @override
   Stream<GoogleStatusRow?> watchGoogleStatus() => _changes.watch(() => google);
+
+  @override
+  Stream<AppleStatusRow?> watchAppleStatus() => _changes.watch(() => apple);
 
   @override
   Future<void> setTimeZone(String zone) async {
@@ -422,6 +527,28 @@ class FakeGoogleApi extends Fake implements GoogleApi {
 
   @override
   Future<void> syncNow() async => calls.add('sync-now');
+}
+
+class FakeAppleApi extends Fake implements AppleApi {
+  final calls = <String>[];
+
+  /// The next calls throw this error.
+  Object? error;
+
+  Future<void> _call(String call) async {
+    calls.add(call);
+    if (error case final e?) throw e;
+  }
+
+  @override
+  Future<void> connect({required String appleId, required String password}) =>
+      _call('connect $appleId $password');
+
+  @override
+  Future<void> disconnect() => _call('disconnect');
+
+  @override
+  Future<void> syncNow() => _call('sync-now');
 }
 
 class FakeListsApi extends Fake implements ListsApi {
@@ -519,11 +646,13 @@ class Harness {
       now: () => testNow,
     );
     final tasks = FakeTasksRepo();
+    final repeats = FakeRepeatsRepo(tasks);
     final lists = FakeListsRepo();
     final notes = FakeNotesRepo();
     final calendar = FakeCalendarRepo();
     final settings = FakeSettingsRepo();
     final google = FakeGoogleApi();
+    final apple = FakeAppleApi();
     final notesApi = FakeNotesApi();
     final listsApi = FakeListsApi();
     final problems = FakeProblems();
@@ -537,10 +666,12 @@ class Harness {
       tasks: tasks,
       lists: lists,
       notes: notes,
+      repeats: repeats,
       calendar: calendar,
       settings: settings,
       syncState: sync,
       google: google,
+      apple: apple,
       notesApi: notesApi,
       listsApi: listsApi,
       problems: problems,
@@ -560,6 +691,8 @@ class Harness {
         sync,
         requests,
       )
+      ..apple = apple
+      ..repeats = repeats
       ..listsApi = listsApi
       ..problems = problems
       ..opened = opened;
@@ -573,6 +706,8 @@ class Harness {
   final FakeSettingsRepo settings;
   final FakeGoogleApi google;
   final FakeNotesApi notesApi;
+  late final FakeAppleApi apple;
+  late final FakeRepeatsRepo repeats;
   late final FakeListsApi listsApi;
   late final FakeProblems problems;
   late final List<Uri> opened;

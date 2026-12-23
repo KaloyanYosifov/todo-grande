@@ -4,7 +4,7 @@ import { button, db, logIn, newUser, open, quickAdd, tap, userId } from '../help
 test('week block, month chip and a calendar toggle', async ({ page }) => {
   const user = await newUser('Calendar');
   await logIn(page, user);
-  await quickAdd(page, 'Dentist 10:00');
+  await quickAdd(page, 'Dentist today 10:00');
   await expect(button(page, /^Open Dentist /)).toBeVisible();
 
   // A shown calendar with one event. The server writes these rows, so the test does too.

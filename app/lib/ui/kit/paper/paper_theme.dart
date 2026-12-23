@@ -125,6 +125,10 @@ ThemeData _build(KColors c, Brightness brightness) {
       ),
       hintStyle: TextStyle(color: c.textMuted),
     ),
+    dialogTheme: const DialogThemeData(barrierColor: KColors.barrier),
+    bottomSheetTheme: const BottomSheetThemeData(
+      modalBarrierColor: KColors.barrier,
+    ),
     extensions: [c],
   );
 }

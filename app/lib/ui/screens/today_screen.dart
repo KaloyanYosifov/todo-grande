@@ -1,25 +1,36 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:go_router/go_router.dart';
 
 import '../../app/app_scope.dart';
 import '../../app/router.dart';
 import '../../data/db/app_database.dart';
 import '../../data/repos/calendar_repo.dart';
+import '../../data/repos/lists_repo.dart';
+import '../../data/repos/repeats_repo.dart';
 import '../../data/repos/tasks_repo.dart';
 import '../../domain/quick_add.dart';
+import '../../domain/repeat.dart';
 import '../components/components.dart';
 import '../shell.dart';
 import '../calendar/month_view.dart' show monthShort;
 import '../calendar/week_view.dart' show dayName;
+import '../widgets/watch.dart';
 import '../widgets/when_picker.dart';
 import 'task_sheet.dart';
 
 /// The HH:MM part of a task time.
 String? _clock(String? time) =>
     time == null || time.length < 5 ? time : time.substring(0, 5);
+
+/// [describeWhen] of a day with a small first letter for "today" and
+/// "tomorrow", for the middle of a sentence.
+String _whenInText(String date, DateTime now) {
+  final w = describeWhen(date, null, now);
+  return w == 'Today' || w == 'Tomorrow' ? w.toLowerCase() : w;
+}
 
 /// Today: a summary, quick add, and the overdue, today and done rows. With a
 /// [date], it shows the tasks and the events of that day.
@@ -51,6 +62,9 @@ class _TodayScreenState extends State<TodayScreen> {
 
   /// The list that the rows show, or null for all lists.
   late String? _listFilter = widget.listId;
+
+  /// False after "Not a date", until the field is empty again.
+  bool _readDates = true;
 
   DateTime _today(AppServices s) {
     final now = s.now();
@@ -96,6 +110,18 @@ class _TodayScreenState extends State<TodayScreen> {
   }
 
   @override
+  void initState() {
+    super.initState();
+    _quick.addListener(_resetReadDates);
+  }
+
+  void _resetReadDates() {
+    if (_quick.text.trim().isEmpty && !_readDates) {
+      setState(() => _readDates = true);
+    }
+  }
+
+  @override
   void dispose() {
     _midnight?.cancel();
     _quick.dispose();
@@ -112,14 +138,40 @@ class _TodayScreenState extends State<TodayScreen> {
     );
   }
 
+  /// The last parse that the preview showed, with its time, its text and
+  /// [_readDates].
+  ({DateTime at, String text, bool readDates, QuickAdd q})? _shown;
+
+  /// The task that quick add creates from the text of the field.
+  QuickAdd _parse(List<ListRow> lists) {
+    final s = AppScope.of(context);
+    return parseQuickAdd(
+      _quick.text.trim(),
+      s.now(),
+      [
+        for (final l in lists)
+          ListRef(id: l.id, name: l.name, isInbox: l.isInbox),
+      ],
+      defaultListId: _listFilter,
+      day: _day(s),
+      readDates: _readDates,
+    );
+  }
+
   Future<void> _add(List<ListRow> lists) async {
     final text = _quick.text.trim();
     if (text.isEmpty) return;
     final s = AppScope.of(context);
-    final q = parseQuickAdd(text, s.now(), [
-      for (final l in lists)
-        ListRef(id: l.id, name: l.name, isInbox: l.isInbox),
-    ], defaultListId: _listFilter);
+    // A relative phrase such as "in 15 minutes" depends on the clock, so
+    // Enter saves the parse that the preview shows. After a minute that parse
+    // is too old, and the phrase counts from Enter.
+    final shown = _shown;
+    final current =
+        shown != null &&
+        shown.text == text &&
+        shown.readDates == _readDates &&
+        s.now().difference(shown.at) < const Duration(minutes: 1);
+    final q = current ? shown.q : _parse(lists);
     final listId = q.listId;
     if (listId == null || q.title.isEmpty) return;
     _quick.clear();
@@ -142,28 +194,132 @@ class _TodayScreenState extends State<TodayScreen> {
         time: q.time,
         durationMin: q.durationMin,
         reminderMin: q.reminderMin,
+        repeat: q.repeat,
+        repeatReminderMin: q.repeatReminderMin,
       ),
     );
   }
 
-  Widget _taskRow(TaskRow t, Map<String, String> listNames, DateTime day) {
+  /// The row of a task. A row of a repeat with turns reads the member names
+  /// of its list.
+  Widget _taskRow(
+    TaskRow t,
+    TodayTasks all,
+    Map<String, String> listNames,
+    DateTime day,
+  ) {
+    final repeat = all.repeats[t.id];
+    if (repeat?.turnWithId == null) {
+      return _row(t, all, listNames, day, const []);
+    }
+    final s = AppScope.of(context);
+    return Watch<List<Member>>(
+      stream: () => s.lists.watchMembers(t.listId),
+      inputs: [t.listId],
+      builder: (context, snap) =>
+          _row(t, all, listNames, day, snap.data ?? const []),
+    );
+  }
+
+  /// "your turn" or "Maria's turn".
+  String _turn(String? userId, List<Member> members) {
+    final s = AppScope.of(context);
+    if (userId == s.userId()) return 'your turn';
+    final name =
+        members.where((m) => m.userId == userId).firstOrNull?.name ?? 'Someone';
+    return "$name's turn";
+  }
+
+  /// The next date of the repeat of a finished task, as words.
+  String? _nextText(
+    TaskRow t,
+    TodayTasks all,
+    RepeatRow repeat,
+    List<Member> members,
+  ) {
+    final s = AppScope.of(context);
+    if (repeat.deletedAt != null) return null;
+    final String next;
+    final String? person;
+    final later = all.nextTasks[t.id];
+    if (later != null) {
+      next = later.date!;
+      person = later.assigneeId;
+    } else {
+      if (repeat.mode == RepeatMode.afterDone.value) {
+        return 'next date comes after the sync';
+      }
+      final today = _today(s);
+      final original = DateTime.parse(t.repeatDate ?? t.date!);
+      final after = original.isAfter(today) ? original : today;
+      final start = DateTime.parse(repeat.startDate);
+      // Occurrence 0 is the start date, so the n-th later date is occurrence n.
+      var n = 0;
+      DateTime? d;
+      final from = repeat.replacesFrom;
+      for (final date in repeatRuleOf(repeat).datesAfter(start)) {
+        // The replaced repeat had this date.
+        if (from != null && formatDate(date).compareTo(from) <= 0) continue;
+        n++;
+        if (date.isAfter(after)) {
+          d = date;
+          break;
+        }
+      }
+      if (d == null) return null;
+      next = formatDate(d);
+      person = repeatAssignee(n, repeat.assigneeId, repeat.turnWithId);
+    }
+    final text = 'next on ${_shortDate(next)}';
+    if (repeat.turnWithId == null) return text;
+    return '$text, ${_turn(person, members)}';
+  }
+
+  Widget _row(
+    TaskRow t,
+    TodayTasks all,
+    Map<String, String> listNames,
+    DateTime day,
+    List<Member> members,
+  ) {
     final s = AppScope.of(context);
     final done = t.doneAt != null;
     final dayText = formatDate(day);
     final overdue = !done && t.date != null && t.date!.compareTo(dayText) < 0;
     final onDay = t.date == dayText;
     final doneAt = DateTime.tryParse(t.doneAt ?? '')?.toLocal();
-    final details = [
-      ?listNames[t.listId],
-      if (overdue) 'was due ${describeWhen(t.date, null, s.now())}',
-      if (done && doneAt != null) 'done ${hhmm(doneAt)}',
-      if (!done && onDay && t.time == null) 'no time',
-      if (!done && t.reminderMin != null) 'reminder ${t.reminderMin} min',
-    ];
+    final repeat = all.repeats[t.id];
+    final missed = all.missed[t.id] ?? 0;
+    // A repeat row leaves out the due day, "no time" and the reminder, so
+    // that it fits on a phone.
+    final details = repeat == null
+        ? [
+            ?listNames[t.listId],
+            if (overdue) 'was due ${describeWhen(t.date, null, s.now())}',
+            if (done && doneAt != null) 'done ${hhmm(doneAt)}',
+            if (!done && onDay && t.time == null) 'no time',
+            if (!done && t.time != null && t.reminderMin != null)
+              describeReminder(t.reminderMin!),
+          ]
+        : done
+        ? [
+            ?listNames[t.listId],
+            if (doneAt != null) 'done ${hhmm(doneAt)}',
+            ?_nextText(t, all, repeat, members),
+          ]
+        : [
+            repeatRuleOf(repeat).words(DateTime.parse(repeat.startDate)),
+            ?listNames[t.listId],
+            if (repeat.turnWithId != null) _turn(t.assigneeId, members),
+          ];
     return TgItemRow(
       TgItemRowProps(
         title: t.title,
         subtitle: details.isEmpty ? null : details.join(' · '),
+        subtitleIcon: repeat != null && !done ? Icons.repeat : null,
+        subtitleAlert: missed == 0
+            ? null
+            : 'missed $missed ${missed == 1 ? 'time' : 'times'}',
         // The server gives the time as HH:MM:SS.ffffff.
         trailing: done || t.date == null
             ? null
@@ -195,7 +351,7 @@ class _TodayScreenState extends State<TodayScreen> {
   Widget _eventRow(CalendarItem e) => TgItemRow(
     TgItemRowProps(
       title: e.title,
-      subtitle: ['Google', ?e.calendarName, 'read only'].join(' · '),
+      subtitle: [?e.source, ?e.calendarName, 'read only'].join(' · '),
       trailing: e.allDay ? 'all day' : hhmm(e.start),
       leading: const Padding(
         padding: EdgeInsets.symmetric(horizontal: 9),
@@ -238,31 +394,91 @@ class _TodayScreenState extends State<TodayScreen> {
       ),
     );
     final index = lists.indexWhere((l) => l.id == _listFilter);
-    return Padding(
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        children: [
-          if (phone)
-            Expanded(child: field)
-          else ...[
-            Flexible(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 260),
-                child: field,
-              ),
-            ),
-            const Spacer(),
-          ],
-          const SizedBox(width: 8),
-          TgMenuButton(
-            TgMenuButtonProps(
-              semanticsLabel: 'Filter by list',
-              options: ['All lists', for (final l in lists) l.name],
-              selected: index + 1,
-              onSelect: (i) =>
-                  setState(() => _listFilter = i == 0 ? null : lists[i - 1].id),
+    final row = Row(
+      children: [
+        if (phone)
+          Expanded(child: field)
+        else ...[
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 260),
+              child: field,
             ),
           ),
+          const Spacer(),
+        ],
+        const SizedBox(width: 8),
+        TgMenuButton(
+          TgMenuButtonProps(
+            semanticsLabel: 'Filter by list',
+            options: ['All lists', for (final l in lists) l.name],
+            selected: index + 1,
+            onSelect: (i) =>
+                setState(() => _listFilter = i == 0 ? null : lists[i - 1].id),
+          ),
+        ),
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          row,
+          // A click on the preview keeps the focus in the field.
+          TextFieldTapRegion(
+            child: ListenableBuilder(
+              listenable: _quick,
+              builder: (context, _) => _preview(lists),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The task that Enter creates, as one line under the field.
+  Widget _preview(List<ListRow> lists) {
+    if (_quick.text.trim().isEmpty) return const SizedBox.shrink();
+    final s = AppScope.of(context);
+    final q = _parse(lists);
+    _shown = (
+      at: s.now(),
+      text: _quick.text.trim(),
+      readDates: _readDates,
+      q: q,
+    );
+    final repeat = q.repeat;
+    final date = q.date ?? formatDate(_day(s));
+    final when = repeat == null
+        ? describeWhen(date, q.time, s.now())
+        : '${repeat.words(DateTime.parse(date))}'
+              '${q.time == null ? '' : ' at ${q.time}'}, '
+              'first ${_whenInText(date, s.now())}';
+    final list = lists.where((l) => l.id == q.listId).firstOrNull;
+    final parts = [
+      q.title.isEmpty ? 'Type a title' : q.title,
+      when,
+      if (q.durationMin != null) '${q.durationMin} min',
+      if (list != null && !list.isInbox) list.name,
+      if (q.reminderMin != null) describeReminder(q.reminderMin!),
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        children: [
+          Text(parts.join(' · '), style: Theme.of(context).textTheme.bodySmall),
+          if (q.date != null || q.time != null)
+            TgButton(
+              TgButtonProps(
+                label: 'Not a date',
+                semanticsLabel: 'Do not use the date $when',
+                variant: TgButtonVariant.text,
+                onPressed: () => setState(() => _readDates = false),
+              ),
+            ),
         ],
       ),
     );
@@ -378,7 +594,8 @@ class _TodayScreenState extends State<TodayScreen> {
                       TgGroupProps(
                         title: 'Overdue',
                         children: [
-                          for (final r in overdue) _taskRow(r, listNames, day),
+                          for (final r in overdue)
+                            _taskRow(r, all, listNames, day),
                         ],
                       ),
                     ),
@@ -388,7 +605,8 @@ class _TodayScreenState extends State<TodayScreen> {
                         title: _title(day, today),
                         children: [
                           for (final e in events) _eventRow(e),
-                          for (final r in onDay) _taskRow(r, listNames, day),
+                          for (final r in onDay)
+                            _taskRow(r, all, listNames, day),
                         ],
                       ),
                     ),
@@ -397,7 +615,8 @@ class _TodayScreenState extends State<TodayScreen> {
                       TgGroupProps(
                         title: 'Done',
                         children: [
-                          for (final r in done) _taskRow(r, listNames, day),
+                          for (final r in done)
+                            _taskRow(r, all, listNames, day),
                         ],
                       ),
                     ),
@@ -406,7 +625,8 @@ class _TodayScreenState extends State<TodayScreen> {
                       TgGroupProps(
                         title: 'Upcoming',
                         children: [
-                          for (final r in upcoming) _taskRow(r, listNames, day),
+                          for (final r in upcoming)
+                            _taskRow(r, all, listNames, day),
                         ],
                       ),
                     ),
@@ -415,7 +635,8 @@ class _TodayScreenState extends State<TodayScreen> {
                       TgGroupProps(
                         title: 'No date',
                         children: [
-                          for (final r in noDate) _taskRow(r, listNames, day),
+                          for (final r in noDate)
+                            _taskRow(r, all, listNames, day),
                         ],
                       ),
                     ),

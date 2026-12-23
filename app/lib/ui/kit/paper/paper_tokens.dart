@@ -42,6 +42,10 @@ class KRadius {
   static const sm = 4.0;
   static const md = 8.0;
   static const lg = 22.0;
+
+  /// The buttons and the boxes in a sheet.
+  static const button = 12.0;
+  static const box = 14.0;
 }
 
 class KShadow {
@@ -63,7 +67,8 @@ class KMotion {
 class KLayout {
   static const phoneMaxWidth = 840.0;
   static const sidebarWidth = 232.0;
-  static const sheetMaxWidth = 560.0;
+  static const sheetMaxWidth = 480.0;
+  static const questionMaxWidth = 360.0;
   static const hourHeight = 44.0;
 }
 
@@ -110,6 +115,12 @@ class KColors extends ThemeExtension<KColors> {
   Color get calendarWork => info;
   Color get calendarPersonal => success;
   Color get taskAccent => primary;
+
+  /// The quiet fill of chips, icons and round buttons in a sheet.
+  Color get fill => primary.withValues(alpha: 0.13);
+
+  /// Lies between the page and a sheet.
+  static const barrier = Color(0x592B1A10);
   final Color control;
   final Color hover;
   final Color knob;

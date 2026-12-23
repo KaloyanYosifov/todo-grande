@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/KaloyanYosifov/todo-grande/api/internal/config"
+	"github.com/KaloyanYosifov/todo-grande/api/internal/schema"
 	"github.com/KaloyanYosifov/todo-grande/api/internal/testutil"
 )
 
@@ -29,7 +31,7 @@ func newTestHandler(t *testing.T, issuer *authverifytest.Issuer, pool *pgxpool.P
 		AuthIssuer:  ac.Issuer,
 		AuthJWKSURL: ac.JWKSURL,
 	}
-	srv, err := New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)), pool, nil)
+	srv, err := New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)), pool, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +119,7 @@ func TestSyncUploadUsesCentralUser(t *testing.T) {
 	h := newTestHandler(t, issuer, pool)
 
 	const listID = "8c9d0e1f-2a3b-4c4d-9e5f-6a7b8c9d0e1f"
-	upload := `{"schema_version":1,"ops":[{"op":"PUT","table":"lists","id":"` + listID +
+	upload := `{"schema_version":` + strconv.Itoa(schema.SchemaVersion) + `,"ops":[{"op":"PUT","table":"lists","id":"` + listID +
 		`","data":{"owner_id":"` + testUserID + `","name":"Trip","is_inbox":false}}]}`
 	tok := issuer.Token(t, testUserID, "bo@example.com", "tg-api", "tg-powersync")
 	rec := httptest.NewRecorder()
@@ -166,5 +168,21 @@ func TestMeProvisions(t *testing.T) {
 	}
 	if n := count(t, pool, `SELECT count(*) FROM lists WHERE owner_id = $1 AND is_inbox`, testUserID); n != 1 {
 		t.Errorf("inbox rows = %d, want 1", n)
+	}
+}
+
+func TestMetricsShowTheRepeatCounters(t *testing.T) {
+	rec := httptest.NewRecorder()
+	MetricsHandler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	for _, name := range []string{"todo_repeat_runs_total", "todo_repeat_failures_total"} {
+		found := false
+		for line := range strings.Lines(rec.Body.String()) {
+			if strings.HasPrefix(line, name+" ") {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("no line starts with %s in:\n%s", name, rec.Body.String())
+		}
 	}
 }

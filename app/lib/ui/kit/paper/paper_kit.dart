@@ -19,6 +19,7 @@ import 'paper_menu_button.dart';
 import 'paper_nav_bar.dart';
 import 'paper_page.dart';
 import 'paper_panel.dart';
+import 'paper_question.dart';
 import 'paper_select.dart';
 import 'paper_sheet.dart';
 import 'paper_side_bar.dart';
@@ -27,6 +28,7 @@ import 'paper_switch.dart';
 import 'paper_sync_label.dart';
 import 'paper_tabs.dart';
 import 'paper_week_strip.dart';
+import 'paper_weekdays.dart';
 import 'paper_text_field.dart';
 
 /// The paper look of the money tracker: paper texture, 1 px lines, a
@@ -75,6 +77,10 @@ class PaperKit extends TgKit {
 
   @override
   Widget sheet(BuildContext context, TgSheetProps p) => paperSheet(context, p);
+
+  @override
+  Widget question(BuildContext context, TgQuestionProps p) =>
+      paperQuestion(context, p);
 
   @override
   Widget summaryBoard(BuildContext context, TgSummaryBoardProps p) =>
@@ -128,4 +134,8 @@ class PaperKit extends TgKit {
   @override
   Widget menuButton(BuildContext context, TgMenuButtonProps p) =>
       paperMenuButton(context, p);
+
+  @override
+  Widget weekdays(BuildContext context, TgWeekdaysProps p) =>
+      paperWeekdays(context, p);
 }

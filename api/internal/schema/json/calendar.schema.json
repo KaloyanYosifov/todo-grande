@@ -26,6 +26,15 @@
       "minLength": 1,
       "maxLength": 1024
     },
+    "provider": {
+      "type": "string",
+      "enum": [
+        "google",
+        "apple"
+      ],
+      "readOnly": true,
+      "description": "Set by the server. No value means google."
+    },
     "name": {
       "type": "string",
       "minLength": 0,

@@ -221,9 +221,14 @@ func TestTimeZoneChangeQueuesThePush(t *testing.T) {
 		`INSERT INTO user_settings (user_id, time_zone) VALUES ($1, 'Europe/Sofia') RETURNING id`, userA).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
+	// An old task keeps its event: a new zone does not change the past.
+	const oldTaskID = "7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e"
 	if _, err := pool.Exec(ctx, `
-		INSERT INTO tasks (id, list_id, title, date, time, created_by) VALUES ('`+taskID+`', '`+inboxA+`', 'Dentist', '2026-12-16', '16:00', '`+userA+`');
-		INSERT INTO task_events (task_id, user_id, google_event_id, status) VALUES ('`+taskID+`', '`+userA+`', 'ev1', 'ok')`); err != nil {
+		INSERT INTO tasks (id, list_id, title, date, time, created_by) VALUES
+			('`+taskID+`', '`+inboxA+`', 'Dentist', CURRENT_DATE + 7, '16:00', '`+userA+`'),
+			('`+oldTaskID+`', '`+inboxA+`', 'Gym', CURRENT_DATE - 7, '16:00', '`+userA+`');
+		INSERT INTO task_events (task_id, user_id, google_event_id, status) VALUES
+			('`+taskID+`', '`+userA+`', 'ev1', 'ok'), ('`+oldTaskID+`', '`+userA+`', 'ev2', 'ok')`); err != nil {
 		t.Fatal(err)
 	}
 	applied(t, apply(t, pool, userA, op("PATCH", "user_settings", id, `{"week_start":0}`)))
@@ -233,6 +238,19 @@ func TestTimeZoneChangeQueuesThePush(t *testing.T) {
 	applied(t, apply(t, pool, userA, op("PATCH", "user_settings", id, `{"time_zone":"Europe/London"}`)))
 	if n := count(t, pool, `SELECT count(*) FROM calendar_outbox WHERE task_id = $1`, taskID); n != 1 {
 		t.Errorf("outbox rows after a time zone change = %d, want 1", n)
+	}
+	if n := count(t, pool, `SELECT count(*) FROM calendar_outbox`); n != 1 {
+		t.Errorf("all outbox rows after a time zone change = %d, want 1", n)
+	}
+
+	// A user with only Apple Calendar.
+	if _, err := pool.Exec(ctx, `DELETE FROM task_events; DELETE FROM calendar_outbox; DELETE FROM apple_outbox;
+		INSERT INTO apple_task_events (task_id, user_id, href, status) VALUES ('`+taskID+`', '`+userA+`', 'h', 'ok')`); err != nil {
+		t.Fatal(err)
+	}
+	applied(t, apply(t, pool, userA, op("PATCH", "user_settings", id, `{"time_zone":"Europe/Berlin"}`)))
+	if n := count(t, pool, `SELECT count(*) FROM apple_outbox WHERE task_id = $1`, taskID); n != 1 {
+		t.Errorf("apple outbox rows after a time zone change = %d, want 1", n)
 	}
 }
 

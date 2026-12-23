@@ -78,6 +78,31 @@ void main() {
     expect(find.text('Nov – Dec 2026'), findsOneWidget);
   });
 
+  for (final (view, width) in [
+    ('month', 1280.0),
+    ('week', 1280.0),
+    ('day', 1280.0),
+    ('month', 390.0),
+    ('day', 390.0),
+  ]) {
+    testWidgets('the arrows stay in place: $view at $width', (tester) async {
+      final h = await seeded();
+      await h.pump(
+        tester,
+        width: width,
+        location: '/calendar?view=$view&date=2026-05-06',
+      );
+      final next = find.bySemanticsLabel('Next');
+      final at = tester.getCenter(next);
+      for (var i = 0; i < 40; i++) {
+        await tester.tapAt(at);
+        await tester.pumpAndSettle();
+        expect(tester.getCenter(next), at, reason: 'after ${i + 1} taps');
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('a calendar toggle writes calendars.shown', (tester) async {
     final h = await seeded();
     await h.pump(tester, location: '/calendar?view=week&date=2026-12-06');

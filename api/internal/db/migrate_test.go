@@ -13,13 +13,14 @@ import (
 )
 
 var syncedTables = []string{
+	"apple_status", "apple_task_events",
 	"calendar_events", "calendars", "google_status", "list_members", "lists", "note_conflicts",
-	"note_links", "note_tags", "notes", "profiles", "task_events", "tasks", "user_settings",
+	"note_links", "note_tags", "notes", "profiles", "repeats", "task_events", "tasks", "user_settings",
 }
 
 var serverTables = []string{
 	"google_accounts", "calendar_cursors", "calendar_outbox", "google_oauth_states", "list_invites",
-	"users", "deleted_records",
+	"users", "deleted_records", "apple_accounts", "apple_outbox", "repeat_state",
 }
 
 func TestCoreTablesAndPublication(t *testing.T) {
@@ -157,4 +158,41 @@ func hasPrivilege(t *testing.T, pool *pgxpool.Pool, table, privs string) bool {
 		t.Fatalf("check privilege on %s: %v", table, err)
 	}
 	return ok
+}
+
+func TestOneTaskForEachRepeatDate(t *testing.T) {
+	pool := testutil.StartPostgres(t)
+	ctx := context.Background()
+
+	const userID = "6f1c2a3b-4d5e-4f60-8a71-92b3c4d5e6f7"
+	const listID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+	const repeatID = "1d2e3f40-5a6b-4c7d-8e9f-0a1b2c3d4e5f"
+	_, err := pool.Exec(ctx, `
+		INSERT INTO users (id, email) VALUES ('`+userID+`', 'a@example.com');
+		INSERT INTO lists (id, owner_id, name, is_inbox) VALUES ('`+listID+`', '`+userID+`', 'Inbox', true);
+		INSERT INTO list_members (list_id, user_id, role) VALUES ('`+listID+`', '`+userID+`', 'owner');
+		INSERT INTO repeats (id, list_id, mode, unit, every, start_date, title, created_by)
+			VALUES ('`+repeatID+`', '`+listID+`', 'after_done', 'day', 1, '2026-12-22', 'Vitamins', '`+userID+`')`)
+	if err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	insert := func(repeatID, repeatDate *string) error {
+		_, err := pool.Exec(ctx, `INSERT INTO tasks (list_id, title, created_by, repeat_id, repeat_date)
+			VALUES ($1, 'Vitamins', $2, $3, $4::date)`, listID, userID, repeatID, repeatDate)
+		return err
+	}
+	id, date := repeatID, "2026-12-22"
+	if err := insert(&id, &date); err != nil {
+		t.Fatalf("first task: %v", err)
+	}
+	err = insert(&id, &date)
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
+		t.Errorf("second task of the same repeat date: got %v, want a unique violation", err)
+	}
+	for i := range 2 {
+		if err := insert(nil, nil); err != nil {
+			t.Errorf("task %d with no repeat: %v", i+1, err)
+		}
+	}
 }

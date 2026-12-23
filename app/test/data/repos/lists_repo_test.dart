@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:powersync/powersync.dart';
 import 'package:todo_grande/data/db/app_database.dart';
 import 'package:todo_grande/data/repos/lists_repo.dart';
 
@@ -59,6 +60,47 @@ void main() {
         [for (final e in tx!.crud) '${e.op.json} ${e.table} ${e.id}'],
         ['DELETE tasks t1', 'DELETE notes n1', 'DELETE lists trip'],
       );
+    },
+  );
+
+  test(
+    'delete of a big list uploads in parts, with the list in the last one',
+    () async {
+      final (ps, AppDatabase db) = await openTestDb();
+      final repo = ListsRepo(db, userId: () => 'u1');
+      await ps.execute(
+        "INSERT INTO lists (id, owner_id, name, is_inbox) VALUES ('trip', 'u1', 'Trip', 0)",
+      );
+      for (var i = 0; i < 230; i++) {
+        await ps.execute(
+          "INSERT INTO tasks (id, list_id, title, created_by) VALUES (?, 'trip', 'Pack', 'u1')",
+          ['t$i'],
+        );
+      }
+      for (
+        var tx = await ps.getNextCrudTransaction();
+        tx != null;
+        tx = await ps.getNextCrudTransaction()
+      ) {
+        await tx.complete();
+      }
+
+      await repo.delete('trip');
+
+      final sizes = <int>[];
+      late CrudTransaction last;
+      for (
+        var tx = await ps.getNextCrudTransaction();
+        tx != null;
+        tx = await ps.getNextCrudTransaction()
+      ) {
+        sizes.add(tx.crud.length);
+        last = tx;
+        await tx.complete();
+      }
+      expect(sizes, [100, 100, 31]);
+      expect('${last.crud.last.table} ${last.crud.last.id}', 'lists trip');
+      expect(await ps.getAll('SELECT id FROM tasks'), isEmpty);
     },
   );
 }

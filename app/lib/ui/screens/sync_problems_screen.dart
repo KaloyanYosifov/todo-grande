@@ -26,6 +26,7 @@ String _tableName(String table) => switch (table) {
   'notes' => 'Note',
   'lists' => 'List',
   'calendars' => 'Calendar',
+  'repeats' => 'Repeat',
   _ => table,
 };
 
@@ -53,6 +54,9 @@ class SyncProblemsScreen extends StatelessWidget {
       case 'notes':
         await s.problems.remove(p.id);
         if (context.mounted) context.go('${Routes.note(p.rowId)}?edit=1');
+      case 'repeats':
+        await s.problems.remove(p.id);
+        if (context.mounted) context.go(Routes.today);
       default:
         await s.problems.remove(p.id);
         if (context.mounted) context.go(Routes.lists);

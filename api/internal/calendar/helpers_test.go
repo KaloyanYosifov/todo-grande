@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -49,6 +51,8 @@ type env struct {
 	refresh map[string]string
 	// appCal is the app calendar id of each connected user.
 	appCal map[string]string
+	// eventGets counts the GET requests of the API on an events path.
+	eventGets atomic.Int64
 }
 
 // setup makes users A, B and C. A owns Inbox A and the shared list S, and B
@@ -80,13 +84,20 @@ func setup(t *testing.T) *env {
 	}
 
 	f := fake.New(fake.Options{})
-	srv := httptest.NewServer(f)
+	var eventGets *atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/calendar/v3/") && strings.HasSuffix(r.URL.Path, "/events") {
+			eventGets.Add(1)
+		}
+		f.ServeHTTP(w, r)
+	}))
 	t.Cleanup(srv.Close)
 	store := &google.TokenStore{Pool: pool, Key: testKey, OAuth: google.OAuthConfig("id", "secret",
 		srv.URL+"/o/oauth2/v2/auth", srv.URL+"/token", "http://app.test/api/google/callback")}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	e := &env{t: t, ctx: ctx, pool: pool, fakeSrv: srv, tokens: store,
 		refresh: map[string]string{}, appCal: map[string]string{}}
+	eventGets = &e.eventGets
 	// The clock is the wall clock until a test sets e.now.
 	clock := func() time.Time {
 		if e.now.IsZero() {

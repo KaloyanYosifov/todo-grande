@@ -20,6 +20,12 @@ class SettingsRepo {
             ..limit(1))
           .watchSingleOrNull();
 
+  Stream<AppleStatusRow?> watchAppleStatus() =>
+      (db.select(db.appleStatusTable)
+            ..where((s) => s.userId.equals(userId() ?? ''))
+            ..limit(1))
+          .watchSingleOrNull();
+
   Future<UserSettingsRow?> settings() =>
       (db.select(db.userSettingsTable)
             ..where((s) => s.userId.equals(userId() ?? ''))

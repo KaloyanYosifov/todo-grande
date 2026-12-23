@@ -100,3 +100,30 @@ func TestLoadAuthSettingsMustBeURLs(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadAppleSettings(t *testing.T) {
+	env := validEnv(t)
+	cfg, err := Load(envFunc(env))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.AppleCalDAVURL != "https://caldav.icloud.com" || cfg.ApplePollInterval != 3*time.Minute {
+		t.Errorf("defaults = %q, %v", cfg.AppleCalDAVURL, cfg.ApplePollInterval)
+	}
+	env["APPLE_CALDAV_URL"], env["APPLE_POLL_INTERVAL"] = "http://fakeicloud:5232/", "2s"
+	if cfg, err = Load(envFunc(env)); err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.AppleCalDAVURL != "http://fakeicloud:5232" || cfg.ApplePollInterval != 2*time.Second {
+		t.Errorf("settings = %q, %v", cfg.AppleCalDAVURL, cfg.ApplePollInterval)
+	}
+	env["APPLE_CALDAV_URL"] = "http://caldav.icloud.com"
+	if _, err = Load(envFunc(env)); err == nil || !strings.Contains(err.Error(), "https") {
+		t.Errorf("Load with iCloud over http = %v", err)
+	}
+	env["APPLE_CALDAV_URL"], env["APPLE_POLL_INTERVAL"] = "fakeicloud", "0s"
+	_, err = Load(envFunc(env))
+	if err == nil || !strings.Contains(err.Error(), "APPLE_CALDAV_URL") || !strings.Contains(err.Error(), "APPLE_POLL_INTERVAL") {
+		t.Errorf("Load with bad Apple settings = %v", err)
+	}
+}

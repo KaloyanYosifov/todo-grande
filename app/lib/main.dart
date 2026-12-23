@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'app/app_scope.dart';
 import 'app/config.dart';
 import 'app/router.dart';
+import 'data/api/apple_api.dart';
 import 'data/api/google_api.dart';
 import 'data/api/lists_api.dart';
 import 'data/api/notes_api.dart';
@@ -20,6 +21,7 @@ import 'data/db/app_database.dart';
 import 'data/repos/calendar_repo.dart';
 import 'data/repos/lists_repo.dart';
 import 'data/repos/notes_repo.dart';
+import 'data/repos/repeats_repo.dart';
 import 'data/repos/settings_repo.dart';
 import 'data/repos/tasks_repo.dart';
 import 'data/sync/connector.dart';
@@ -116,10 +118,12 @@ Future<void> startApp(
     tasks: TasksRepo(db, userId: userId),
     lists: ListsRepo(db, userId: userId),
     notes: NotesRepo(db),
+    repeats: RepeatsRepo(db, userId: userId),
     calendar: CalendarRepo(db),
     settings: SettingsRepo(db, userId: userId),
     syncState: sync.state,
     google: GoogleApi(auth),
+    apple: AppleApi(auth),
     notesApi: NotesApi(auth),
     listsApi: ListsApi(auth),
     problems: problems,
@@ -127,8 +131,12 @@ Future<void> startApp(
     openUrl: (url) => launchUrl(url, webOnlyWindowName: '_self'),
     userId: userId,
   );
-  // The device time zone goes to user_settings once, when the row of the
-  // user first syncs after a login.
+  // The device time zone goes to user_settings when the row of the user
+  // first syncs after the start or a login, and each time the app resumes.
+  Future<void> applyTimeZone() => applyDeviceTimeZone(
+    services.settings,
+    () async => (await FlutterTimezone.getLocalTimezone()).identifier,
+  );
   StreamSubscription<UserSettingsRow?>? timeZoneSub;
   void followTimeZone() {
     unawaited(timeZoneSub?.cancel());
@@ -138,19 +146,18 @@ Future<void> startApp(
         .watchSettings()
         .where((row) => row != null)
         .take(1)
-        .listen(
-          (_) => unawaited(
-            applyDeviceTimeZone(
-              services.settings,
-              () async => (await FlutterTimezone.getLocalTimezone()).identifier,
-              store,
-            ),
-          ),
-        );
+        .listen((_) => unawaited(applyTimeZone()));
   }
 
   auth.status.addListener(followTimeZone);
   followTimeZone();
+  AppLifecycleListener(
+    onResume: () {
+      if (auth.status.value == AuthStatus.loggedIn) {
+        unawaited(applyTimeZone());
+      }
+    },
+  );
   runApp(appRoot(services, buildRouter(services)));
 }
 

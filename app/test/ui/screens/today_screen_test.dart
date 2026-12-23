@@ -1,7 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:todo_grande/data/repos/calendar_repo.dart';
+import 'package:todo_grande/domain/repeat.dart';
 
 import '../harness.dart';
 
@@ -26,6 +28,7 @@ void main() {
         allDay: false,
         colorKey: 'work',
         calendarName: 'Work',
+        source: 'Google',
       ),
     );
     return h;
@@ -225,5 +228,457 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('week-view')), findsOneWidget);
+  });
+
+  Future<void> typeQuick(WidgetTester tester, String text) async {
+    await tester.enterText(find.widgetWithText(TextField, 'Add a task'), text);
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> submitQuick(WidgetTester tester) async {
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('quick add shows the result before Enter', (tester) async {
+    final h = await Harness.create();
+    await h.pump(tester);
+    await typeQuick(tester, 'Call mom in 5 minutes');
+    const preview = 'Call mom · Today, 10:05 · reminder at the time';
+    expect(find.text(preview), findsOneWidget);
+    await submitQuick(tester);
+    final d = h.tasks.created.single;
+    expect(d.title, 'Call mom');
+    expect(d.date, '2026-12-06');
+    expect(d.time, '10:05');
+    expect(d.reminderMin, 0);
+    expect(find.text(preview), findsNothing);
+  });
+
+  testWidgets('Enter saves the task that the preview shows', (tester) async {
+    var clock = testNow;
+    final h = await Harness.create(now: () => clock);
+    await h.pump(tester);
+    await typeQuick(tester, 'Call in 15 minutes');
+    expect(
+      find.text('Call · Today, 10:15 · reminder 15 min before'),
+      findsOneWidget,
+    );
+    clock = testNow.add(const Duration(seconds: 40));
+    await submitQuick(tester);
+    final d = h.tasks.created.single;
+    expect(d.time, '10:15');
+    expect(d.reminderMin, 15);
+  });
+
+  testWidgets('a text that waits counts from Enter', (tester) async {
+    var clock = testNow;
+    final h = await Harness.create(now: () => clock);
+    await h.pump(tester);
+    await typeQuick(tester, 'Call mom in 5 minutes');
+    clock = testNow.add(const Duration(minutes: 20));
+    await submitQuick(tester);
+    expect(h.tasks.created.single.time, '10:25');
+  });
+
+  testWidgets('the preview shows the list, the duration and the reminder', (
+    tester,
+  ) async {
+    final h = await Harness.create();
+    await h.pump(tester);
+    await typeQuick(tester, 'Dinner tomorrow 19:00 90m #us');
+    expect(
+      find.text(
+        'Dinner · Tomorrow, 19:00 · 90 min · Us · reminder 15 min before',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Not a date keeps the words in the title', (tester) async {
+    final h = await Harness.create();
+    await h.pump(tester);
+    await typeQuick(tester, 'Black friday list');
+    await tester.tap(find.bySemanticsLabel('Do not use the date Fri 11 Dec'));
+    await tester.pumpAndSettle();
+    expect(find.text('Black friday list · Today'), findsOneWidget);
+    expect(find.text('Not a date'), findsNothing);
+    await submitQuick(tester);
+    final d = h.tasks.created.single;
+    expect(d.title, 'Black friday list');
+    expect(d.date, '2026-12-06');
+    await typeQuick(tester, 'Call friday');
+    expect(find.text('Call · Fri 11 Dec'), findsOneWidget);
+  });
+
+  testWidgets('an empty field shows no preview', (tester) async {
+    final h = await Harness.create();
+    await h.pump(tester);
+    expect(find.text('Not a date'), findsNothing);
+  });
+
+  testWidgets('a time on another day goes to the shown day', (tester) async {
+    final h = await Harness.create();
+    await h.pump(tester, location: '/today?date=2026-12-09');
+    await typeQuick(tester, 'Gym 7:00');
+    await submitQuick(tester);
+    final d = h.tasks.created.single;
+    expect(d.date, '2026-12-09');
+    expect(d.reminderMin, 15);
+  });
+
+  testWidgets('a phone shows the preview', (tester) async {
+    final h = await Harness.create();
+    await h.pump(tester, width: 390, height: 844);
+    await typeQuick(tester, 'Call mom in 5 minutes');
+    expect(
+      find.text('Call mom · Today, 10:05 · reminder at the time'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a row names a reminder at the time', (tester) async {
+    final h = await Harness.create();
+    h.tasks.rows.add(
+      task('t1', 'Call mom', date: '2026-12-06', time: '18:00', reminderMin: 0),
+    );
+    await h.pump(tester);
+    expect(find.textContaining('reminder at the time'), findsOneWidget);
+    expect(find.textContaining('reminder 0 min'), findsNothing);
+  });
+
+  testWidgets('a row with no time names no reminder', (tester) async {
+    final h = await Harness.create();
+    h.tasks.rows.add(
+      task('t1', 'Pay rent', date: '2026-12-06', reminderMin: 15),
+    );
+    await h.pump(tester);
+    expect(find.textContaining('no time'), findsOneWidget);
+    expect(find.textContaining('reminder'), findsNothing);
+  });
+
+  testWidgets('Enter works after a click on Not a date', (tester) async {
+    final h = await Harness.create();
+    await h.pump(tester);
+    await typeQuick(tester, 'Black friday list');
+    await tester.tap(
+      find.bySemanticsLabel('Do not use the date Fri 11 Dec'),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    final field = tester.widget<EditableText>(find.byType(EditableText).first);
+    expect(field.focusNode.hasFocus, isTrue);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  group('repeats', () {
+    final doneAt = DateTime(2026, 12, 6, 9).toUtc().toIso8601String();
+
+    testWidgets('quick add shows the repeat and Enter creates it', (
+      tester,
+    ) async {
+      final h = await Harness.create();
+      await h.pump(tester);
+      await typeQuick(tester, 'Take out the bins every tue 20:00 #us');
+      expect(
+        find.text(
+          'Take out the bins · every Tuesday at 20:00, first Tue 8 Dec · Us · '
+          'reminder 15 min before',
+        ),
+        findsOneWidget,
+      );
+      await submitQuick(tester);
+      final d = h.tasks.created.single;
+      expect(d.title, 'Take out the bins');
+      expect(d.date, '2026-12-08');
+      expect(
+        d.repeat,
+        const RepeatRule(
+          mode: RepeatMode.fixed,
+          unit: RepeatUnit.week,
+          weekdays: {DateTime.tuesday},
+        ),
+      );
+      expect(d.repeatReminderMin, 15);
+    });
+
+    testWidgets('a repeat that starts today says first today', (tester) async {
+      final h = await Harness.create();
+      await h.pump(tester);
+      await typeQuick(tester, 'Vitamins every day');
+      expect(find.text('Vitamins · every day, first today'), findsOneWidget);
+    });
+
+    testWidgets('Not a date keeps the repeat words in the title', (
+      tester,
+    ) async {
+      final h = await Harness.create();
+      await h.pump(tester);
+      await typeQuick(tester, 'Take out the bins every tue 20:00');
+      await tester.tap(find.text('Not a date'));
+      await tester.pumpAndSettle();
+      await submitQuick(tester);
+      final d = h.tasks.created.single;
+      expect(d.title, 'Take out the bins every tue 20:00');
+      expect(d.repeat, isNull);
+    });
+
+    testWidgets('a repeat row shows the rule, the list and the turn', (
+      tester,
+    ) async {
+      final h = await Harness.create();
+      h.tasks.repeats.addAll([
+        repeat('r1', list: 'us'),
+        repeat('r2', list: 'us', assignee: me, turnWith: partner),
+        repeat('r3', list: 'us', assignee: me, turnWith: partner),
+      ]);
+      h.tasks.rows.addAll([
+        task(
+          't1',
+          'Bins',
+          list: 'us',
+          date: '2026-12-05',
+          repeatId: 'r1',
+          repeatDate: '2026-12-05',
+        ),
+        task(
+          't2',
+          'Vacuum',
+          list: 'us',
+          date: '2026-12-05',
+          assignee: me,
+          repeatId: 'r2',
+          repeatDate: '2026-12-05',
+        ),
+        task(
+          't3',
+          'Dishes',
+          list: 'us',
+          date: '2026-12-05',
+          assignee: partner,
+          repeatId: 'r3',
+          repeatDate: '2026-12-05',
+        ),
+      ]);
+      await h.pump(tester);
+      expect(find.text('every Saturday · Us'), findsOneWidget);
+      expect(find.text('every Saturday · Us · your turn'), findsOneWidget);
+      expect(find.text("every Saturday · Us · Maria's turn"), findsOneWidget);
+      expect(find.byIcon(Icons.repeat), findsNWidgets(3));
+      expect(find.textContaining('was due'), findsNothing);
+    });
+
+    testWidgets('a row with missed dates says how many', (tester) async {
+      final h = await Harness.create();
+      h.tasks.repeats.addAll([repeat('r1'), repeat('r2')]);
+      for (final (id, date) in [
+        ('a1', '2026-11-21'),
+        ('a2', '2026-11-28'),
+        ('a3', '2026-12-05'),
+      ]) {
+        h.tasks.rows.add(
+          task(id, 'Bins', date: date, repeatId: 'r1', repeatDate: date),
+        );
+      }
+      for (final (id, date) in [('b1', '2026-11-28'), ('b2', '2026-12-05')]) {
+        h.tasks.rows.add(
+          task(id, 'Plants', date: date, repeatId: 'r2', repeatDate: date),
+        );
+      }
+      await h.pump(tester);
+      expect(find.text('missed 2 times'), findsOneWidget);
+      expect(find.text('missed 1 time'), findsOneWidget);
+    });
+
+    testWidgets('a finished row names the next date and the person', (
+      tester,
+    ) async {
+      final h = await Harness.create();
+      h.tasks.repeats.addAll([
+        repeat('r1'),
+        repeat('r2', list: 'us', assignee: me, turnWith: partner),
+      ]);
+      h.tasks.rows.addAll([
+        task(
+          't1',
+          'Bins',
+          date: '2026-12-05',
+          doneAt: doneAt,
+          repeatId: 'r1',
+          repeatDate: '2026-12-05',
+        ),
+        task(
+          't2',
+          'Bins',
+          date: '2026-12-26',
+          repeatId: 'r1',
+          repeatDate: '2026-12-26',
+        ),
+        task(
+          't3',
+          'Vacuum',
+          list: 'us',
+          date: '2026-12-05',
+          assignee: me,
+          doneAt: doneAt,
+          repeatId: 'r2',
+          repeatDate: '2026-12-05',
+        ),
+        task(
+          't4',
+          'Vacuum',
+          list: 'us',
+          date: '2026-12-12',
+          assignee: partner,
+          repeatId: 'r2',
+          repeatDate: '2026-12-12',
+        ),
+      ]);
+      await h.pump(tester);
+      expect(find.text('Inbox · done 09:00 · next on 26 Dec'), findsOneWidget);
+      expect(
+        find.text("Us · done 09:00 · next on 12 Dec, Maria's turn"),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a finished row with no next task', (tester) async {
+      final h = await Harness.create();
+      h.tasks.repeats.addAll([
+        repeat('r1', mode: 'after_done', weekdays: null),
+        repeat('r2'),
+        repeat('r3', endDate: '2026-12-10'),
+      ]);
+      for (final (id, title, r) in [
+        ('t1', 'Filter', 'r1'),
+        ('t2', 'Bins', 'r2'),
+        ('t3', 'Plants', 'r3'),
+      ]) {
+        h.tasks.rows.add(
+          task(
+            id,
+            title,
+            date: '2026-12-05',
+            doneAt: doneAt,
+            repeatId: r,
+            repeatDate: '2026-12-05',
+          ),
+        );
+      }
+      await h.pump(tester);
+      expect(
+        find.text('Inbox · done 09:00 · next date comes after the sync'),
+        findsOneWidget,
+      );
+      expect(find.text('Inbox · done 09:00 · next on 12 Dec'), findsOneWidget);
+      expect(find.text('Inbox · done 09:00'), findsOneWidget);
+    });
+
+    testWidgets('a finished row of a stopped repeat has no next date', (
+      tester,
+    ) async {
+      final h = await Harness.create();
+      final stopped = DateTime(2026, 12, 6, 10).toUtc().toIso8601String();
+      h.tasks.repeats.addAll([
+        repeat('r1', deletedAt: stopped),
+        repeat('r2', mode: 'after_done', weekdays: null, deletedAt: stopped),
+      ]);
+      for (final (id, title, r) in [
+        ('t1', 'Bins', 'r1'),
+        ('t2', 'Filter', 'r2'),
+      ]) {
+        h.tasks.rows.add(
+          task(
+            id,
+            title,
+            date: '2026-12-06',
+            doneAt: doneAt,
+            repeatId: r,
+            repeatDate: '2026-12-06',
+          ),
+        );
+      }
+      h.tasks.rows.add(
+        task(
+          't3',
+          'Bins',
+          date: '2026-12-13',
+          repeatId: 'r1',
+          repeatDate: '2026-12-13',
+        ),
+      );
+      await h.pump(tester);
+      expect(find.text('Inbox · done 09:00'), findsNWidgets(2));
+      expect(find.textContaining('next'), findsNothing);
+    });
+
+    testWidgets('the person of the next date counts the skipped dates', (
+      tester,
+    ) async {
+      final h = await Harness.create();
+      h.tasks.repeats.addAll([
+        repeat(
+          'r1',
+          list: 'us',
+          unit: 'day',
+          weekdays: null,
+          startDate: '2026-12-06',
+          assignee: me,
+          turnWith: partner,
+        ),
+        repeat(
+          'r2',
+          list: 'us',
+          unit: 'day',
+          weekdays: null,
+          startDate: '2026-12-04',
+          title: 'Vacuum',
+          assignee: me,
+          turnWith: partner,
+        ),
+      ]);
+      h.tasks.rows.addAll([
+        // 7 Dec was skipped, so 8 Dec is the turn of the first person again.
+        task(
+          't1',
+          'Bins',
+          list: 'us',
+          date: '2026-12-06',
+          assignee: me,
+          doneAt: doneAt,
+          repeatId: 'r1',
+          repeatDate: '2026-12-06',
+        ),
+        task(
+          't2',
+          'Bins',
+          list: 'us',
+          date: '2026-12-08',
+          assignee: me,
+          repeatId: 'r1',
+          repeatDate: '2026-12-08',
+        ),
+        // The second date, finished a day late. 6 Dec was missed.
+        task(
+          't3',
+          'Vacuum',
+          list: 'us',
+          date: '2026-12-05',
+          assignee: partner,
+          doneAt: doneAt,
+          repeatId: 'r2',
+          repeatDate: '2026-12-05',
+        ),
+      ]);
+      await h.pump(tester);
+      expect(
+        find.text('Us · done 09:00 · next on 8 Dec, your turn'),
+        findsOneWidget,
+      );
+      expect(
+        find.text("Us · done 09:00 · next on 7 Dec, Maria's turn"),
+        findsOneWidget,
+      );
+    });
   });
 }

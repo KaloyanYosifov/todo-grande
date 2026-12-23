@@ -18,19 +18,22 @@ var ErrUnknownTable = errors.New("unknown table")
 
 // tableSchemas maps each synced table to its schema file.
 var tableSchemas = map[string]string{
-	"lists":           "list.schema.json",
-	"list_members":    "list_member.schema.json",
-	"profiles":        "profile.schema.json",
-	"user_settings":   "user_settings.schema.json",
-	"tasks":           "task.schema.json",
-	"notes":           "note.schema.json",
-	"note_conflicts":  "note_conflict.schema.json",
-	"note_links":      "note_link.schema.json",
-	"note_tags":       "note_tag.schema.json",
-	"calendars":       "calendar.schema.json",
-	"calendar_events": "calendar_event.schema.json",
-	"task_events":     "task_event.schema.json",
-	"google_status":   "google_status.schema.json",
+	"lists":             "list.schema.json",
+	"list_members":      "list_member.schema.json",
+	"profiles":          "profile.schema.json",
+	"user_settings":     "user_settings.schema.json",
+	"tasks":             "task.schema.json",
+	"notes":             "note.schema.json",
+	"note_conflicts":    "note_conflict.schema.json",
+	"note_links":        "note_link.schema.json",
+	"note_tags":         "note_tag.schema.json",
+	"calendars":         "calendar.schema.json",
+	"calendar_events":   "calendar_event.schema.json",
+	"task_events":       "task_event.schema.json",
+	"google_status":     "google_status.schema.json",
+	"apple_task_events": "apple_task_event.schema.json",
+	"apple_status":      "apple_status.schema.json",
+	"repeats":           "repeat.schema.json",
 }
 
 const uploadSchema = "upload.schema.json"

@@ -14,7 +14,8 @@ import (
 
 var serverOnlyTables = []string{
 	"google_accounts", "calendar_cursors", "calendar_outbox", "google_oauth_states", "list_invites",
-	"users", "invites", "recovery_codes", "refresh_tokens", "deleted_records",
+	"users", "invites", "recovery_codes", "refresh_tokens", "deleted_records", "apple_accounts", "apple_outbox",
+	"repeat_state",
 }
 
 var fromRe = regexp.MustCompile(`(?i)\bFROM\s+([a-z_]+)`)

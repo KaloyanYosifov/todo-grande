@@ -1,6 +1,7 @@
 // Makes a user on the auth service of the e2e stack, logs in with the code
 // flow in a headless browser, and prints the arguments for the native tests:
 //   Flutter: --dart-define=E2E_REFRESH_TOKEN=... --dart-define=E2E_EMAIL=...
+//     --dart-define=E2E_USER_ID=...
 //   Maestro (--maestro): -e EMAIL=... -e PASSWORD=... -e SECRET=...
 // Run from the e2e folder: node scripts/token.mjs <name> [--maestro]
 import { createHash, randomBytes } from 'node:crypto';
@@ -73,4 +74,5 @@ const body = await response.json();
 if (!response.ok || !body.refresh_token) {
   throw new Error(`/oauth/token: ${response.status} ${JSON.stringify(body)}`);
 }
-console.log(`--dart-define=E2E_REFRESH_TOKEN=${body.refresh_token} --dart-define=E2E_EMAIL=${user.email}`);
+const { sub } = JSON.parse(Buffer.from(body.access_token.split('.')[1], 'base64url').toString());
+console.log(`--dart-define=E2E_USER_ID=${sub} --dart-define=E2E_REFRESH_TOKEN=${body.refresh_token} --dart-define=E2E_EMAIL=${user.email}`);

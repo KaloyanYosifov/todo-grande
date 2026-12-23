@@ -299,3 +299,121 @@ func TestPushKeepsTaskEditTime(t *testing.T) {
 		t.Errorf("task_events with the task edit time after a push error = %d, want 1", n)
 	}
 }
+
+func TestPushDoneClearsTheReminder(t *testing.T) {
+	e := setup(t)
+	e.connect(userA)
+	e.addTask(inboxA, "2026-12-16", "15:00", nil)
+	e.exec(`UPDATE tasks SET reminder_min = 15 WHERE id = $1`, taskID)
+	e.push()
+	first := e.events(userA)
+	if len(first) != 1 || first[0].Reminders == nil || len(first[0].Reminders.Overrides) != 1 ||
+		first[0].Reminders.Overrides[0].Minutes != 15 {
+		t.Fatalf("events = %+v", first)
+	}
+
+	e.exec(`UPDATE tasks SET done_at = now() WHERE id = $1`, taskID)
+	e.enqueue()
+	e.push()
+	evs := e.events(userA)
+	if len(evs) != 1 || evs[0].ID != first[0].ID {
+		t.Fatalf("events of the done task = %+v", evs)
+	}
+	if evs[0].Reminders != nil && len(evs[0].Reminders.Overrides) != 0 {
+		t.Errorf("reminders of the done task = %+v", evs[0].Reminders)
+	}
+
+	e.exec(`UPDATE tasks SET done_at = NULL WHERE id = $1`, taskID)
+	e.enqueue()
+	e.push()
+	evs = e.events(userA)
+	if len(evs) != 1 || evs[0].Reminders == nil || len(evs[0].Reminders.Overrides) != 1 ||
+		evs[0].Reminders.Overrides[0].Minutes != 15 {
+		t.Errorf("events after undo = %+v", evs)
+	}
+}
+
+// A reminder counts from the time of the task.
+func TestPushAllDayHasNoReminder(t *testing.T) {
+	e := setup(t)
+	e.connect(userA)
+	e.addTask(inboxA, "2026-12-16", "", nil)
+	e.exec(`UPDATE tasks SET reminder_min = 15 WHERE id = $1`, taskID)
+	e.push()
+	evs := e.events(userA)
+	if len(evs) != 1 || evs[0].Reminders == nil || len(evs[0].Reminders.Overrides) != 0 {
+		t.Errorf("events = %+v, want 1 with no reminder", evs)
+	}
+}
+
+func TestPushKeepsTheRowOnA403RateLimit(t *testing.T) {
+	e := setup(t)
+	e.connect(userA)
+	e.addTask(inboxA, "2026-12-16", "15:00", nil)
+	e.fakePost("/_fake/fail/1?status=403&reason=rateLimitExceeded", nil)
+	e.push()
+	if n := e.count(`SELECT attempts FROM calendar_outbox WHERE task_id = $1`, taskID); n != 1 {
+		t.Errorf("outbox attempts = %d, want 1", n)
+	}
+	if n := e.count(`SELECT count(*) FROM task_events WHERE task_id = $1 AND status = 'error'`, taskID); n != 0 {
+		t.Errorf("task_events with status error = %d, want 0", n)
+	}
+}
+
+func TestPushAfterALostAnswerMakesNoSecondEvent(t *testing.T) {
+	e := setup(t)
+	e.connect(userA)
+	e.addTask(inboxA, "2026-12-16", "15:00", nil)
+	e.fakePost("/_fake/lose-insert/1", nil)
+	e.push()
+	if n := e.count(`SELECT count(*) FROM calendar_outbox`); n != 1 {
+		t.Fatalf("outbox rows after the lost answer = %d, want 1", n)
+	}
+	e.exec(`UPDATE calendar_outbox SET next_attempt_at = now() - interval '1 minute'`)
+	e.push()
+	evs := e.events(userA)
+	if len(evs) != 1 {
+		t.Fatalf("events = %d, want 1", len(evs))
+	}
+	if n := e.count(`SELECT count(*) FROM task_events WHERE task_id = $1 AND user_id = $2 AND google_event_id = $3 AND status = 'ok'`,
+		taskID, userA, evs[0].ID); n != 1 {
+		t.Errorf("task_events with the event id and status ok = %d, want 1", n)
+	}
+	if n := e.count(`SELECT count(*) FROM calendar_outbox`); n != 0 {
+		t.Errorf("outbox rows = %d, want 0", n)
+	}
+}
+
+func TestRemoveAfterALostAnswerDeletesTheEvent(t *testing.T) {
+	e := setup(t)
+	e.connect(userA)
+	e.addTask(inboxA, "2026-12-16", "15:00", nil)
+	e.fakePost("/_fake/lose-insert/1", nil)
+	e.push()
+	if len(e.events(userA)) != 1 {
+		t.Fatal("the lost insert made no event")
+	}
+	e.exec(`UPDATE tasks SET date = NULL, time = NULL WHERE id = $1`, taskID)
+	e.exec(`UPDATE calendar_outbox SET next_attempt_at = now() - interval '1 minute'`)
+	e.push()
+	if evs := e.events(userA); len(evs) != 0 {
+		t.Errorf("events = %+v, want none", evs)
+	}
+	if n := e.count(`SELECT count(*) FROM task_events`); n != 0 {
+		t.Errorf("task_events = %d, want 0", n)
+	}
+}
+
+func TestFirstPushDoesNotSearch(t *testing.T) {
+	e := setup(t)
+	e.connect(userA)
+	e.addTask(inboxA, "2026-12-16", "15:00", nil)
+	e.eventGets.Store(0)
+	e.push()
+	if len(e.events(userA)) != 1 {
+		t.Fatal("the push made no event")
+	}
+	if n := e.eventGets.Load(); n != 0 {
+		t.Errorf("GET requests on the events path = %d, want 0", n)
+	}
+}

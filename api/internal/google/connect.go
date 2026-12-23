@@ -249,12 +249,15 @@ func (s *Service) finishConnect(ctx context.Context, userID string, tok *oauth2.
 			return fmt.Errorf("store found event: %w", err)
 		}
 	}
-	// The push makes, updates or removes the events of the user's tasks.
+	// The push makes, updates or removes the events of the user's current
+	// tasks. The event of an old task stays if it is correct already.
 	if _, err := tx.Exec(ctx,
 		`INSERT INTO calendar_outbox (task_id)
 		 SELECT t.id FROM tasks t JOIN list_members m ON m.list_id = t.list_id AND m.user_id = $1
-		 WHERE (t.date IS NOT NULL AND t.deleted_at IS NULL AND (t.assignee_id IS NULL OR t.assignee_id = $1))
-		    OR EXISTS (SELECT 1 FROM task_events te WHERE te.task_id = t.id AND te.user_id = $1)`, userID); err != nil {
+		 WHERE (t.date >= CURRENT_DATE - 1 AND t.deleted_at IS NULL AND (t.assignee_id IS NULL OR t.assignee_id = $1))
+		    OR EXISTS (SELECT 1 FROM task_events te WHERE te.task_id = t.id AND te.user_id = $1)
+		       AND NOT (t.date IS NOT NULL AND t.date < CURRENT_DATE - 1 AND t.deleted_at IS NULL AND (t.assignee_id IS NULL OR t.assignee_id = $1))`,
+		userID); err != nil {
 		return fmt.Errorf("enqueue outbox: %w", err)
 	}
 	_, err = tx.Exec(ctx,
@@ -284,9 +287,9 @@ func (s *Service) disconnect(w http.ResponseWriter, r *http.Request) {
 	err := pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		for _, stmt := range []string{
 			`UPDATE google_accounts SET refresh_token_sealed = NULL WHERE user_id = $1`,
-			`UPDATE calendars SET shown = false, updated_at = now() WHERE user_id = $1`,
-			`DELETE FROM calendar_cursors WHERE calendar_id IN (SELECT id FROM calendars WHERE user_id = $1)`,
-			`DELETE FROM calendar_events WHERE user_id = $1`,
+			`UPDATE calendars SET shown = false, updated_at = now() WHERE user_id = $1 AND provider = 'google'`,
+			`DELETE FROM calendar_cursors WHERE calendar_id IN (SELECT id FROM calendars WHERE user_id = $1 AND provider = 'google')`,
+			`DELETE FROM calendar_events WHERE calendar_id IN (SELECT id FROM calendars WHERE user_id = $1 AND provider = 'google')`,
 			`DELETE FROM task_events WHERE user_id = $1`,
 			`INSERT INTO google_status (user_id, status) VALUES ($1, 'not_connected')
 			 ON CONFLICT (user_id) DO UPDATE SET status = 'not_connected', error = NULL, last_synced_at = NULL`,

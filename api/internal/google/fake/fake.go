@@ -114,6 +114,9 @@ type Server struct {
 	epoch        int               // sync tokens of an older epoch are expired
 	failLeft     int
 	failStatus   int
+	failReason   string
+	loseInserts  int
+	losePatches  int
 	accountOrder []string
 }
 
@@ -151,6 +154,8 @@ func New(opts Options) *Server {
 	s.mux.HandleFunc("POST /_fake/revoke-all", s.fakeRevokeAll)
 	s.mux.HandleFunc("POST /_fake/expire-tokens", s.fakeExpireTokens)
 	s.mux.HandleFunc("POST /_fake/fail/{n}", s.fakeFail)
+	s.mux.HandleFunc("POST /_fake/lose-insert/{n}", s.fakeLoseInsert)
+	s.mux.HandleFunc("POST /_fake/lose-patch/{n}", s.fakeLosePatch)
 	return s
 }
 
@@ -267,6 +272,11 @@ func (s *Server) api(fn apiFunc) http.Handler {
 			if s.failStatus == http.StatusTooManyRequests {
 				w.Header().Set("Retry-After", "0")
 			}
+			if s.failReason != "" {
+				writeJSON(w, s.failStatus, map[string]any{"error": map[string]any{"code": s.failStatus, "message": "fake failure",
+					"errors": []map[string]string{{"reason": s.failReason, "message": "fake failure"}}}})
+				return
+			}
 			apiError(w, s.failStatus, "fake failure")
 			return
 		}
@@ -354,6 +364,7 @@ func (s *Server) listEvents(w http.ResponseWriter, r *http.Request, a *account) 
 		}
 		since = seq
 	}
+	propKey, propValue, hasProp := strings.Cut(q.Get("privateExtendedProperty"), "=")
 	var timeMin, timeMax time.Time
 	if since < 0 {
 		timeMin, _ = time.Parse(time.RFC3339, q.Get("timeMin"))
@@ -362,6 +373,9 @@ func (s *Server) listEvents(w http.ResponseWriter, r *http.Request, a *account) 
 
 	var items []*storedEvent
 	for _, e := range c.events {
+		if hasProp && (e.ExtendedProperties == nil || e.ExtendedProperties.Private[propKey] != propValue) {
+			continue
+		}
 		switch {
 		case since >= 0:
 			if e.seq <= since {
@@ -433,6 +447,11 @@ func (s *Server) insertEvent(w http.ResponseWriter, r *http.Request, a *account)
 	e := &storedEvent{Event: ev}
 	s.touchLocked(e)
 	c.events[ev.ID] = e
+	if s.loseInserts > 0 {
+		s.loseInserts--
+		apiError(w, http.StatusServiceUnavailable, "fake lost answer")
+		return
+	}
 	writeJSON(w, http.StatusOK, e.Event)
 }
 
@@ -460,7 +479,30 @@ func (s *Server) getEvent(w http.ResponseWriter, r *http.Request, a *account) {
 	writeJSON(w, http.StatusOK, e.Event)
 }
 
-// patchLocked merges the top-level fields of patch into the event.
+// mergeFields sets the fields of the patch object on the stored object, as
+// Google does for a nested object in a patch.
+func mergeFields(stored, patch json.RawMessage) (json.RawMessage, error) {
+	var s, p map[string]json.RawMessage
+	if err := json.Unmarshal(patch, &p); err != nil || p == nil {
+		return patch, err
+	}
+	if len(stored) == 0 {
+		return patch, nil
+	}
+	if err := json.Unmarshal(stored, &s); err != nil {
+		return nil, err
+	}
+	if s == nil {
+		return patch, nil
+	}
+	for k, v := range p {
+		s[k] = v
+	}
+	return json.Marshal(s)
+}
+
+// patchLocked merges the top-level fields of patch into the event. It merges
+// the fields of reminders one at a time.
 func (s *Server) patchLocked(e *storedEvent, patch map[string]json.RawMessage) error {
 	raw, err := json.Marshal(e.Event)
 	if err != nil {
@@ -474,6 +516,11 @@ func (s *Server) patchLocked(e *storedEvent, patch map[string]json.RawMessage) e
 		switch k {
 		case "id", "etag", "updated", "status":
 			continue
+		case "reminders":
+			v, err = mergeFields(merged[k], v)
+			if err != nil {
+				return err
+			}
 		}
 		merged[k] = v
 	}
@@ -496,6 +543,10 @@ func (s *Server) patchEvent(w http.ResponseWriter, r *http.Request, a *account) 
 		apiError(w, status, "Not Found")
 		return
 	}
+	if !matches(r, e) {
+		apiError(w, http.StatusPreconditionFailed, "Precondition Failed")
+		return
+	}
 	var patch map[string]json.RawMessage
 	if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
 		apiError(w, http.StatusBadRequest, "invalid patch: "+err.Error())
@@ -505,13 +556,28 @@ func (s *Server) patchEvent(w http.ResponseWriter, r *http.Request, a *account) 
 		apiError(w, http.StatusBadRequest, "invalid patch: "+err.Error())
 		return
 	}
+	if s.losePatches > 0 {
+		s.losePatches--
+		apiError(w, http.StatusServiceUnavailable, "fake lost answer")
+		return
+	}
 	writeJSON(w, http.StatusOK, e.Event)
+}
+
+// matches checks the If-Match header against the etag of the event.
+func matches(r *http.Request, e *storedEvent) bool {
+	etag := r.Header.Get("If-Match")
+	return etag == "" || etag == "*" || etag == e.Etag
 }
 
 func (s *Server) deleteEvent(w http.ResponseWriter, r *http.Request, a *account) {
 	e, status := s.findLocked(a, r.PathValue("cid"), r.PathValue("eid"))
 	if status != http.StatusOK {
 		apiError(w, status, "Resource has been deleted")
+		return
+	}
+	if !matches(r, e) {
+		apiError(w, http.StatusPreconditionFailed, "Precondition Failed")
 		return
 	}
 	e.Status = "cancelled"
@@ -618,7 +684,8 @@ func (s *Server) fakeExpireTokens(w http.ResponseWriter, _ *http.Request) {
 }
 
 // fakeFail makes the next n API calls fail with 429, or with the status in
-// the query parameter "status".
+// the query parameter "status". The query parameter "reason" adds
+// error.errors[0].reason to the answer, as the Calendar API does.
 func (s *Server) fakeFail(w http.ResponseWriter, r *http.Request) {
 	n, err := strconv.Atoi(r.PathValue("n"))
 	if err != nil || n < 0 {
@@ -634,6 +701,34 @@ func (s *Server) fakeFail(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.failLeft, s.failStatus = n, status
+	s.failLeft, s.failStatus, s.failReason = n, status, r.URL.Query().Get("reason")
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// fakeLosePatch makes the next n event patches change the event and answer
+// 503.
+func (s *Server) fakeLosePatch(w http.ResponseWriter, r *http.Request) {
+	n, err := strconv.Atoi(r.PathValue("n"))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.losePatches = n
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// fakeLoseInsert makes the next n event inserts store the event and answer
+// 503, as when the answer is lost on the way back.
+func (s *Server) fakeLoseInsert(w http.ResponseWriter, r *http.Request) {
+	n, err := strconv.Atoi(r.PathValue("n"))
+	if err != nil || n < 0 {
+		http.Error(w, "n must be a number", http.StatusBadRequest)
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loseInserts = n
 	w.WriteHeader(http.StatusNoContent)
 }

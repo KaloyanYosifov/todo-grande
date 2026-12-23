@@ -84,6 +84,14 @@ services:
     ports:
       - "127.0.0.1:17099:8099"
 
+  # A CalDAV server that stands in for iCloud. It accepts each email and each
+  # app-specific password, and each email has its own calendars.
+  fakeicloud:
+    image: ghcr.io/kozea/radicale:3.9.3
+    command: ["--server-hosts", "0.0.0.0:5232", "--auth-type", "none", "--storage-filesystem-folder", "/tmp/collections"]
+    ports:
+      - "127.0.0.1:17232:5232"
+
   powersync:
     build:
       context: ../..

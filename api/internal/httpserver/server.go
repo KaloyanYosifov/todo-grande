@@ -17,10 +17,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/KaloyanYosifov/todo-grande/api/internal/accounts"
+	"github.com/KaloyanYosifov/todo-grande/api/internal/apple"
 	"github.com/KaloyanYosifov/todo-grande/api/internal/calendar"
 	"github.com/KaloyanYosifov/todo-grande/api/internal/config"
 	"github.com/KaloyanYosifov/todo-grande/api/internal/google"
 	"github.com/KaloyanYosifov/todo-grande/api/internal/lists"
+	"github.com/KaloyanYosifov/todo-grande/api/internal/repeats"
 	"github.com/KaloyanYosifov/todo-grande/api/internal/schema"
 	"github.com/KaloyanYosifov/todo-grande/api/internal/upload"
 )
@@ -37,10 +39,11 @@ const (
 	uploadTimeout      = 2 * time.Minute
 )
 
-// New returns an http.Server with the routes and the middleware. The poller
-// serves /api/google/sync-now. It can be nil in tests.
+// New returns an http.Server with the routes and the middleware. The pollers
+// serve the sync-now routes. They can be nil in tests.
 // The caller calls ListenAndServe and Shutdown.
-func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, poller *calendar.Poller) (*http.Server, error) {
+func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, poller *calendar.Poller,
+	applePoller *calendar.ApplePoller) (*http.Server, error) {
 	verifier, err := authverify.New(authverify.Config{Issuer: cfg.AuthIssuer, JWKSURL: cfg.AuthJWKSURL, Audience: "tg-api"})
 	if err != nil {
 		return nil, err
@@ -70,6 +73,11 @@ func New(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool, poller *ca
 		googleService.SyncNow = poller.PollUser
 	}
 	googleService.Register(mux, requireUser)
+	appleService := &apple.Service{Pool: pool, Accounts: AppleAccounts(cfg, pool), Logger: logger, ClientIP: clientIP}
+	if applePoller != nil {
+		appleService.SyncNow = applePoller.PollUser
+	}
+	appleService.Register(mux, requireUser)
 	calendar.RegisterRetry(mux, requireUser, pool, logger)
 	upload.RegisterConflictRoutes(mux, requireUser, pool, logger)
 	mux.Handle("POST "+uploadPath, requireUser(countRejects(
@@ -130,6 +138,12 @@ func Pusher(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool) *calend
 	}
 }
 
+// RepeatMaker returns the worker that makes the tasks of repeats, with the api
+// counters.
+func RepeatMaker(logger *slog.Logger, pool *pgxpool.Pool) *repeats.Maker {
+	return &repeats.Maker{Pool: pool, Logger: logger, Runs: RepeatRuns, Failures: RepeatFailures}
+}
+
 // Poller returns the Google poller with the api counters.
 func Poller(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool) *calendar.Poller {
 	return &calendar.Poller{
@@ -138,6 +152,32 @@ func Poller(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool) *calend
 		APIBase:  cfg.GoogleAPIBase,
 		Logger:   logger,
 		Failures: GoogleSyncFailures,
+	}
+}
+
+// AppleAccounts returns the store of the sealed Apple passwords.
+func AppleAccounts(cfg *config.Config, pool *pgxpool.Pool) *apple.Accounts {
+	return &apple.Accounts{Pool: pool, Key: cfg.SecretboxKey, BaseURL: cfg.AppleCalDAVURL}
+}
+
+// ApplePusher returns the Apple outbox pusher with the api counters.
+func ApplePusher(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool) *calendar.ApplePusher {
+	return &calendar.ApplePusher{
+		Pool:     pool,
+		Accounts: AppleAccounts(cfg, pool),
+		Logger:   logger,
+		Pushes:   ApplePushes,
+		Failures: AppleSyncFailures,
+	}
+}
+
+// ApplePoller returns the Apple poller with the api counters.
+func ApplePoller(cfg *config.Config, logger *slog.Logger, pool *pgxpool.Pool) *calendar.ApplePoller {
+	return &calendar.ApplePoller{
+		Pool:     pool,
+		Accounts: AppleAccounts(cfg, pool),
+		Logger:   logger,
+		Failures: AppleSyncFailures,
 	}
 }
 

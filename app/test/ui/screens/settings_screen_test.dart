@@ -5,7 +5,6 @@ import 'package:todo_grande/data/sync/sync_state.dart';
 import 'package:todo_grande/ui/kit/props.dart';
 import 'package:todo_grande/ui/screens/settings_screen.dart';
 
-import '../../data/auth/fakes.dart';
 import '../harness.dart';
 
 void main() {
@@ -93,20 +92,20 @@ void main() {
     expect(find.text('Google access was not given.'), findsOneWidget);
   });
 
-  test(
-    'the time zone defaults to the device zone on the first start',
-    () async {
-      final h = await Harness.create();
-      final store = MemoryStore();
-      await applyDeviceTimeZone(h.settings, () async => 'Europe/Sofia', store);
-      expect(h.settings.zones, ['Europe/Sofia']);
-      h.settings.settingsRow = h.settings.settingsRow!.copyWith(
-        timeZone: 'America/New_York',
-      );
-      await applyDeviceTimeZone(h.settings, () async => 'Europe/Sofia', store);
-      expect(h.settings.zones, ['Europe/Sofia']);
-    },
-  );
+  test('each app open sets the device zone', () async {
+    final h = await Harness.create();
+    await applyDeviceTimeZone(h.settings, () async => 'Europe/Sofia');
+    expect(h.settings.zones, ['Europe/Sofia']);
+    await applyDeviceTimeZone(h.settings, () async => 'Europe/Sofia');
+    expect(h.settings.zones, ['Europe/Sofia']);
+    await applyDeviceTimeZone(h.settings, () async => 'America/New_York');
+    expect(h.settings.zones, ['Europe/Sofia', 'America/New_York']);
+    await applyDeviceTimeZone(h.settings, () async => '');
+    expect(h.settings.zones, ['Europe/Sofia', 'America/New_York']);
+    h.settings.settingsRow = null;
+    await applyDeviceTimeZone(h.settings, () async => 'Europe/Sofia');
+    expect(h.settings.zones, ['Europe/Sofia', 'America/New_York']);
+  });
 
   testWidgets('shared lists show their members, and Invite opens Lists', (
     tester,

@@ -20,6 +20,7 @@ const powersyncUrl = String.fromEnvironment(
 /// its refresh token from `e2e/scripts/token.mjs`.
 const refreshToken = String.fromEnvironment('E2E_REFRESH_TOKEN');
 const email = String.fromEnvironment('E2E_EMAIL');
+const userId = String.fromEnvironment('E2E_USER_ID');
 
 /// A store in memory. A new debug build of the macOS app has a new
 /// signature, and the keychain then asks for a password that nobody types.

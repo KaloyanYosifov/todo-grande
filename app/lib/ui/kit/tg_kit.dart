@@ -40,6 +40,8 @@ abstract class TgKit {
 
   Widget sheet(BuildContext context, TgSheetProps p);
 
+  Widget question(BuildContext context, TgQuestionProps p);
+
   Widget summaryBoard(BuildContext context, TgSummaryBoardProps p);
 
   Widget syncLabel(BuildContext context, TgSyncLabelProps p);
@@ -67,4 +69,6 @@ abstract class TgKit {
   Widget calendarToggle(BuildContext context, TgCalendarToggleProps p);
 
   Widget menuButton(BuildContext context, TgMenuButtonProps p);
+
+  Widget weekdays(BuildContext context, TgWeekdaysProps p);
 }

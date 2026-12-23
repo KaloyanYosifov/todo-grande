@@ -26,7 +26,7 @@ class CalendarCallbacks {
   final void Function(CalendarItem task, DateTime newStart) onMove;
   final DateTime now;
 
-  /// A task that Google moved in the last 24 hours has a dashed border.
+  /// A task that a calendar moved in the last 24 hours has a dashed border.
   bool dashed(CalendarItem i) {
     final moved = i.movedAt;
     return i.kind == CalendarItemKind.task &&
@@ -183,7 +183,7 @@ class _TimeGridState extends State<TimeGrid> {
             ? null
             : '${hhmm(item.start)} to ${hhmm(item.end)}',
         detail: widget.callbacks.dashed(item)
-            ? 'moved in Google'
+            ? 'moved in ${item.movedIn}'
             : item.calendarName,
         colorKey: item.colorKey,
         dashed: widget.callbacks.dashed(item),

@@ -2,7 +2,7 @@ name: todo_grande
 description: "Todo Grande: offline-first tasks, notes and calendar."
 publish_to: 'none'
 
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.13.7

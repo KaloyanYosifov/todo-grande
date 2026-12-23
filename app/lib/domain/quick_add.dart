@@ -1,3 +1,5 @@
+import 'repeat.dart';
+
 /// A list that quick add can name with `#name`.
 class ListRef {
   const ListRef({required this.id, required this.name, this.isInbox = false});
@@ -16,6 +18,8 @@ class QuickAdd {
     this.time,
     this.durationMin,
     this.reminderMin,
+    this.repeat,
+    this.repeatReminderMin,
   });
 
   final String title;
@@ -24,6 +28,10 @@ class QuickAdd {
   final String? time;
   final int? durationMin;
   final int? reminderMin;
+  final RepeatRule? repeat;
+
+  /// The reminder of the later tasks of [repeat].
+  final int? repeatReminderMin;
 }
 
 const _weekdays = {
@@ -34,6 +42,75 @@ const _weekdays = {
   'fri': 5,
   'sat': 6,
   'sun': 7,
+  'monday': 1,
+  'tuesday': 2,
+  'wednesday': 3,
+  'thursday': 4,
+  'friday': 5,
+  'saturday': 6,
+  'sunday': 7,
+};
+
+const _months = {
+  'jan': 1,
+  'feb': 2,
+  'mar': 3,
+  'apr': 4,
+  'may': 5,
+  'jun': 6,
+  'jul': 7,
+  'aug': 8,
+  'sep': 9,
+  'oct': 10,
+  'nov': 11,
+  'dec': 12,
+  'january': 1,
+  'february': 2,
+  'march': 3,
+  'april': 4,
+  'june': 6,
+  'july': 7,
+  'august': 8,
+  'september': 9,
+  'october': 10,
+  'november': 11,
+  'december': 12,
+};
+
+const _numbers = {
+  'a': 1,
+  'an': 1,
+  'one': 1,
+  'two': 2,
+  'three': 3,
+  'four': 4,
+  'five': 5,
+  'six': 6,
+  'seven': 7,
+  'eight': 8,
+  'nine': 9,
+  'ten': 10,
+};
+
+const _units = {
+  'm': 'minute',
+  'min': 'minute',
+  'mins': 'minute',
+  'minute': 'minute',
+  'minutes': 'minute',
+  'h': 'hour',
+  'hr': 'hour',
+  'hrs': 'hour',
+  'hour': 'hour',
+  'hours': 'hour',
+  'day': 'day',
+  'days': 'day',
+  'week': 'week',
+  'weeks': 'week',
+  'month': 'month',
+  'months': 'month',
+  'year': 'year',
+  'years': 'year',
 };
 
 /// [n] with a leading zero, for example `07`.
@@ -59,21 +136,360 @@ int daysBetween(DateTime from, DateTime to) => DateTime.utc(
 final _time = RegExp(r'^([01]?\d|2[0-3]):([0-5]\d)$');
 final _iso = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
 final _dayMonth = RegExp(r'^(\d{1,2})\.(\d{1,2})\.?$');
-final _minutes = RegExp(r'^(\d+)(m|h)$');
+final _minutes = RegExp(r'^(\d{1,5})(m|h)$');
+
+/// The minutes of a word such as "15m" or "1h", or null outside
+/// [min] to [max]. The limits are those of the task schema.
+int? _minutesOf(String word, int min, int max) {
+  final m = _minutes.firstMatch(word);
+  if (m == null) return null;
+  final minutes = int.parse(m[1]!) * (m[2] == 'h' ? 60 : 1);
+  return minutes < min || minutes > max ? null : minutes;
+}
 
 DateTime? _validDate(int y, int m, int d) {
   final date = DateTime(y, m, d);
   return date.month == m && date.day == d ? date : null;
 }
 
+final _number = RegExp(r'^\d{1,4}$');
+final _numberUnit = RegExp(r'^(\d{1,4})([a-z]+)$');
+final _ordinal = RegExp(r'^(\d{1,2})(st|nd|rd|th)?$');
+
+/// The day [n] months after [d]. A day that the target month does not have
+/// becomes its last day.
+DateTime _addMonths(DateTime d, int n) {
+  final first = DateTime(d.year, d.month + n);
+  final last = DateTime(first.year, first.month + 1, 0).day;
+  return DateTime(first.year, first.month, d.day > last ? last : d.day);
+}
+
+int? _count(String word) {
+  if (_number.hasMatch(word)) {
+    final n = int.parse(word);
+    return n > 0 ? n : null;
+  }
+  return _numbers[word];
+}
+
+/// The date, the time or null, and the number of words of a date phrase.
+typedef _DatePhrase = ({DateTime date, String? time, int length});
+
+/// The date phrase that starts at word [i] of [words], or null.
+_DatePhrase? _datePhrase(List<String> words, int i, DateTime now) {
+  final today = DateTime(now.year, now.month, now.day);
+  String? at(int j) => j < words.length ? words[j].toLowerCase() : null;
+  final first = at(i)!;
+
+  if (first == 'in') return _inPhrase(words, i, now);
+  if (first == 'today') return (date: today, time: null, length: 1);
+  if (first == 'tomorrow') {
+    return (date: addDays(today, 1), time: null, length: 1);
+  }
+  if (first == 'next') {
+    final next = at(i + 1);
+    if (next == 'week') return (date: addDays(today, 7), time: null, length: 2);
+    if (next == 'month') {
+      return (date: _addMonths(today, 1), time: null, length: 2);
+    }
+    final weekday = _weekdays[next];
+    if (weekday == null) return null;
+    final days = (weekday - today.weekday) % 7;
+    return (date: addDays(today, days == 0 ? 7 : days), time: null, length: 2);
+  }
+
+  final on = first == 'on';
+  final start = on ? i + 1 : i;
+  final word = at(start);
+  if (word == null) return null;
+  final weekday = _weekdays[word];
+  if (weekday != null) {
+    final date = addDays(today, (weekday - today.weekday) % 7);
+    return (date: date, time: null, length: start - i + 1);
+  }
+  final iso = _iso.firstMatch(word);
+  if (iso != null) {
+    final date = _validDate(
+      int.parse(iso[1]!),
+      int.parse(iso[2]!),
+      int.parse(iso[3]!),
+    );
+    if (date == null) return null;
+    return (date: date, time: null, length: start - i + 1);
+  }
+  final dm = _dayMonth.firstMatch(word);
+  if (dm != null) {
+    final date = _nextDate(today, int.parse(dm[2]!), int.parse(dm[1]!));
+    if (date == null) return null;
+    return (date: date, time: null, length: start - i + 1);
+  }
+  return _dayOfMonth(words, i, start, on, today);
+}
+
+/// "in" with a number and a unit, for example "in 5 minutes" or "in 2 weeks".
+_DatePhrase? _inPhrase(List<String> words, int i, DateTime now) {
+  String? at(int j) => j < words.length ? words[j].toLowerCase() : null;
+  int? count;
+  String? unit;
+  var length = 0;
+  final joined = _numberUnit.firstMatch(at(i + 1) ?? '');
+  if (at(i + 1) == 'half' && at(i + 2) == 'an' && at(i + 3) == 'hour') {
+    count = 30;
+    unit = 'minute';
+    length = 4;
+  } else if (joined != null) {
+    count = _count(joined[1]!);
+    unit = _units[joined[2]!];
+    length = 2;
+  } else if (at(i + 1) != null && at(i + 2) != null) {
+    count = _count(at(i + 1)!);
+    unit = _units[at(i + 2)!];
+    length = 3;
+  }
+  if (count == null || unit == null) return null;
+
+  final today = DateTime(now.year, now.month, now.day);
+  switch (unit) {
+    case 'minute':
+    case 'hour':
+      // Real elapsed time, rounded to the nearest minute.
+      final t = now.add(
+        Duration(minutes: unit == 'hour' ? count * 60 : count, seconds: 30),
+      );
+      final start = DateTime(t.year, t.month, t.day, t.hour, t.minute);
+      return (date: start, time: hhmm(start), length: length);
+    case 'day':
+      return (date: addDays(today, count), time: null, length: length);
+    case 'week':
+      return (date: addDays(today, count * 7), time: null, length: length);
+    case 'month':
+      return (date: _addMonths(today, count), time: null, length: length);
+    default:
+      final date = _addMonths(today, count * 12);
+      // A task date has a year with four digits.
+      return date.year > 9999 ? null : (date: date, time: null, length: length);
+  }
+}
+
+/// Day [day] of month [month] on or after [today], or null if it does not
+/// exist.
+DateTime? _nextDate(DateTime today, int month, int day) {
+  final date = _validDate(today.year, month, day);
+  if (date == null || !date.isBefore(today)) return date;
+  return _validDate(today.year + 1, month, day);
+}
+
+/// "on the 5th of may", "5th may" or "on 11 dec". It needs "on" or an
+/// ordinal ending, so that "buy 5 may flowers" stays a title.
+_DatePhrase? _dayOfMonth(
+  List<String> words,
+  int i,
+  int start,
+  bool on,
+  DateTime today,
+) {
+  String? at(int j) => j < words.length ? words[j].toLowerCase() : null;
+  var j = start;
+  if (at(j) == 'the') j++;
+  final ordinal = _ordinal.firstMatch(at(j) ?? '');
+  if (ordinal == null || (!on && ordinal[2] == null)) return null;
+  j++;
+  if (at(j) == 'of') j++;
+  final month = _months[at(j)];
+  if (month == null) return null;
+  final date = _nextDate(today, month, int.parse(ordinal[1]!));
+  if (date == null) return null;
+  return (date: date, time: null, length: j - i + 1);
+}
+
+const _repeatUnits = {
+  'day': RepeatUnit.day,
+  'days': RepeatUnit.day,
+  'week': RepeatUnit.week,
+  'weeks': RepeatUnit.week,
+  'month': RepeatUnit.month,
+  'months': RepeatUnit.month,
+  'year': RepeatUnit.year,
+  'years': RepeatUnit.year,
+};
+
+/// A repeat phrase. [yearDate] is the next named day of a year rule.
+typedef _RepeatPhrase = ({
+  RepeatMode mode,
+  RepeatUnit unit,
+  int every,
+  Set<int> weekdays,
+  int? monthDay,
+  DateTime? yearDate,
+  int length,
+});
+
+/// Weekdays from word [j] on, with "and" or a comma between them, and the
+/// index of the first word after them.
+({Set<int> days, int end})? _weekdayList(List<String> words, int j) {
+  String? at(int k) => k < words.length ? words[k].toLowerCase() : null;
+  int? weekday(String? word) => word == null
+      ? null
+      : _weekdays[word.endsWith(',')
+            ? word.substring(0, word.length - 1)
+            : word];
+  final days = <int>{};
+  while (weekday(at(j)) != null) {
+    days.add(weekday(at(j))!);
+    final comma = at(j)!.endsWith(',');
+    j++;
+    if (!comma && at(j) == 'and' && weekday(at(j + 1)) != null) {
+      j++;
+    } else if (!comma) {
+      break;
+    }
+  }
+  return days.isEmpty ? null : (days: days, end: j);
+}
+
+/// The repeat phrase that starts at word [i] of [words], or null. A day of
+/// a year rule is the next one from [shown] on.
+_RepeatPhrase? _repeatPhrase(List<String> words, int i, DateTime shown) {
+  String? at(int j) => j < words.length ? words[j].toLowerCase() : null;
+  if (at(i) != 'every' || at(i + 1) == null) return null;
+  _RepeatPhrase weekly(Set<int> days, int end) => (
+    mode: RepeatMode.fixed,
+    unit: RepeatUnit.week,
+    every: 1,
+    weekdays: days,
+    monthDay: null,
+    yearDate: null,
+    length: end - i,
+  );
+
+  var j = i + 1;
+  if (at(j) == 'weekday') return weekly({1, 2, 3, 4, 5}, j + 1);
+  final named = _weekdayList(words, j);
+  if (named != null) return weekly(named.days, named.end);
+
+  final count = _count(at(j)!);
+  if (count != null) {
+    if (count > 365) return null;
+    j++;
+  }
+  final unit = _repeatUnits[at(j)];
+  if (unit == null) return null;
+  j++;
+  if (at(j) == 'after' && at(j + 1) == 'done') {
+    return (
+      mode: RepeatMode.afterDone,
+      unit: unit,
+      every: count ?? 1,
+      weekdays: const {},
+      monthDay: null,
+      yearDate: null,
+      length: j + 2 - i,
+    );
+  }
+
+  var weekdays = <int>{};
+  int? monthDay;
+  DateTime? yearDate;
+  switch (unit) {
+    case RepeatUnit.week:
+      final days = _weekdayList(words, at(j) == 'on' ? j + 1 : j);
+      if (days != null) {
+        weekdays = days.days;
+        j = days.end;
+      }
+    case RepeatUnit.month:
+      if (at(j) == 'on') {
+        final k = at(j + 1) == 'the' ? j + 2 : j + 1;
+        final ordinal = _ordinal.firstMatch(at(k) ?? '');
+        final day = ordinal == null ? 0 : int.parse(ordinal[1]!);
+        if (day >= 1 && day <= 31) {
+          monthDay = day;
+          j = k + 1;
+        }
+      }
+    case RepeatUnit.year:
+      final on = at(j) == 'on';
+      final phrase = _dayOfMonth(words, j, on ? j + 1 : j, on, shown);
+      if (phrase != null) {
+        yearDate = phrase.date;
+        monthDay = phrase.date.day;
+        j += phrase.length;
+      }
+    case RepeatUnit.day:
+      break;
+  }
+  return (
+    mode: RepeatMode.fixed,
+    unit: unit,
+    every: count ?? 1,
+    weekdays: weekdays,
+    monthDay: monthDay,
+    yearDate: yearDate,
+    length: j - i,
+  );
+}
+
+/// The first day of the rule of [p] from [shown] on.
+DateTime _firstRepeatDate(_RepeatPhrase p, DateTime shown) {
+  if (p.weekdays.isNotEmpty) {
+    var d = shown;
+    while (!p.weekdays.contains(d.weekday)) {
+      d = addDays(d, 1);
+    }
+    return d;
+  }
+  if (p.yearDate != null) return p.yearDate!;
+  final monthDay = p.monthDay;
+  if (monthDay != null) {
+    DateTime inMonth(int n) {
+      final last = DateTime(shown.year, shown.month + n + 1, 0).day;
+      return DateTime(
+        shown.year,
+        shown.month + n,
+        monthDay > last ? last : monthDay,
+      );
+    }
+
+    final date = inMonth(0);
+    return date.isBefore(shown) ? inMonth(1) : date;
+  }
+  return shown;
+}
+
+/// The default reminder of a task at [date] and [time]: null with no time,
+/// 15 minutes if the start is 15 minutes or more after [now], else 0.
+int? defaultReminderMin(String? date, String? time, DateTime now) {
+  if (date == null || time == null) return null;
+  final d = DateTime.parse(date);
+  final start = DateTime(
+    d.year,
+    d.month,
+    d.day,
+    int.parse(time.substring(0, 2)),
+    int.parse(time.substring(3, 5)),
+  );
+  return start.difference(now) >= const Duration(minutes: 15) ? 15 : 0;
+}
+
+/// The reminder text of a task, for example "reminder 15 min before".
+String describeReminder(int minutes) =>
+    minutes == 0 ? 'reminder at the time' : 'reminder $minutes min before';
+
 /// Reads a date, a time, a duration, a reminder and a list from [text]. The
 /// rest is the title. A list tag with no matching list stays in the title.
 /// [defaultListId] is the list for a text with no list tag. Null is Inbox.
+/// A time with no date goes to [day], null for today, and a past time today
+/// goes to tomorrow. If [readDates] is false, the date and time words stay in
+/// the title. With no "remind" phrase, the reminder is [defaultReminderMin].
+/// A task with no time has no reminder. An "every" phrase gives a repeat, and
+/// with no date phrase its first date is the first day of the rule from [day].
 QuickAdd parseQuickAdd(
   String text,
   DateTime now,
   List<ListRef> lists, {
   String? defaultListId,
+  DateTime? day,
+  bool readDates = true,
 }) {
   final today = DateTime(now.year, now.month, now.day);
   final words = text
@@ -87,18 +503,29 @@ QuickAdd parseQuickAdd(
   int? duration;
   int? reminder;
   String? listId;
+  _RepeatPhrase? repeatPhrase;
+  final shown = day == null ? today : DateTime(day.year, day.month, day.day);
 
   for (var i = 0; i < words.length; i++) {
     final word = words[i];
     final lower = word.toLowerCase();
 
+    // Before the date phrase, because "every monday" has a date word.
+    if (readDates && repeatPhrase == null) {
+      repeatPhrase = _repeatPhrase(words, i, shown);
+      if (repeatPhrase != null) {
+        i += repeatPhrase.length - 1;
+        continue;
+      }
+    }
+
     // "remind 15m before"
     if (lower == 'remind' &&
         i + 2 < words.length &&
         words[i + 2].toLowerCase() == 'before') {
-      final m = _minutes.firstMatch(words[i + 1].toLowerCase());
-      if (m != null) {
-        reminder = int.parse(m[1]!) * (m[2] == 'h' ? 60 : 1);
+      final minutes = _minutesOf(words[i + 1].toLowerCase(), 0, 40320);
+      if (minutes != null) {
+        reminder = minutes;
         i += 2;
         continue;
       }
@@ -113,63 +540,93 @@ QuickAdd parseQuickAdd(
         continue;
       }
     }
-    if (date == null) {
-      if (lower == 'today') {
-        date = today;
-        continue;
+    final phrase = _datePhrase(words, i, now);
+    if (phrase != null) {
+      // A phrase with a time needs a text with no time yet. A phrase that
+      // the parser cannot use stays in the title, so "in 5m" is no duration.
+      final used = date == null && (phrase.time == null || time == null);
+      if (used) {
+        date = phrase.date;
+        time = phrase.time ?? time;
       }
-      if (lower == 'tomorrow') {
-        date = addDays(today, 1);
-        continue;
+      if (!used || !readDates) {
+        title.addAll(words.sublist(i, i + phrase.length));
       }
-      final weekday = _weekdays[lower];
-      if (weekday != null) {
-        date = addDays(today, (weekday - today.weekday) % 7);
-        continue;
-      }
-      final iso = _iso.firstMatch(word);
-      if (iso != null) {
-        date = _validDate(
-          int.parse(iso[1]!),
-          int.parse(iso[2]!),
-          int.parse(iso[3]!),
-        );
-        if (date != null) continue;
-      }
-      final dm = _dayMonth.firstMatch(word);
-      if (dm != null) {
-        var d = _validDate(today.year, int.parse(dm[2]!), int.parse(dm[1]!));
-        if (d != null && d.isBefore(today)) {
-          d = _validDate(today.year + 1, d.month, d.day);
-        }
-        if (d != null) {
-          date = d;
-          continue;
-        }
-      }
+      i += phrase.length - 1;
+      continue;
+    }
+    // "at" leaves the title only with a time that the parser reads.
+    if (lower == 'at' &&
+        time == null &&
+        i + 1 < words.length &&
+        _time.hasMatch(words[i + 1])) {
+      final t = _time.firstMatch(words[i + 1])!;
+      time = '${twoDigits(int.parse(t[1]!))}:${t[2]}';
+      if (!readDates) title.addAll(words.sublist(i, i + 2));
+      i++;
+      continue;
     }
     final t = _time.firstMatch(word);
     if (time == null && t != null) {
       time = '${twoDigits(int.parse(t[1]!))}:${t[2]}';
+      if (!readDates) title.add(word);
       continue;
     }
-    final m = _minutes.firstMatch(lower);
-    if (duration == null && m != null) {
-      duration = int.parse(m[1]!) * (m[2] == 'h' ? 60 : 1);
+    final minutes = _minutesOf(lower, 1, 1440);
+    if (duration == null && minutes != null) {
+      duration = minutes;
       continue;
     }
     title.add(word);
   }
 
-  // A time with no date is for today.
-  if (time != null && date == null) date = today;
+  if (!readDates) {
+    date = null;
+    time = null;
+  }
+  RepeatRule? repeat;
+  final p = repeatPhrase;
+  if (p != null) {
+    final named = p.weekdays.isNotEmpty || p.monthDay != null;
+    final fixed = p.mode == RepeatMode.fixed;
+    // A fixed rule with no named day takes the day of the first date.
+    RepeatRule rule(DateTime first) => RepeatRule(
+      mode: p.mode,
+      unit: p.unit,
+      every: p.every,
+      weekdays: fixed && p.unit == RepeatUnit.week && p.weekdays.isEmpty
+          ? {first.weekday}
+          : p.weekdays,
+      monthDay:
+          p.monthDay ??
+          (fixed && (p.unit == RepeatUnit.month || p.unit == RepeatUnit.year)
+              ? first.day
+              : null),
+    );
+    if (date == null) {
+      date = _firstRepeatDate(p, shown);
+      if (date == today && time != null && time.compareTo(hhmm(now)) < 0) {
+        date = named ? rule(date).datesAfter(date).first : addDays(today, 1);
+      }
+    }
+    repeat = rule(date);
+  }
+  if (time != null && date == null) {
+    final past = shown == today && time.compareTo(hhmm(now)) < 0;
+    date = past ? addDays(today, 1) : shown;
+  }
+  final dateText = date == null ? null : formatDate(date);
   final inbox = lists.where((l) => l.isInbox);
   return QuickAdd(
     title: title.join(' '),
     listId: listId ?? defaultListId ?? (inbox.isEmpty ? null : inbox.first.id),
-    date: date == null ? null : formatDate(date),
+    date: dateText,
     time: time,
     durationMin: duration,
-    reminderMin: reminder,
+    reminderMin: time == null
+        ? null
+        : reminder ?? defaultReminderMin(dateText, time, now),
+    repeat: repeat,
+    repeatReminderMin: repeat == null || time == null ? null : reminder ?? 15,
   );
 }

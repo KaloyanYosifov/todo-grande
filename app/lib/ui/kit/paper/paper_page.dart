@@ -43,14 +43,29 @@ Widget paperPage(BuildContext context, TgPageProps p) {
                               Flexible(
                                 child: Semantics(
                                   header: true,
-                                  child: Text(
-                                    p.title,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: KTextSize.xl,
-                                      fontWeight: KWeight.medium,
-                                      color: c.text,
-                                    ),
+                                  // It has the size of its widest child and
+                                  // shows only the first one.
+                                  child: IndexedStack(
+                                    alignment: AlignmentDirectional.centerStart,
+                                    children: [
+                                      for (final t in [
+                                        p.title,
+                                        ...p.titleOptions,
+                                      ])
+                                        Text(
+                                          t,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: KTextSize.xl,
+                                            fontWeight: KWeight.medium,
+                                            color: c.text,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                        ),
+                                    ],
                                   ),
                                 ),
                               ),

@@ -3,14 +3,30 @@
 import 'package:drift/drift.dart';
 import 'package:powersync/powersync.dart' as ps;
 
-const int kSchemaVersion = 1;
-const int kMinSupportedSchemaVersion = 1;
+const int kSchemaVersion = 2;
+const int kMinSupportedSchemaVersion = 2;
 
 /// The PowerSync schema of the synced tables. PowerSync adds the `id` column.
 const ps.Schema powerSyncSchema = ps.Schema([
+  ps.Table('apple_status', [
+    ps.Column.text('user_id'),
+    ps.Column.text('status'),
+    ps.Column.text('last_synced_at'),
+    ps.Column.text('error'),
+  ]),
+  ps.Table('apple_task_events', [
+    ps.Column.text('task_id'),
+    ps.Column.text('user_id'),
+    ps.Column.text('href'),
+    ps.Column.text('etag'),
+    ps.Column.text('status'),
+    ps.Column.text('error'),
+    ps.Column.text('updated_at'),
+  ]),
   ps.Table('calendars', [
     ps.Column.text('user_id'),
     ps.Column.text('google_calendar_id'),
+    ps.Column.text('provider'),
     ps.Column.text('name'),
     ps.Column.text('color'),
     ps.Column.integer('shown'),
@@ -81,6 +97,30 @@ const ps.Schema powerSyncSchema = ps.Schema([
     ps.Column.text('user_id'),
     ps.Column.text('display_name'),
   ]),
+  ps.Table('repeats', [
+    ps.Column.text('list_id'),
+    ps.Column.text('mode'),
+    ps.Column.text('unit'),
+    ps.Column.integer('every'),
+    ps.Column.integer('weekdays'),
+    ps.Column.integer('month_day'),
+    ps.Column.text('start_date'),
+    ps.Column.text('end_date'),
+    ps.Column.text('title'),
+    ps.Column.text('body_md'),
+    ps.Column.text('time'),
+    ps.Column.integer('duration_min'),
+    ps.Column.integer('reminder_min'),
+    ps.Column.text('assignee_id'),
+    ps.Column.text('turn_with_id'),
+    ps.Column.text('replaces_id'),
+    ps.Column.text('replaces_from'),
+    ps.Column.text('error'),
+    ps.Column.text('created_by'),
+    ps.Column.text('created_at'),
+    ps.Column.text('updated_at'),
+    ps.Column.text('deleted_at'),
+  ]),
   ps.Table('tasks', [
     ps.Column.text('list_id'),
     ps.Column.text('title'),
@@ -94,6 +134,8 @@ const ps.Schema powerSyncSchema = ps.Schema([
     ps.Column.text('created_by'),
     ps.Column.text('note_id'),
     ps.Column.text('sort_key'),
+    ps.Column.text('repeat_id'),
+    ps.Column.text('repeat_date'),
     ps.Column.text('created_at'),
     ps.Column.text('updated_at'),
     ps.Column.text('deleted_at'),
@@ -121,6 +163,41 @@ const Map<String, Set<String>> kBooleanColumns = {
   'lists': {'is_inbox'},
 };
 
+/// The drift view of the PowerSync table `apple_status`. PowerSync creates the table.
+@DataClassName('AppleStatusRow')
+class AppleStatusTable extends Table {
+  @override
+  String get tableName => 'apple_status';
+
+  TextColumn get id => text()();
+  TextColumn get userId => text().named('user_id')();
+  TextColumn get status => text()();
+  TextColumn get lastSyncedAt => text().named('last_synced_at').nullable()();
+  TextColumn get error => text().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+/// The drift view of the PowerSync table `apple_task_events`. PowerSync creates the table.
+@DataClassName('AppleTaskEventRow')
+class AppleTaskEventsTable extends Table {
+  @override
+  String get tableName => 'apple_task_events';
+
+  TextColumn get id => text()();
+  TextColumn get taskId => text().named('task_id')();
+  TextColumn get userId => text().named('user_id')();
+  TextColumn get href => text()();
+  TextColumn get etag => text().nullable()();
+  TextColumn get status => text()();
+  TextColumn get error => text().nullable()();
+  TextColumn get updatedAt => text().named('updated_at').nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 /// The drift view of the PowerSync table `calendars`. PowerSync creates the table.
 @DataClassName('CalendarRow')
 class CalendarsTable extends Table {
@@ -130,6 +207,7 @@ class CalendarsTable extends Table {
   TextColumn get id => text()();
   TextColumn get userId => text().named('user_id')();
   TextColumn get googleCalendarId => text().named('google_calendar_id')();
+  TextColumn get provider => text().nullable()();
   TextColumn get name => text()();
   TextColumn get color => text().nullable()();
   BoolColumn get shown => boolean()();
@@ -294,6 +372,40 @@ class ProfilesTable extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
+/// The drift view of the PowerSync table `repeats`. PowerSync creates the table.
+@DataClassName('RepeatRow')
+class RepeatsTable extends Table {
+  @override
+  String get tableName => 'repeats';
+
+  TextColumn get id => text()();
+  TextColumn get listId => text().named('list_id')();
+  TextColumn get mode => text()();
+  TextColumn get unit => text()();
+  IntColumn get every => integer()();
+  IntColumn get weekdays => integer().nullable()();
+  IntColumn get monthDay => integer().named('month_day').nullable()();
+  TextColumn get startDate => text().named('start_date')();
+  TextColumn get endDate => text().named('end_date').nullable()();
+  TextColumn get title => text()();
+  TextColumn get bodyMd => text().named('body_md').nullable()();
+  TextColumn get time => text().nullable()();
+  IntColumn get durationMin => integer().named('duration_min').nullable()();
+  IntColumn get reminderMin => integer().named('reminder_min').nullable()();
+  TextColumn get assigneeId => text().named('assignee_id').nullable()();
+  TextColumn get turnWithId => text().named('turn_with_id').nullable()();
+  TextColumn get replacesId => text().named('replaces_id').nullable()();
+  TextColumn get replacesFrom => text().named('replaces_from').nullable()();
+  TextColumn get error => text().nullable()();
+  TextColumn get createdBy => text().named('created_by')();
+  TextColumn get createdAt => text().named('created_at').nullable()();
+  TextColumn get updatedAt => text().named('updated_at').nullable()();
+  TextColumn get deletedAt => text().named('deleted_at').nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
 /// The drift view of the PowerSync table `tasks`. PowerSync creates the table.
 @DataClassName('TaskRow')
 class TasksTable extends Table {
@@ -313,6 +425,8 @@ class TasksTable extends Table {
   TextColumn get createdBy => text().named('created_by')();
   TextColumn get noteId => text().named('note_id').nullable()();
   TextColumn get sortKey => text().named('sort_key').nullable()();
+  TextColumn get repeatId => text().named('repeat_id').nullable()();
+  TextColumn get repeatDate => text().named('repeat_date').nullable()();
   TextColumn get createdAt => text().named('created_at').nullable()();
   TextColumn get updatedAt => text().named('updated_at').nullable()();
   TextColumn get deletedAt => text().named('deleted_at').nullable()();

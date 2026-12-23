@@ -12,7 +12,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
-	// The api image has no zone files. The Google push needs the user time zones.
+	// The api image has no zone files. The calendar pushes need the user time zones.
 	_ "time/tzdata"
 
 	"github.com/KaloyanYosifov/todo-grande/api/internal/config"
@@ -74,12 +74,13 @@ func serve(logger *slog.Logger) error {
 	}
 	defer pool.Close()
 	poller := httpserver.Poller(cfg, logger, pool)
-	srv, err := httpserver.New(cfg, logger, pool, poller)
+	applePoller := httpserver.ApplePoller(cfg, logger, pool)
+	srv, err := httpserver.New(cfg, logger, pool, poller, applePoller)
 	if err != nil {
 		return err
 	}
 
-	// The Google workers stop when serve returns, before the pool closes.
+	// The calendar workers stop when serve returns, before the pool closes.
 	workerCtx, stopWorkers := context.WithCancel(ctx)
 	var workers sync.WaitGroup
 	defer func() {
@@ -88,6 +89,9 @@ func serve(logger *slog.Logger) error {
 	}()
 	workers.Go(func() { httpserver.Pusher(cfg, logger, pool).Run(workerCtx, 2*time.Second) })
 	workers.Go(func() { poller.Run(workerCtx, cfg.GooglePollInterval) })
+	workers.Go(func() { httpserver.ApplePusher(cfg, logger, pool).Run(workerCtx, 2*time.Second) })
+	workers.Go(func() { applePoller.Run(workerCtx, cfg.ApplePollInterval) })
+	workers.Go(func() { httpserver.RepeatMaker(logger, pool).Run(workerCtx, 2*time.Second) })
 
 	errCh := make(chan error, 1)
 	go func() {

@@ -12,7 +12,6 @@ import '../components/components.dart';
 import '../shell.dart';
 import '../widgets/sheet_dialog.dart';
 import '../widgets/watch.dart';
-import 'task_sheet.dart' show confirm;
 
 String joinErrorText(String code) => switch (code) {
   'invite_used' => 'This code was already used.',
@@ -105,7 +104,7 @@ class _ListsScreenState extends State<ListsScreen> {
         TgSheetProps(
           title: 'Share ${list.name}',
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -180,7 +179,11 @@ class _ListsScreenState extends State<ListsScreen> {
                             if (await confirm(
                               context,
                               'Remove ${m.name} from ${list.name}?',
+                              text:
+                                  'The list goes away for them. Their tasks '
+                                  'stay here with no assignee.',
                               action: 'Remove',
+                              icon: Icons.person_remove_outlined,
                             )) {
                               await _api(
                                 () =>
@@ -200,7 +203,11 @@ class _ListsScreenState extends State<ListsScreen> {
                             if (await confirm(
                               context,
                               'Leave ${list.name}?',
+                              text:
+                                  'You no longer see its tasks and notes. '
+                                  'To come back, you need a new code.',
                               action: 'Leave',
+                              icon: Icons.logout,
                             )) {
                               await _api(
                                 () =>
@@ -243,7 +250,14 @@ class _ListsScreenState extends State<ListsScreen> {
                         semanticsLabel: 'Delete ${list.name}',
                         variant: TgButtonVariant.text,
                         onPressed: () async {
-                          if (await confirm(context, 'Delete this list?')) {
+                          if (await confirm(
+                            context,
+                            'Delete this list?',
+                            text:
+                                '"${list.name}" and all its tasks and notes '
+                                'go away for all members. You cannot undo '
+                                'this.',
+                          )) {
                             await s.lists.delete(list.id);
                           }
                         },
@@ -384,7 +398,7 @@ class _RenameDialogState extends State<_RenameDialog> {
     TgSheetProps(
       title: 'Rename list',
       child: Padding(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
         child: TgTextField(
           TgTextFieldProps(
             label: 'Name',

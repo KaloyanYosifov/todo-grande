@@ -21,7 +21,7 @@ import 'task_sheet.dart';
 enum CalendarViewKind { day, week, month }
 
 /// The calendar: the day, week and month views of the tasks with a date and
-/// the events of the shown Google calendars. The view and the date are in
+/// the events of the shown calendars. The view and the date are in
 /// the URL: `/calendar?view=week&date=2026-12-07`.
 class CalendarScreen extends StatefulWidget {
   const CalendarScreen({super.key, this.view, this.date});
@@ -115,6 +115,29 @@ class _CalendarScreenState extends State<CalendarScreen> {
     }
   }
 
+  /// The titles of the view in the year of [anchor]. "Wed" is the widest day
+  /// name, so the day view needs only one Wednesday with two digits per month.
+  List<String> _titleOptions(
+    CalendarViewKind view,
+    DateTime anchor,
+    int weekStart, {
+    required bool phone,
+  }) {
+    final year = anchor.year;
+    final days = view == CalendarViewKind.day
+        ? [
+            for (var m = 1; m <= 12; m++)
+              DateTime(
+                year,
+                m,
+                10 + (DateTime.wednesday - DateTime(year, m, 10).weekday) % 7,
+              ),
+          ]
+        : [for (var w = 0; w <= 52; w++) DateTime(year, 1, 1 + w * 7)];
+    return {for (final d in days) _title(view, d, weekStart, phone: phone)}
+        .toList();
+  }
+
   Future<void> _tap(CalendarItem item) async {
     if (item.kind == CalendarItemKind.task) {
       await showTaskSheet(context, taskId: item.id);
@@ -130,24 +153,36 @@ class _CalendarScreenState extends State<CalendarScreen> {
           title: item.title,
           child: TgGroup(
             TgGroupProps(
-              title: 'Event',
+              title: '',
               children: [
                 TgFormRow(
                   TgFormRowProps(
                     label: 'Calendar',
-                    child: Text(item.calendarName ?? 'Google'),
+                    icon: Icons.event_outlined,
+                    child: Text(item.calendarName ?? ''),
                   ),
                 ),
-                TgFormRow(TgFormRowProps(label: 'When', child: Text(when))),
+                TgFormRow(
+                  TgFormRowProps(
+                    label: 'When',
+                    icon: Icons.schedule,
+                    child: Text(when),
+                  ),
+                ),
                 if (item.location != null)
                   TgFormRow(
-                    TgFormRowProps(label: 'Where', child: Text(item.location!)),
+                    TgFormRowProps(
+                      label: 'Where',
+                      icon: Icons.place_outlined,
+                      child: Text(item.location!),
+                    ),
                   ),
-                const TgFormRow(
+                TgFormRow(
                   TgFormRowProps(
-                    label: 'Google',
-                    child: Align(
-                      alignment: Alignment.centerLeft,
+                    label: item.source ?? '',
+                    icon: Icons.cloud_outlined,
+                    child: const Align(
+                      alignment: Alignment.centerRight,
                       child: TgBadge(TgBadgeProps(text: 'read only')),
                     ),
                   ),
@@ -222,6 +257,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         return TgPage(
           TgPageProps(
             title: _title(view, anchor, weekStart, phone: phone),
+            titleOptions: _titleOptions(view, anchor, weekStart, phone: phone),
             header: const PhoneSyncLabel(),
             navigation: [
               TgButton(

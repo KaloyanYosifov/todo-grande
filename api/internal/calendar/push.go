@@ -15,32 +15,6 @@ import (
 	"github.com/KaloyanYosifov/todo-grande/api/internal/google"
 )
 
-const (
-	// pushBatch is the most outbox rows that one run claims.
-	pushBatch = 50
-	// claimLease keeps a claimed row from other runs while the push works.
-	claimLease = 5 * time.Minute
-)
-
-// Counter is a metrics counter. The api passes the counters of httpserver.
-type Counter interface {
-	Inc(values ...string)
-}
-
-// backoff returns the wait before the next try after the given number of
-// failed tries: 30 s, 2 min, 10 min, then 1 h.
-func backoff(attempts int) time.Duration {
-	switch attempts {
-	case 1:
-		return 30 * time.Second
-	case 2:
-		return 2 * time.Minute
-	case 3:
-		return 10 * time.Minute
-	}
-	return time.Hour
-}
-
 // Pusher sends task changes from calendar_outbox to the Google calendars of
 // the targets.
 type Pusher struct {
@@ -64,107 +38,16 @@ func (p *Pusher) now() time.Time {
 	return time.Now()
 }
 
-func inc(c Counter, values ...string) {
-	if c != nil {
-		c.Inc(values...)
-	}
-}
-
 // Run calls RunOnce every interval until ctx ends.
 func (p *Pusher) Run(ctx context.Context, every time.Duration) {
-	t := time.NewTicker(every)
-	defer t.Stop()
-	for {
-		if err := p.RunOnce(ctx); err != nil && ctx.Err() == nil {
-			p.Logger.Error("google push", "error", err)
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-	}
+	runEvery(ctx, every, p.Logger, "google push", p.RunOnce)
 }
 
-type claim struct {
-	ids      []string
-	attempts int
-}
-
-// RunOnce claims up to 50 due outbox rows and pushes their tasks. A row is
-// due by the clock of the pusher or of the database, so that a new row with
-// the default next_attempt_at is due at once even when the clocks differ.
+// RunOnce pushes the tasks of the due outbox rows.
 func (p *Pusher) RunOnce(ctx context.Context) error {
-	now := p.now()
-	claims := map[string]*claim{}
-	var order []string
-	err := pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx,
-			`SELECT id::text, task_id::text, attempts FROM calendar_outbox
-			 WHERE next_attempt_at <= GREATEST($1, now()) ORDER BY created_at LIMIT $2 FOR UPDATE SKIP LOCKED`, now, pushBatch)
-		if err != nil {
-			return err
-		}
-		var ids []string
-		for rows.Next() {
-			var id, taskID string
-			var attempts int
-			if err := rows.Scan(&id, &taskID, &attempts); err != nil {
-				return err
-			}
-			c, ok := claims[taskID]
-			if !ok {
-				c = &claim{}
-				claims[taskID] = c
-				order = append(order, taskID)
-			}
-			c.ids = append(c.ids, id)
-			c.attempts = max(c.attempts, attempts)
-			ids = append(ids, id)
-		}
-		if err := rows.Err(); err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `UPDATE calendar_outbox SET next_attempt_at = $2 WHERE id = ANY($1::uuid[])`,
-			ids, now.Add(claimLease))
-		return err
-	})
-	if err != nil {
-		return fmt.Errorf("claim outbox: %w", err)
-	}
-
 	run := &pushRun{p: p, users: map[string]*userCtx{}}
-	for _, taskID := range order {
-		c := claims[taskID]
-		if err := run.pushTask(ctx, taskID); err != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			inc(p.Failures, "push")
-			p.Logger.Warn("google push failed, retry later", "task_id", taskID, "error", err)
-			attempts := c.attempts + 1
-			if err := p.retryLater(ctx, c.ids, attempts, now.Add(backoff(attempts))); err != nil {
-				return err
-			}
-			continue
-		}
-		if _, err := p.Pool.Exec(ctx, `DELETE FROM calendar_outbox WHERE id = ANY($1::uuid[])`, c.ids); err != nil {
-			return fmt.Errorf("delete outbox rows: %w", err)
-		}
-	}
-	return nil
-}
-
-// retryLater keeps one outbox row of the task with the new try count.
-func (p *Pusher) retryLater(ctx context.Context, ids []string, attempts int, next time.Time) error {
-	return pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `DELETE FROM calendar_outbox WHERE id = ANY($1::uuid[])`, ids[1:]); err != nil {
-			return err
-		}
-		_, err := tx.Exec(ctx, `UPDATE calendar_outbox SET attempts = $2, next_attempt_at = $3 WHERE id = $1`,
-			ids[0], attempts, next)
-		return err
-	})
+	q := outbox{pool: p.Pool, table: "calendar_outbox", now: p.now, logger: p.Logger, name: "google", failures: p.Failures}
+	return q.run(ctx, run.pushTask)
 }
 
 // userCtx is the Google client and settings of one user for one run.
@@ -224,6 +107,8 @@ func newUserClient(ctx context.Context, pool *pgxpool.Pool, tokens *google.Token
 type taskEvent struct {
 	userID  string
 	eventID *string
+	// etag is nil before the first write, and after a write with no answer.
+	etag *string
 }
 
 // loadTask returns the task, or nil when it does not exist. A task in a
@@ -233,10 +118,13 @@ func loadTask(ctx context.Context, q interface {
 }, taskID string) (*Task, error) {
 	t := Task{ID: taskID}
 	err := q.QueryRow(ctx,
-		`SELECT t.list_id::text, t.title, t.date::text, to_char(t.time, 'HH24:MI'), t.duration_min, t.reminder_min,
-		        t.assignee_id::text, t.deleted_at IS NOT NULL OR l.deleted_at IS NOT NULL, t.updated_at
+		`SELECT t.list_id::text, t.title, t.date::text, to_char(t.time, 'HH24:MI'), t.duration_min,
+		        CASE WHEN t.done_at IS NULL AND t.time IS NOT NULL THEN t.reminder_min END,
+		        t.assignee_id::text, t.repeat_id::text, t.done_at IS NOT NULL,
+		        t.deleted_at IS NOT NULL OR l.deleted_at IS NOT NULL, t.updated_at
 		 FROM tasks t JOIN lists l ON l.id = t.list_id WHERE t.id = $1`, taskID).
-		Scan(&t.ListID, &t.Title, &t.Date, &t.Time, &t.DurationMin, &t.ReminderMin, &t.AssigneeID, &t.Deleted, &t.UpdatedAt)
+		Scan(&t.ListID, &t.Title, &t.Date, &t.Time, &t.DurationMin, &t.ReminderMin, &t.AssigneeID, &t.RepeatID, &t.Done,
+			&t.Deleted, &t.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -260,14 +148,14 @@ func (r *pushRun) pushTask(ctx context.Context, taskID string) error {
 			return err
 		}
 	}
-	rows, err := pool.Query(ctx, `SELECT user_id::text, google_event_id FROM task_events WHERE task_id = $1`, taskID)
+	rows, err := pool.Query(ctx, `SELECT user_id::text, google_event_id, etag FROM task_events WHERE task_id = $1`, taskID)
 	if err != nil {
 		return fmt.Errorf("load task events: %w", err)
 	}
 	existing := map[string]taskEvent{}
 	for rows.Next() {
 		var te taskEvent
-		if err := rows.Scan(&te.userID, &te.eventID); err != nil {
+		if err := rows.Scan(&te.userID, &te.eventID, &te.etag); err != nil {
 			rows.Close()
 			return err
 		}
@@ -286,28 +174,60 @@ func (r *pushRun) pushTask(ctx context.Context, taskID string) error {
 		if isWanted[userID] {
 			continue
 		}
-		if err := r.remove(ctx, taskID, te); err != nil {
+		if err := r.remove(ctx, taskID, te, task); err != nil {
 			return err
 		}
 	}
 	for _, userID := range wanted {
-		if err := r.upsert(ctx, task, userID, existing[userID].eventID); err != nil {
+		te, hasRow := existing[userID]
+		if err := r.upsert(ctx, task, userID, hasRow, te); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// remove deletes the event of the user and the task_events row.
-func (r *pushRun) remove(ctx context.Context, taskID string, te taskEvent) error {
+// remove deletes the event of the user and the task_events row. A row with no
+// event id may have an event from an insert whose answer was lost. If the task
+// only lost its date, a newer change of the user in Google stays, and the poll
+// brings it to the task.
+func (r *pushRun) remove(ctx context.Context, taskID string, te taskEvent, task *Task) error {
 	u := r.user(ctx, te.userID)
+	if u.err == nil && te.eventID == nil && u.appCal != "" {
+		found, err := u.client.FindTaskEvent(ctx, u.appCal, taskID)
+		switch {
+		case err == nil:
+			te.eventID = &found.ID
+		case errors.Is(err, google.ErrRevoked):
+			u.err = err
+			return nil
+		case !errors.Is(err, google.ErrNotFound) && isTemporary(err):
+			return err
+		}
+	}
 	switch {
 	case errors.Is(u.err, google.ErrRevoked):
 		return nil
 	case u.err != nil && !errors.Is(u.err, google.ErrNotConnected):
 		return u.err
 	case u.err == nil && te.eventID != nil && u.appCal != "":
-		if err := u.client.DeleteEvent(ctx, u.appCal, *te.eventID); err != nil {
+		etag := ""
+		if task != nil && !task.Deleted && task.Date == nil && te.etag != nil {
+			etag = *te.etag
+		}
+		err := u.client.DeleteEvent(ctx, u.appCal, *te.eventID, etag)
+		if errors.Is(err, google.ErrChanged) {
+			cur, getErr := u.client.GetEvent(ctx, u.appCal, *te.eventID)
+			switch {
+			case getErr != nil && !errors.Is(getErr, google.ErrNotFound):
+				err = getErr
+			case getErr == nil && cur.Updated.After(task.UpdatedAt):
+				return nil
+			default:
+				err = u.client.DeleteEvent(ctx, u.appCal, *te.eventID, cur.Etag)
+			}
+		}
+		if err != nil {
 			if errors.Is(err, google.ErrRevoked) {
 				u.err = err
 				return nil
@@ -334,8 +254,11 @@ func isTemporary(err error) bool {
 	return !errors.Is(err, google.ErrNotFound) && !errors.Is(err, google.ErrRevoked)
 }
 
-// upsert writes the event of the task to the user's app calendar.
-func (r *pushRun) upsert(ctx context.Context, task *Task, userID string, eventID *string) error {
+// upsert writes the event of the task to the user's app calendar. A
+// task_events row with no event id means that an earlier insert may have
+// made the event, so upsert searches for it first. A change of the user in
+// Google that is newer than the task stays, and the poll brings it to the task.
+func (r *pushRun) upsert(ctx context.Context, task *Task, userID string, hasRow bool, te taskEvent) error {
 	u := r.user(ctx, userID)
 	switch {
 	case errors.Is(u.err, google.ErrRevoked), errors.Is(u.err, google.ErrNotConnected):
@@ -347,14 +270,36 @@ func (r *pushRun) upsert(ctx context.Context, task *Task, userID string, eventID
 	if err != nil {
 		return r.markError(ctx, task.ID, userID, err)
 	}
+	eventID := te.eventID
 	var out google.Event
-	if eventID != nil {
-		out, err = u.client.PatchEvent(ctx, u.appCal, *eventID, ev)
-		if errors.Is(err, google.ErrNotFound) {
-			eventID = nil
+	switch {
+	case !hasRow:
+		_, err = r.p.Pool.Exec(ctx,
+			`INSERT INTO task_events (task_id, user_id, status, updated_at)
+			 VALUES ($1, $2, 'pending', COALESCE((SELECT updated_at FROM tasks WHERE id = $1), now()))
+			 ON CONFLICT (task_id, user_id) DO NOTHING`, task.ID, userID)
+		if err != nil {
+			return fmt.Errorf("store pending task event: %w", err)
+		}
+	case eventID == nil:
+		found, findErr := u.client.FindTaskEvent(ctx, u.appCal, task.ID)
+		if findErr == nil {
+			eventID = &found.ID
+		} else if !errors.Is(findErr, google.ErrNotFound) {
+			err = findErr
 		}
 	}
-	if eventID == nil {
+	if err == nil && eventID != nil {
+		var newer bool
+		out, newer, err = r.patch(ctx, u, task, userID, *eventID, te.etag, ev)
+		if newer {
+			return nil
+		}
+		if errors.Is(err, google.ErrNotFound) {
+			eventID, err = nil, nil
+		}
+	}
+	if err == nil && eventID == nil {
 		out, err = u.client.InsertEvent(ctx, u.appCal, ev)
 	}
 	switch {
@@ -378,6 +323,46 @@ func (r *pushRun) upsert(ctx context.Context, task *Task, userID string, eventID
 		return fmt.Errorf("store task event: %w", err)
 	}
 	return nil
+}
+
+// patch writes the event if it still has the etag of the last sync. If the
+// user changed it after the task, patch writes nothing and newer is true.
+func (r *pushRun) patch(ctx context.Context, u *userCtx, task *Task, userID, eventID string, etag *string, ev google.Event) (out google.Event, newer bool, err error) {
+	if etag == nil {
+		out, err = u.client.PatchEvent(ctx, u.appCal, eventID, "", ev)
+		return out, false, err
+	}
+	setETag := func(v *string) error {
+		_, err := r.p.Pool.Exec(ctx, `UPDATE task_events SET etag = $3 WHERE task_id = $1 AND user_id = $2`, task.ID, userID, v)
+		return err
+	}
+	// With no etag, the next push does not take this write for a change of the
+	// user when its answer is lost.
+	if err := setETag(nil); err != nil {
+		return out, false, fmt.Errorf("clear etag: %w", err)
+	}
+	out, err = u.client.PatchEvent(ctx, u.appCal, eventID, *etag, ev)
+	if errors.Is(err, google.ErrChanged) {
+		var cur google.Event
+		cur, err = u.client.GetEvent(ctx, u.appCal, eventID)
+		switch {
+		case err != nil:
+		case cur.Updated.After(task.UpdatedAt):
+			return out, true, setETag(etag)
+		case cur.Status == "cancelled":
+			err = google.ErrNotFound
+		default:
+			out, err = u.client.PatchEvent(ctx, u.appCal, eventID, cur.Etag, ev)
+		}
+	}
+	var refused *google.APIError
+	if errors.Is(err, google.ErrChanged) || (errors.As(err, &refused) && refused.Status < 500) {
+		// Google did not do the write, so the event is as before.
+		if dbErr := setETag(etag); dbErr != nil {
+			return out, false, errors.Join(err, dbErr)
+		}
+	}
+	return out, false, err
 }
 
 // markError stores a push error that a retry cannot fix.

@@ -29,6 +29,7 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Delete Holiday'));
     await tester.pumpAndSettle();
     expect(find.text('Delete this list?'), findsOneWidget);
+    expect(find.textContaining('and all its tasks and notes'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Confirm delete'));
     await tester.pumpAndSettle();
     expect(h.lists.lists.map((l) => l.name), isNot(contains('Holiday')));

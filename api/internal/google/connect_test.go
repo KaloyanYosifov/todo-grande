@@ -249,16 +249,37 @@ func TestReconnectFindsEventsAndQueuesTasks(t *testing.T) {
 	ctx := context.Background()
 	const listID = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
 	const taskID = "2b3c4d5e-6f70-4a81-9b2c-3d4e5f607182"
+	const oldTaskID = "3c4d5e6f-7081-4b92-8c3d-4e5f60718293"
+	const oldOtherTaskID = "4d5e6f70-8192-4ca3-9d4e-5f6071829304"
+	const undatedTaskID = "5e6f7081-92a3-4db4-8e5f-607182930415"
 	_, err := e.pool.Exec(ctx, `
 		INSERT INTO lists (id, owner_id, name, is_inbox) VALUES ('`+listID+`', '`+userA+`', 'Inbox', true);
 		INSERT INTO list_members (list_id, user_id, role) VALUES ('`+listID+`', '`+userA+`', 'owner');
-		INSERT INTO tasks (id, list_id, title, date, created_by) VALUES ('`+taskID+`', '`+listID+`', 'Dentist', '2026-12-16', '`+userA+`')`)
+		INSERT INTO tasks (id, list_id, title, date, assignee_id, created_by) VALUES
+			('`+taskID+`', '`+listID+`', 'Dentist', CURRENT_DATE + 7, NULL, '`+userA+`'),
+			('`+oldTaskID+`', '`+listID+`', 'Gym', CURRENT_DATE - 7, NULL, '`+userA+`'),
+			('`+oldOtherTaskID+`', '`+listID+`', 'Bins', CURRENT_DATE - 7, '`+userB+`', '`+userA+`'),
+			('`+undatedTaskID+`', '`+listID+`', 'Paint', NULL, NULL, '`+userA+`');
+		INSERT INTO task_events (task_id, user_id, google_event_id, status) VALUES
+			('`+oldOtherTaskID+`', '`+userA+`', 'ev-old', 'ok'),
+			('`+undatedTaskID+`', '`+userA+`', 'ev-undated', 'ok')`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	location(t, e.connect(userA))
 	if n := e.count(`SELECT count(*) FROM calendar_outbox WHERE task_id = $1`, taskID); n != 1 {
 		t.Errorf("outbox rows after connect = %d, want 1", n)
+	}
+	if n := e.count(`SELECT count(*) FROM calendar_outbox WHERE task_id = $1`, oldTaskID); n != 0 {
+		t.Errorf("outbox rows of an old task after connect = %d, want 0", n)
+	}
+	// The old event of a task of another person must go away.
+	if n := e.count(`SELECT count(*) FROM calendar_outbox WHERE task_id = $1`, oldOtherTaskID); n != 1 {
+		t.Errorf("outbox rows of an old task with an event after connect = %d, want 1", n)
+	}
+	// The event of a task that lost its date must go away.
+	if n := e.count(`SELECT count(*) FROM calendar_outbox WHERE task_id = $1`, undatedTaskID); n != 1 {
+		t.Errorf("outbox rows of an undated task with an event after connect = %d, want 1", n)
 	}
 
 	var appCal string
@@ -271,8 +292,8 @@ func TestReconnectFindsEventsAndQueuesTasks(t *testing.T) {
 	}
 	ev, err := google.NewClient(ctx, e.fakeSrv.URL, ts).InsertEvent(ctx, appCal, google.Event{
 		Summary:      "Dentist",
-		Start:        &google.EventTime{Date: "2026-12-16"},
-		End:          &google.EventTime{Date: "2026-12-17"},
+		Start:        &google.EventTime{Date: time.Now().AddDate(0, 0, 7).Format(time.DateOnly)},
+		End:          &google.EventTime{Date: time.Now().AddDate(0, 0, 8).Format(time.DateOnly)},
 		PrivateProps: map[string]string{google.TaskPropKey: taskID},
 	})
 	if err != nil {

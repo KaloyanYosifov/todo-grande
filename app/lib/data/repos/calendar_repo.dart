@@ -2,10 +2,18 @@ import 'package:drift/drift.dart';
 
 import '../../domain/quick_add.dart' show addDays, formatDate;
 import '../db/app_database.dart';
+import 'repeats_repo.dart';
 
 enum CalendarItemKind { task, event }
 
-/// A task with a date or a Google event, in local time. An all-day item ends
+/// The name of a calendar provider. A row from an older server has no value.
+String providerName(String? provider) =>
+    provider == 'apple' ? 'Apple' : 'Google';
+
+/// The last change of a task from a calendar.
+typedef TaskMove = ({DateTime at, String source});
+
+/// A task with a date or a calendar event, in local time. An all-day item ends
 /// at the start of the day after its last day.
 class CalendarItem {
   const CalendarItem({
@@ -19,7 +27,9 @@ class CalendarItem {
     this.done = false,
     this.calendarName,
     this.location,
+    this.source,
     this.movedAt,
+    this.movedIn,
   });
 
   final CalendarItemKind kind;
@@ -33,8 +43,14 @@ class CalendarItem {
   final String? calendarName;
   final String? location;
 
-  /// When Google last changed the task, for the dashed border.
+  /// The provider name of an event.
+  final String? source;
+
+  /// When a calendar last changed the task, for the dashed border.
   final DateTime? movedAt;
+
+  /// The provider name of that calendar.
+  final String? movedIn;
 }
 
 class CalendarRange {
@@ -51,13 +67,13 @@ DateTime? _parseDay(String? s) {
 }
 
 /// A task as a calendar item. A task with no time is all day.
-CalendarItem? taskItem(TaskRow t, {DateTime? movedAt}) {
+CalendarItem? taskItem(TaskRow t, {TaskMove? move}) {
   final day = _parseDay(t.date);
   if (day == null) return null;
-  // Only a Google change newer than the last local edit counts as a move.
+  // Only a calendar change newer than the last local edit counts as a move.
   final edited = DateTime.tryParse(t.updatedAt ?? '');
-  if (movedAt != null && edited != null && !movedAt.isAfter(edited)) {
-    movedAt = null;
+  if (move != null && edited != null && !move.at.isAfter(edited)) {
+    move = null;
   }
   final time = t.time;
   if (time == null || !time.contains(':')) {
@@ -70,7 +86,8 @@ CalendarItem? taskItem(TaskRow t, {DateTime? movedAt}) {
       allDay: true,
       colorKey: 'task',
       done: t.doneAt != null,
-      movedAt: movedAt,
+      movedAt: move?.at,
+      movedIn: move?.source,
     );
   }
   final parts = time.split(':');
@@ -90,7 +107,8 @@ CalendarItem? taskItem(TaskRow t, {DateTime? movedAt}) {
     allDay: false,
     colorKey: 'task',
     done: t.doneAt != null,
-    movedAt: movedAt,
+    movedAt: move?.at,
+    movedIn: move?.source,
   );
 }
 
@@ -107,6 +125,7 @@ CalendarItem eventItem(CalendarEventRow e, CalendarRow c) {
     allDay: allDay,
     colorKey: c.color ?? 'personal',
     calendarName: c.name,
+    source: providerName(c.provider),
     location: e.location,
   );
 }
@@ -126,9 +145,13 @@ class CalendarRepo {
       );
 
   /// The dated tasks and the events of shown calendars from [start] to [end].
+  /// The open tasks that [RepeatIndex.isGone] names do not show.
   Stream<CalendarRange> watchRange(DateTime start, DateTime end) {
     final t = db.tasksTable;
     final te = db.taskEventsTable;
+    final ate = db.appleTaskEventsTable;
+    final rp = db.repeatsTable;
+    final repeats = db.select(rp);
     final tasks = (db.select(t)
       ..where(
         (r) =>
@@ -137,6 +160,7 @@ class CalendarRepo {
             r.date.isSmallerThanValue(formatDate(end)),
       ));
     final moved = db.select(te);
+    final appleMoved = db.select(ate);
     final e = db.calendarEventsTable;
     final c = db.calendarsTable;
     // A wide text filter. The exact overlap check runs on the parsed times.
@@ -146,26 +170,38 @@ class CalendarRepo {
               e.startAt.isSmallerThanValue(formatDate(addDays(end, 1))) &
               e.endAt.isBiggerOrEqualValue(formatDate(addDays(start, -1))),
         ));
-    // One watch on the four tables. Each change runs the three queries.
+    // One watch on the six tables. Each change runs the five queries.
     final trigger = db
-        .customSelect('SELECT 1', readsFrom: {t, te, e, c})
+        .customSelect('SELECT 1', readsFrom: {t, te, ate, e, c, rp})
         .watch();
     return trigger.asyncMap((_) async {
-      final taskRows = await tasks.get();
+      final index = RepeatIndex(await repeats.get());
+      final taskRows = [
+        for (final r in await tasks.get())
+          if (!index.isGone(r)) r,
+      ];
       final taskEvents = await moved.get();
+      final appleTaskEvents = await appleMoved.get();
       final eventRows = await events.get();
-      final movedAt = <String, DateTime>{};
-      for (final m in taskEvents) {
-        final at = DateTime.tryParse(m.updatedAt ?? '');
-        if (at != null && (movedAt[m.taskId]?.isBefore(at) ?? true)) {
-          movedAt[m.taskId] = at;
+      final moves = <String, TaskMove>{};
+      void addMove(String taskId, String? updatedAt, String source) {
+        final at = DateTime.tryParse(updatedAt ?? '');
+        if (at != null && (moves[taskId]?.at.isBefore(at) ?? true)) {
+          moves[taskId] = (at: at, source: source);
         }
+      }
+
+      for (final m in taskEvents) {
+        addMove(m.taskId, m.updatedAt, 'Google');
+      }
+      for (final m in appleTaskEvents) {
+        addMove(m.taskId, m.updatedAt, 'Apple');
       }
       final items =
           <CalendarItem>[
                 for (final r in eventRows)
                   eventItem(r.readTable(e), r.readTable(c)),
-                for (final r in taskRows) ?taskItem(r, movedAt: movedAt[r.id]),
+                for (final r in taskRows) ?taskItem(r, move: moves[r.id]),
               ]
               .where((i) => i.end.isAfter(start) && i.start.isBefore(end))
               .toList()

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 
 	"github.com/KaloyanYosifov/auth/secretbox"
 	"github.com/jackc/pgx/v5"
@@ -111,7 +112,9 @@ func (s *TokenStore) TokenSource(ctx context.Context, userID string) (oauth2.Tok
 	if err != nil {
 		return nil, err
 	}
-	base := s.OAuth.TokenSource(ctx, &oauth2.Token{RefreshToken: refresh})
+	// The refresh does not use the request context, so it gets its own limit.
+	oauthCtx := context.WithValue(context.Background(), oauth2.HTTPClient, &http.Client{Timeout: requestTimeout})
+	base := s.OAuth.TokenSource(oauthCtx, &oauth2.Token{RefreshToken: refresh})
 	return oauth2.ReuseTokenSource(nil, &revokeWatcher{ctx: ctx, store: s, userID: userID, base: base}), nil
 }
 

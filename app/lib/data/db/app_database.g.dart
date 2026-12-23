@@ -3,6 +3,863 @@
 part of 'app_database.dart';
 
 // ignore_for_file: type=lint
+class $AppleStatusTableTable extends AppleStatusTable
+    with TableInfo<$AppleStatusTableTable, AppleStatusRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AppleStatusTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lastSyncedAtMeta = const VerificationMeta(
+    'lastSyncedAt',
+  );
+  @override
+  late final GeneratedColumn<String> lastSyncedAt = GeneratedColumn<String>(
+    'last_synced_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _errorMeta = const VerificationMeta('error');
+  @override
+  late final GeneratedColumn<String> error = GeneratedColumn<String>(
+    'error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    userId,
+    status,
+    lastSyncedAt,
+    error,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'apple_status';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AppleStatusRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('last_synced_at')) {
+      context.handle(
+        _lastSyncedAtMeta,
+        lastSyncedAt.isAcceptableOrUnknown(
+          data['last_synced_at']!,
+          _lastSyncedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('error')) {
+      context.handle(
+        _errorMeta,
+        error.isAcceptableOrUnknown(data['error']!, _errorMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AppleStatusRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AppleStatusRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      lastSyncedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_synced_at'],
+      ),
+      error: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}error'],
+      ),
+    );
+  }
+
+  @override
+  $AppleStatusTableTable createAlias(String alias) {
+    return $AppleStatusTableTable(attachedDatabase, alias);
+  }
+}
+
+class AppleStatusRow extends DataClass implements Insertable<AppleStatusRow> {
+  final String id;
+  final String userId;
+  final String status;
+  final String? lastSyncedAt;
+  final String? error;
+  const AppleStatusRow({
+    required this.id,
+    required this.userId,
+    required this.status,
+    this.lastSyncedAt,
+    this.error,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['user_id'] = Variable<String>(userId);
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || lastSyncedAt != null) {
+      map['last_synced_at'] = Variable<String>(lastSyncedAt);
+    }
+    if (!nullToAbsent || error != null) {
+      map['error'] = Variable<String>(error);
+    }
+    return map;
+  }
+
+  AppleStatusTableCompanion toCompanion(bool nullToAbsent) {
+    return AppleStatusTableCompanion(
+      id: Value(id),
+      userId: Value(userId),
+      status: Value(status),
+      lastSyncedAt: lastSyncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSyncedAt),
+      error: error == null && nullToAbsent
+          ? const Value.absent()
+          : Value(error),
+    );
+  }
+
+  factory AppleStatusRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AppleStatusRow(
+      id: serializer.fromJson<String>(json['id']),
+      userId: serializer.fromJson<String>(json['userId']),
+      status: serializer.fromJson<String>(json['status']),
+      lastSyncedAt: serializer.fromJson<String?>(json['lastSyncedAt']),
+      error: serializer.fromJson<String?>(json['error']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'userId': serializer.toJson<String>(userId),
+      'status': serializer.toJson<String>(status),
+      'lastSyncedAt': serializer.toJson<String?>(lastSyncedAt),
+      'error': serializer.toJson<String?>(error),
+    };
+  }
+
+  AppleStatusRow copyWith({
+    String? id,
+    String? userId,
+    String? status,
+    Value<String?> lastSyncedAt = const Value.absent(),
+    Value<String?> error = const Value.absent(),
+  }) => AppleStatusRow(
+    id: id ?? this.id,
+    userId: userId ?? this.userId,
+    status: status ?? this.status,
+    lastSyncedAt: lastSyncedAt.present ? lastSyncedAt.value : this.lastSyncedAt,
+    error: error.present ? error.value : this.error,
+  );
+  AppleStatusRow copyWithCompanion(AppleStatusTableCompanion data) {
+    return AppleStatusRow(
+      id: data.id.present ? data.id.value : this.id,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      status: data.status.present ? data.status.value : this.status,
+      lastSyncedAt: data.lastSyncedAt.present
+          ? data.lastSyncedAt.value
+          : this.lastSyncedAt,
+      error: data.error.present ? data.error.value : this.error,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppleStatusRow(')
+          ..write('id: $id, ')
+          ..write('userId: $userId, ')
+          ..write('status: $status, ')
+          ..write('lastSyncedAt: $lastSyncedAt, ')
+          ..write('error: $error')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, userId, status, lastSyncedAt, error);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AppleStatusRow &&
+          other.id == this.id &&
+          other.userId == this.userId &&
+          other.status == this.status &&
+          other.lastSyncedAt == this.lastSyncedAt &&
+          other.error == this.error);
+}
+
+class AppleStatusTableCompanion extends UpdateCompanion<AppleStatusRow> {
+  final Value<String> id;
+  final Value<String> userId;
+  final Value<String> status;
+  final Value<String?> lastSyncedAt;
+  final Value<String?> error;
+  final Value<int> rowid;
+  const AppleStatusTableCompanion({
+    this.id = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.status = const Value.absent(),
+    this.lastSyncedAt = const Value.absent(),
+    this.error = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AppleStatusTableCompanion.insert({
+    required String id,
+    required String userId,
+    required String status,
+    this.lastSyncedAt = const Value.absent(),
+    this.error = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       userId = Value(userId),
+       status = Value(status);
+  static Insertable<AppleStatusRow> custom({
+    Expression<String>? id,
+    Expression<String>? userId,
+    Expression<String>? status,
+    Expression<String>? lastSyncedAt,
+    Expression<String>? error,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (userId != null) 'user_id': userId,
+      if (status != null) 'status': status,
+      if (lastSyncedAt != null) 'last_synced_at': lastSyncedAt,
+      if (error != null) 'error': error,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AppleStatusTableCompanion copyWith({
+    Value<String>? id,
+    Value<String>? userId,
+    Value<String>? status,
+    Value<String?>? lastSyncedAt,
+    Value<String?>? error,
+    Value<int>? rowid,
+  }) {
+    return AppleStatusTableCompanion(
+      id: id ?? this.id,
+      userId: userId ?? this.userId,
+      status: status ?? this.status,
+      lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+      error: error ?? this.error,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (lastSyncedAt.present) {
+      map['last_synced_at'] = Variable<String>(lastSyncedAt.value);
+    }
+    if (error.present) {
+      map['error'] = Variable<String>(error.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppleStatusTableCompanion(')
+          ..write('id: $id, ')
+          ..write('userId: $userId, ')
+          ..write('status: $status, ')
+          ..write('lastSyncedAt: $lastSyncedAt, ')
+          ..write('error: $error, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AppleTaskEventsTableTable extends AppleTaskEventsTable
+    with TableInfo<$AppleTaskEventsTableTable, AppleTaskEventRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AppleTaskEventsTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
+  @override
+  late final GeneratedColumn<String> taskId = GeneratedColumn<String>(
+    'task_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _userIdMeta = const VerificationMeta('userId');
+  @override
+  late final GeneratedColumn<String> userId = GeneratedColumn<String>(
+    'user_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _hrefMeta = const VerificationMeta('href');
+  @override
+  late final GeneratedColumn<String> href = GeneratedColumn<String>(
+    'href',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _etagMeta = const VerificationMeta('etag');
+  @override
+  late final GeneratedColumn<String> etag = GeneratedColumn<String>(
+    'etag',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _errorMeta = const VerificationMeta('error');
+  @override
+  late final GeneratedColumn<String> error = GeneratedColumn<String>(
+    'error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<String> updatedAt = GeneratedColumn<String>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    taskId,
+    userId,
+    href,
+    etag,
+    status,
+    error,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'apple_task_events';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AppleTaskEventRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('task_id')) {
+      context.handle(
+        _taskIdMeta,
+        taskId.isAcceptableOrUnknown(data['task_id']!, _taskIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_taskIdMeta);
+    }
+    if (data.containsKey('user_id')) {
+      context.handle(
+        _userIdMeta,
+        userId.isAcceptableOrUnknown(data['user_id']!, _userIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_userIdMeta);
+    }
+    if (data.containsKey('href')) {
+      context.handle(
+        _hrefMeta,
+        href.isAcceptableOrUnknown(data['href']!, _hrefMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_hrefMeta);
+    }
+    if (data.containsKey('etag')) {
+      context.handle(
+        _etagMeta,
+        etag.isAcceptableOrUnknown(data['etag']!, _etagMeta),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('error')) {
+      context.handle(
+        _errorMeta,
+        error.isAcceptableOrUnknown(data['error']!, _errorMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AppleTaskEventRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AppleTaskEventRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      taskId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}task_id'],
+      )!,
+      userId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_id'],
+      )!,
+      href: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}href'],
+      )!,
+      etag: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}etag'],
+      ),
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      error: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}error'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_at'],
+      ),
+    );
+  }
+
+  @override
+  $AppleTaskEventsTableTable createAlias(String alias) {
+    return $AppleTaskEventsTableTable(attachedDatabase, alias);
+  }
+}
+
+class AppleTaskEventRow extends DataClass
+    implements Insertable<AppleTaskEventRow> {
+  final String id;
+  final String taskId;
+  final String userId;
+  final String href;
+  final String? etag;
+  final String status;
+  final String? error;
+  final String? updatedAt;
+  const AppleTaskEventRow({
+    required this.id,
+    required this.taskId,
+    required this.userId,
+    required this.href,
+    this.etag,
+    required this.status,
+    this.error,
+    this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['task_id'] = Variable<String>(taskId);
+    map['user_id'] = Variable<String>(userId);
+    map['href'] = Variable<String>(href);
+    if (!nullToAbsent || etag != null) {
+      map['etag'] = Variable<String>(etag);
+    }
+    map['status'] = Variable<String>(status);
+    if (!nullToAbsent || error != null) {
+      map['error'] = Variable<String>(error);
+    }
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<String>(updatedAt);
+    }
+    return map;
+  }
+
+  AppleTaskEventsTableCompanion toCompanion(bool nullToAbsent) {
+    return AppleTaskEventsTableCompanion(
+      id: Value(id),
+      taskId: Value(taskId),
+      userId: Value(userId),
+      href: Value(href),
+      etag: etag == null && nullToAbsent ? const Value.absent() : Value(etag),
+      status: Value(status),
+      error: error == null && nullToAbsent
+          ? const Value.absent()
+          : Value(error),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
+    );
+  }
+
+  factory AppleTaskEventRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AppleTaskEventRow(
+      id: serializer.fromJson<String>(json['id']),
+      taskId: serializer.fromJson<String>(json['taskId']),
+      userId: serializer.fromJson<String>(json['userId']),
+      href: serializer.fromJson<String>(json['href']),
+      etag: serializer.fromJson<String?>(json['etag']),
+      status: serializer.fromJson<String>(json['status']),
+      error: serializer.fromJson<String?>(json['error']),
+      updatedAt: serializer.fromJson<String?>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'taskId': serializer.toJson<String>(taskId),
+      'userId': serializer.toJson<String>(userId),
+      'href': serializer.toJson<String>(href),
+      'etag': serializer.toJson<String?>(etag),
+      'status': serializer.toJson<String>(status),
+      'error': serializer.toJson<String?>(error),
+      'updatedAt': serializer.toJson<String?>(updatedAt),
+    };
+  }
+
+  AppleTaskEventRow copyWith({
+    String? id,
+    String? taskId,
+    String? userId,
+    String? href,
+    Value<String?> etag = const Value.absent(),
+    String? status,
+    Value<String?> error = const Value.absent(),
+    Value<String?> updatedAt = const Value.absent(),
+  }) => AppleTaskEventRow(
+    id: id ?? this.id,
+    taskId: taskId ?? this.taskId,
+    userId: userId ?? this.userId,
+    href: href ?? this.href,
+    etag: etag.present ? etag.value : this.etag,
+    status: status ?? this.status,
+    error: error.present ? error.value : this.error,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+  );
+  AppleTaskEventRow copyWithCompanion(AppleTaskEventsTableCompanion data) {
+    return AppleTaskEventRow(
+      id: data.id.present ? data.id.value : this.id,
+      taskId: data.taskId.present ? data.taskId.value : this.taskId,
+      userId: data.userId.present ? data.userId.value : this.userId,
+      href: data.href.present ? data.href.value : this.href,
+      etag: data.etag.present ? data.etag.value : this.etag,
+      status: data.status.present ? data.status.value : this.status,
+      error: data.error.present ? data.error.value : this.error,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppleTaskEventRow(')
+          ..write('id: $id, ')
+          ..write('taskId: $taskId, ')
+          ..write('userId: $userId, ')
+          ..write('href: $href, ')
+          ..write('etag: $etag, ')
+          ..write('status: $status, ')
+          ..write('error: $error, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, taskId, userId, href, etag, status, error, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AppleTaskEventRow &&
+          other.id == this.id &&
+          other.taskId == this.taskId &&
+          other.userId == this.userId &&
+          other.href == this.href &&
+          other.etag == this.etag &&
+          other.status == this.status &&
+          other.error == this.error &&
+          other.updatedAt == this.updatedAt);
+}
+
+class AppleTaskEventsTableCompanion extends UpdateCompanion<AppleTaskEventRow> {
+  final Value<String> id;
+  final Value<String> taskId;
+  final Value<String> userId;
+  final Value<String> href;
+  final Value<String?> etag;
+  final Value<String> status;
+  final Value<String?> error;
+  final Value<String?> updatedAt;
+  final Value<int> rowid;
+  const AppleTaskEventsTableCompanion({
+    this.id = const Value.absent(),
+    this.taskId = const Value.absent(),
+    this.userId = const Value.absent(),
+    this.href = const Value.absent(),
+    this.etag = const Value.absent(),
+    this.status = const Value.absent(),
+    this.error = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AppleTaskEventsTableCompanion.insert({
+    required String id,
+    required String taskId,
+    required String userId,
+    required String href,
+    this.etag = const Value.absent(),
+    required String status,
+    this.error = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       taskId = Value(taskId),
+       userId = Value(userId),
+       href = Value(href),
+       status = Value(status);
+  static Insertable<AppleTaskEventRow> custom({
+    Expression<String>? id,
+    Expression<String>? taskId,
+    Expression<String>? userId,
+    Expression<String>? href,
+    Expression<String>? etag,
+    Expression<String>? status,
+    Expression<String>? error,
+    Expression<String>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (taskId != null) 'task_id': taskId,
+      if (userId != null) 'user_id': userId,
+      if (href != null) 'href': href,
+      if (etag != null) 'etag': etag,
+      if (status != null) 'status': status,
+      if (error != null) 'error': error,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AppleTaskEventsTableCompanion copyWith({
+    Value<String>? id,
+    Value<String>? taskId,
+    Value<String>? userId,
+    Value<String>? href,
+    Value<String?>? etag,
+    Value<String>? status,
+    Value<String?>? error,
+    Value<String?>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return AppleTaskEventsTableCompanion(
+      id: id ?? this.id,
+      taskId: taskId ?? this.taskId,
+      userId: userId ?? this.userId,
+      href: href ?? this.href,
+      etag: etag ?? this.etag,
+      status: status ?? this.status,
+      error: error ?? this.error,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (taskId.present) {
+      map['task_id'] = Variable<String>(taskId.value);
+    }
+    if (userId.present) {
+      map['user_id'] = Variable<String>(userId.value);
+    }
+    if (href.present) {
+      map['href'] = Variable<String>(href.value);
+    }
+    if (etag.present) {
+      map['etag'] = Variable<String>(etag.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (error.present) {
+      map['error'] = Variable<String>(error.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<String>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppleTaskEventsTableCompanion(')
+          ..write('id: $id, ')
+          ..write('taskId: $taskId, ')
+          ..write('userId: $userId, ')
+          ..write('href: $href, ')
+          ..write('etag: $etag, ')
+          ..write('status: $status, ')
+          ..write('error: $error, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $CalendarsTableTable extends CalendarsTable
     with TableInfo<$CalendarsTableTable, CalendarRow> {
   @override
@@ -37,6 +894,17 @@ class $CalendarsTableTable extends CalendarsTable
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
+  );
+  static const VerificationMeta _providerMeta = const VerificationMeta(
+    'provider',
+  );
+  @override
+  late final GeneratedColumn<String> provider = GeneratedColumn<String>(
+    'provider',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
   );
   static const VerificationMeta _nameMeta = const VerificationMeta('name');
   @override
@@ -109,6 +977,7 @@ class $CalendarsTableTable extends CalendarsTable
     id,
     userId,
     googleCalendarId,
+    provider,
     name,
     color,
     shown,
@@ -151,6 +1020,12 @@ class $CalendarsTableTable extends CalendarsTable
       );
     } else if (isInserting) {
       context.missing(_googleCalendarIdMeta);
+    }
+    if (data.containsKey('provider')) {
+      context.handle(
+        _providerMeta,
+        provider.isAcceptableOrUnknown(data['provider']!, _providerMeta),
+      );
     }
     if (data.containsKey('name')) {
       context.handle(
@@ -218,6 +1093,10 @@ class $CalendarsTableTable extends CalendarsTable
         DriftSqlType.string,
         data['${effectivePrefix}google_calendar_id'],
       )!,
+      provider: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}provider'],
+      ),
       name: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}name'],
@@ -255,6 +1134,7 @@ class CalendarRow extends DataClass implements Insertable<CalendarRow> {
   final String id;
   final String userId;
   final String googleCalendarId;
+  final String? provider;
   final String name;
   final String? color;
   final bool shown;
@@ -265,6 +1145,7 @@ class CalendarRow extends DataClass implements Insertable<CalendarRow> {
     required this.id,
     required this.userId,
     required this.googleCalendarId,
+    this.provider,
     required this.name,
     this.color,
     required this.shown,
@@ -278,6 +1159,9 @@ class CalendarRow extends DataClass implements Insertable<CalendarRow> {
     map['id'] = Variable<String>(id);
     map['user_id'] = Variable<String>(userId);
     map['google_calendar_id'] = Variable<String>(googleCalendarId);
+    if (!nullToAbsent || provider != null) {
+      map['provider'] = Variable<String>(provider);
+    }
     map['name'] = Variable<String>(name);
     if (!nullToAbsent || color != null) {
       map['color'] = Variable<String>(color);
@@ -298,6 +1182,9 @@ class CalendarRow extends DataClass implements Insertable<CalendarRow> {
       id: Value(id),
       userId: Value(userId),
       googleCalendarId: Value(googleCalendarId),
+      provider: provider == null && nullToAbsent
+          ? const Value.absent()
+          : Value(provider),
       name: Value(name),
       color: color == null && nullToAbsent
           ? const Value.absent()
@@ -322,6 +1209,7 @@ class CalendarRow extends DataClass implements Insertable<CalendarRow> {
       id: serializer.fromJson<String>(json['id']),
       userId: serializer.fromJson<String>(json['userId']),
       googleCalendarId: serializer.fromJson<String>(json['googleCalendarId']),
+      provider: serializer.fromJson<String?>(json['provider']),
       name: serializer.fromJson<String>(json['name']),
       color: serializer.fromJson<String?>(json['color']),
       shown: serializer.fromJson<bool>(json['shown']),
@@ -337,6 +1225,7 @@ class CalendarRow extends DataClass implements Insertable<CalendarRow> {
       'id': serializer.toJson<String>(id),
       'userId': serializer.toJson<String>(userId),
       'googleCalendarId': serializer.toJson<String>(googleCalendarId),
+      'provider': serializer.toJson<String?>(provider),
       'name': serializer.toJson<String>(name),
       'color': serializer.toJson<String?>(color),
       'shown': serializer.toJson<bool>(shown),
@@ -350,6 +1239,7 @@ class CalendarRow extends DataClass implements Insertable<CalendarRow> {
     String? id,
     String? userId,
     String? googleCalendarId,
+    Value<String?> provider = const Value.absent(),
     String? name,
     Value<String?> color = const Value.absent(),
     bool? shown,
@@ -360,6 +1250,7 @@ class CalendarRow extends DataClass implements Insertable<CalendarRow> {
     id: id ?? this.id,
     userId: userId ?? this.userId,
     googleCalendarId: googleCalendarId ?? this.googleCalendarId,
+    provider: provider.present ? provider.value : this.provider,
     name: name ?? this.name,
     color: color.present ? color.value : this.color,
     shown: shown ?? this.shown,
@@ -374,6 +1265,7 @@ class CalendarRow extends DataClass implements Insertable<CalendarRow> {
       googleCalendarId: data.googleCalendarId.present
           ? data.googleCalendarId.value
           : this.googleCalendarId,
+      provider: data.provider.present ? data.provider.value : this.provider,
       name: data.name.present ? data.name.value : this.name,
       color: data.color.present ? data.color.value : this.color,
       shown: data.shown.present ? data.shown.value : this.shown,
@@ -391,6 +1283,7 @@ class CalendarRow extends DataClass implements Insertable<CalendarRow> {
           ..write('id: $id, ')
           ..write('userId: $userId, ')
           ..write('googleCalendarId: $googleCalendarId, ')
+          ..write('provider: $provider, ')
           ..write('name: $name, ')
           ..write('color: $color, ')
           ..write('shown: $shown, ')
@@ -406,6 +1299,7 @@ class CalendarRow extends DataClass implements Insertable<CalendarRow> {
     id,
     userId,
     googleCalendarId,
+    provider,
     name,
     color,
     shown,
@@ -420,6 +1314,7 @@ class CalendarRow extends DataClass implements Insertable<CalendarRow> {
           other.id == this.id &&
           other.userId == this.userId &&
           other.googleCalendarId == this.googleCalendarId &&
+          other.provider == this.provider &&
           other.name == this.name &&
           other.color == this.color &&
           other.shown == this.shown &&
@@ -432,6 +1327,7 @@ class CalendarsTableCompanion extends UpdateCompanion<CalendarRow> {
   final Value<String> id;
   final Value<String> userId;
   final Value<String> googleCalendarId;
+  final Value<String?> provider;
   final Value<String> name;
   final Value<String?> color;
   final Value<bool> shown;
@@ -443,6 +1339,7 @@ class CalendarsTableCompanion extends UpdateCompanion<CalendarRow> {
     this.id = const Value.absent(),
     this.userId = const Value.absent(),
     this.googleCalendarId = const Value.absent(),
+    this.provider = const Value.absent(),
     this.name = const Value.absent(),
     this.color = const Value.absent(),
     this.shown = const Value.absent(),
@@ -455,6 +1352,7 @@ class CalendarsTableCompanion extends UpdateCompanion<CalendarRow> {
     required String id,
     required String userId,
     required String googleCalendarId,
+    this.provider = const Value.absent(),
     required String name,
     this.color = const Value.absent(),
     required bool shown,
@@ -472,6 +1370,7 @@ class CalendarsTableCompanion extends UpdateCompanion<CalendarRow> {
     Expression<String>? id,
     Expression<String>? userId,
     Expression<String>? googleCalendarId,
+    Expression<String>? provider,
     Expression<String>? name,
     Expression<String>? color,
     Expression<bool>? shown,
@@ -484,6 +1383,7 @@ class CalendarsTableCompanion extends UpdateCompanion<CalendarRow> {
       if (id != null) 'id': id,
       if (userId != null) 'user_id': userId,
       if (googleCalendarId != null) 'google_calendar_id': googleCalendarId,
+      if (provider != null) 'provider': provider,
       if (name != null) 'name': name,
       if (color != null) 'color': color,
       if (shown != null) 'shown': shown,
@@ -498,6 +1398,7 @@ class CalendarsTableCompanion extends UpdateCompanion<CalendarRow> {
     Value<String>? id,
     Value<String>? userId,
     Value<String>? googleCalendarId,
+    Value<String?>? provider,
     Value<String>? name,
     Value<String?>? color,
     Value<bool>? shown,
@@ -510,6 +1411,7 @@ class CalendarsTableCompanion extends UpdateCompanion<CalendarRow> {
       id: id ?? this.id,
       userId: userId ?? this.userId,
       googleCalendarId: googleCalendarId ?? this.googleCalendarId,
+      provider: provider ?? this.provider,
       name: name ?? this.name,
       color: color ?? this.color,
       shown: shown ?? this.shown,
@@ -531,6 +1433,9 @@ class CalendarsTableCompanion extends UpdateCompanion<CalendarRow> {
     }
     if (googleCalendarId.present) {
       map['google_calendar_id'] = Variable<String>(googleCalendarId.value);
+    }
+    if (provider.present) {
+      map['provider'] = Variable<String>(provider.value);
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
@@ -562,6 +1467,7 @@ class CalendarsTableCompanion extends UpdateCompanion<CalendarRow> {
           ..write('id: $id, ')
           ..write('userId: $userId, ')
           ..write('googleCalendarId: $googleCalendarId, ')
+          ..write('provider: $provider, ')
           ..write('name: $name, ')
           ..write('color: $color, ')
           ..write('shown: $shown, ')
@@ -4259,6 +5165,1259 @@ class ProfilesTableCompanion extends UpdateCompanion<ProfileRow> {
   }
 }
 
+class $RepeatsTableTable extends RepeatsTable
+    with TableInfo<$RepeatsTableTable, RepeatRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RepeatsTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _listIdMeta = const VerificationMeta('listId');
+  @override
+  late final GeneratedColumn<String> listId = GeneratedColumn<String>(
+    'list_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _modeMeta = const VerificationMeta('mode');
+  @override
+  late final GeneratedColumn<String> mode = GeneratedColumn<String>(
+    'mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _unitMeta = const VerificationMeta('unit');
+  @override
+  late final GeneratedColumn<String> unit = GeneratedColumn<String>(
+    'unit',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _everyMeta = const VerificationMeta('every');
+  @override
+  late final GeneratedColumn<int> every = GeneratedColumn<int>(
+    'every',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _weekdaysMeta = const VerificationMeta(
+    'weekdays',
+  );
+  @override
+  late final GeneratedColumn<int> weekdays = GeneratedColumn<int>(
+    'weekdays',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _monthDayMeta = const VerificationMeta(
+    'monthDay',
+  );
+  @override
+  late final GeneratedColumn<int> monthDay = GeneratedColumn<int>(
+    'month_day',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _startDateMeta = const VerificationMeta(
+    'startDate',
+  );
+  @override
+  late final GeneratedColumn<String> startDate = GeneratedColumn<String>(
+    'start_date',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _endDateMeta = const VerificationMeta(
+    'endDate',
+  );
+  @override
+  late final GeneratedColumn<String> endDate = GeneratedColumn<String>(
+    'end_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bodyMdMeta = const VerificationMeta('bodyMd');
+  @override
+  late final GeneratedColumn<String> bodyMd = GeneratedColumn<String>(
+    'body_md',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _timeMeta = const VerificationMeta('time');
+  @override
+  late final GeneratedColumn<String> time = GeneratedColumn<String>(
+    'time',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _durationMinMeta = const VerificationMeta(
+    'durationMin',
+  );
+  @override
+  late final GeneratedColumn<int> durationMin = GeneratedColumn<int>(
+    'duration_min',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _reminderMinMeta = const VerificationMeta(
+    'reminderMin',
+  );
+  @override
+  late final GeneratedColumn<int> reminderMin = GeneratedColumn<int>(
+    'reminder_min',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _assigneeIdMeta = const VerificationMeta(
+    'assigneeId',
+  );
+  @override
+  late final GeneratedColumn<String> assigneeId = GeneratedColumn<String>(
+    'assignee_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _turnWithIdMeta = const VerificationMeta(
+    'turnWithId',
+  );
+  @override
+  late final GeneratedColumn<String> turnWithId = GeneratedColumn<String>(
+    'turn_with_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _replacesIdMeta = const VerificationMeta(
+    'replacesId',
+  );
+  @override
+  late final GeneratedColumn<String> replacesId = GeneratedColumn<String>(
+    'replaces_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _replacesFromMeta = const VerificationMeta(
+    'replacesFrom',
+  );
+  @override
+  late final GeneratedColumn<String> replacesFrom = GeneratedColumn<String>(
+    'replaces_from',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _errorMeta = const VerificationMeta('error');
+  @override
+  late final GeneratedColumn<String> error = GeneratedColumn<String>(
+    'error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdByMeta = const VerificationMeta(
+    'createdBy',
+  );
+  @override
+  late final GeneratedColumn<String> createdBy = GeneratedColumn<String>(
+    'created_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<String> createdAt = GeneratedColumn<String>(
+    'created_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<String> updatedAt = GeneratedColumn<String>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<String> deletedAt = GeneratedColumn<String>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    listId,
+    mode,
+    unit,
+    every,
+    weekdays,
+    monthDay,
+    startDate,
+    endDate,
+    title,
+    bodyMd,
+    time,
+    durationMin,
+    reminderMin,
+    assigneeId,
+    turnWithId,
+    replacesId,
+    replacesFrom,
+    error,
+    createdBy,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'repeats';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RepeatRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('list_id')) {
+      context.handle(
+        _listIdMeta,
+        listId.isAcceptableOrUnknown(data['list_id']!, _listIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_listIdMeta);
+    }
+    if (data.containsKey('mode')) {
+      context.handle(
+        _modeMeta,
+        mode.isAcceptableOrUnknown(data['mode']!, _modeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_modeMeta);
+    }
+    if (data.containsKey('unit')) {
+      context.handle(
+        _unitMeta,
+        unit.isAcceptableOrUnknown(data['unit']!, _unitMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_unitMeta);
+    }
+    if (data.containsKey('every')) {
+      context.handle(
+        _everyMeta,
+        every.isAcceptableOrUnknown(data['every']!, _everyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_everyMeta);
+    }
+    if (data.containsKey('weekdays')) {
+      context.handle(
+        _weekdaysMeta,
+        weekdays.isAcceptableOrUnknown(data['weekdays']!, _weekdaysMeta),
+      );
+    }
+    if (data.containsKey('month_day')) {
+      context.handle(
+        _monthDayMeta,
+        monthDay.isAcceptableOrUnknown(data['month_day']!, _monthDayMeta),
+      );
+    }
+    if (data.containsKey('start_date')) {
+      context.handle(
+        _startDateMeta,
+        startDate.isAcceptableOrUnknown(data['start_date']!, _startDateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startDateMeta);
+    }
+    if (data.containsKey('end_date')) {
+      context.handle(
+        _endDateMeta,
+        endDate.isAcceptableOrUnknown(data['end_date']!, _endDateMeta),
+      );
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('body_md')) {
+      context.handle(
+        _bodyMdMeta,
+        bodyMd.isAcceptableOrUnknown(data['body_md']!, _bodyMdMeta),
+      );
+    }
+    if (data.containsKey('time')) {
+      context.handle(
+        _timeMeta,
+        time.isAcceptableOrUnknown(data['time']!, _timeMeta),
+      );
+    }
+    if (data.containsKey('duration_min')) {
+      context.handle(
+        _durationMinMeta,
+        durationMin.isAcceptableOrUnknown(
+          data['duration_min']!,
+          _durationMinMeta,
+        ),
+      );
+    }
+    if (data.containsKey('reminder_min')) {
+      context.handle(
+        _reminderMinMeta,
+        reminderMin.isAcceptableOrUnknown(
+          data['reminder_min']!,
+          _reminderMinMeta,
+        ),
+      );
+    }
+    if (data.containsKey('assignee_id')) {
+      context.handle(
+        _assigneeIdMeta,
+        assigneeId.isAcceptableOrUnknown(data['assignee_id']!, _assigneeIdMeta),
+      );
+    }
+    if (data.containsKey('turn_with_id')) {
+      context.handle(
+        _turnWithIdMeta,
+        turnWithId.isAcceptableOrUnknown(
+          data['turn_with_id']!,
+          _turnWithIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('replaces_id')) {
+      context.handle(
+        _replacesIdMeta,
+        replacesId.isAcceptableOrUnknown(data['replaces_id']!, _replacesIdMeta),
+      );
+    }
+    if (data.containsKey('replaces_from')) {
+      context.handle(
+        _replacesFromMeta,
+        replacesFrom.isAcceptableOrUnknown(
+          data['replaces_from']!,
+          _replacesFromMeta,
+        ),
+      );
+    }
+    if (data.containsKey('error')) {
+      context.handle(
+        _errorMeta,
+        error.isAcceptableOrUnknown(data['error']!, _errorMeta),
+      );
+    }
+    if (data.containsKey('created_by')) {
+      context.handle(
+        _createdByMeta,
+        createdBy.isAcceptableOrUnknown(data['created_by']!, _createdByMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdByMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  RepeatRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RepeatRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      listId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}list_id'],
+      )!,
+      mode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mode'],
+      )!,
+      unit: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit'],
+      )!,
+      every: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}every'],
+      )!,
+      weekdays: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}weekdays'],
+      ),
+      monthDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}month_day'],
+      ),
+      startDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}start_date'],
+      )!,
+      endDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}end_date'],
+      ),
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      bodyMd: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body_md'],
+      ),
+      time: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}time'],
+      ),
+      durationMin: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}duration_min'],
+      ),
+      reminderMin: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reminder_min'],
+      ),
+      assigneeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}assignee_id'],
+      ),
+      turnWithId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}turn_with_id'],
+      ),
+      replacesId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}replaces_id'],
+      ),
+      replacesFrom: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}replaces_from'],
+      ),
+      error: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}error'],
+      ),
+      createdBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_by'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_at'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_at'],
+      ),
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $RepeatsTableTable createAlias(String alias) {
+    return $RepeatsTableTable(attachedDatabase, alias);
+  }
+}
+
+class RepeatRow extends DataClass implements Insertable<RepeatRow> {
+  final String id;
+  final String listId;
+  final String mode;
+  final String unit;
+  final int every;
+  final int? weekdays;
+  final int? monthDay;
+  final String startDate;
+  final String? endDate;
+  final String title;
+  final String? bodyMd;
+  final String? time;
+  final int? durationMin;
+  final int? reminderMin;
+  final String? assigneeId;
+  final String? turnWithId;
+  final String? replacesId;
+  final String? replacesFrom;
+  final String? error;
+  final String createdBy;
+  final String? createdAt;
+  final String? updatedAt;
+  final String? deletedAt;
+  const RepeatRow({
+    required this.id,
+    required this.listId,
+    required this.mode,
+    required this.unit,
+    required this.every,
+    this.weekdays,
+    this.monthDay,
+    required this.startDate,
+    this.endDate,
+    required this.title,
+    this.bodyMd,
+    this.time,
+    this.durationMin,
+    this.reminderMin,
+    this.assigneeId,
+    this.turnWithId,
+    this.replacesId,
+    this.replacesFrom,
+    this.error,
+    required this.createdBy,
+    this.createdAt,
+    this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['list_id'] = Variable<String>(listId);
+    map['mode'] = Variable<String>(mode);
+    map['unit'] = Variable<String>(unit);
+    map['every'] = Variable<int>(every);
+    if (!nullToAbsent || weekdays != null) {
+      map['weekdays'] = Variable<int>(weekdays);
+    }
+    if (!nullToAbsent || monthDay != null) {
+      map['month_day'] = Variable<int>(monthDay);
+    }
+    map['start_date'] = Variable<String>(startDate);
+    if (!nullToAbsent || endDate != null) {
+      map['end_date'] = Variable<String>(endDate);
+    }
+    map['title'] = Variable<String>(title);
+    if (!nullToAbsent || bodyMd != null) {
+      map['body_md'] = Variable<String>(bodyMd);
+    }
+    if (!nullToAbsent || time != null) {
+      map['time'] = Variable<String>(time);
+    }
+    if (!nullToAbsent || durationMin != null) {
+      map['duration_min'] = Variable<int>(durationMin);
+    }
+    if (!nullToAbsent || reminderMin != null) {
+      map['reminder_min'] = Variable<int>(reminderMin);
+    }
+    if (!nullToAbsent || assigneeId != null) {
+      map['assignee_id'] = Variable<String>(assigneeId);
+    }
+    if (!nullToAbsent || turnWithId != null) {
+      map['turn_with_id'] = Variable<String>(turnWithId);
+    }
+    if (!nullToAbsent || replacesId != null) {
+      map['replaces_id'] = Variable<String>(replacesId);
+    }
+    if (!nullToAbsent || replacesFrom != null) {
+      map['replaces_from'] = Variable<String>(replacesFrom);
+    }
+    if (!nullToAbsent || error != null) {
+      map['error'] = Variable<String>(error);
+    }
+    map['created_by'] = Variable<String>(createdBy);
+    if (!nullToAbsent || createdAt != null) {
+      map['created_at'] = Variable<String>(createdAt);
+    }
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<String>(updatedAt);
+    }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<String>(deletedAt);
+    }
+    return map;
+  }
+
+  RepeatsTableCompanion toCompanion(bool nullToAbsent) {
+    return RepeatsTableCompanion(
+      id: Value(id),
+      listId: Value(listId),
+      mode: Value(mode),
+      unit: Value(unit),
+      every: Value(every),
+      weekdays: weekdays == null && nullToAbsent
+          ? const Value.absent()
+          : Value(weekdays),
+      monthDay: monthDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(monthDay),
+      startDate: Value(startDate),
+      endDate: endDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endDate),
+      title: Value(title),
+      bodyMd: bodyMd == null && nullToAbsent
+          ? const Value.absent()
+          : Value(bodyMd),
+      time: time == null && nullToAbsent ? const Value.absent() : Value(time),
+      durationMin: durationMin == null && nullToAbsent
+          ? const Value.absent()
+          : Value(durationMin),
+      reminderMin: reminderMin == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reminderMin),
+      assigneeId: assigneeId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(assigneeId),
+      turnWithId: turnWithId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(turnWithId),
+      replacesId: replacesId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(replacesId),
+      replacesFrom: replacesFrom == null && nullToAbsent
+          ? const Value.absent()
+          : Value(replacesFrom),
+      error: error == null && nullToAbsent
+          ? const Value.absent()
+          : Value(error),
+      createdBy: Value(createdBy),
+      createdAt: createdAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(createdAt),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory RepeatRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RepeatRow(
+      id: serializer.fromJson<String>(json['id']),
+      listId: serializer.fromJson<String>(json['listId']),
+      mode: serializer.fromJson<String>(json['mode']),
+      unit: serializer.fromJson<String>(json['unit']),
+      every: serializer.fromJson<int>(json['every']),
+      weekdays: serializer.fromJson<int?>(json['weekdays']),
+      monthDay: serializer.fromJson<int?>(json['monthDay']),
+      startDate: serializer.fromJson<String>(json['startDate']),
+      endDate: serializer.fromJson<String?>(json['endDate']),
+      title: serializer.fromJson<String>(json['title']),
+      bodyMd: serializer.fromJson<String?>(json['bodyMd']),
+      time: serializer.fromJson<String?>(json['time']),
+      durationMin: serializer.fromJson<int?>(json['durationMin']),
+      reminderMin: serializer.fromJson<int?>(json['reminderMin']),
+      assigneeId: serializer.fromJson<String?>(json['assigneeId']),
+      turnWithId: serializer.fromJson<String?>(json['turnWithId']),
+      replacesId: serializer.fromJson<String?>(json['replacesId']),
+      replacesFrom: serializer.fromJson<String?>(json['replacesFrom']),
+      error: serializer.fromJson<String?>(json['error']),
+      createdBy: serializer.fromJson<String>(json['createdBy']),
+      createdAt: serializer.fromJson<String?>(json['createdAt']),
+      updatedAt: serializer.fromJson<String?>(json['updatedAt']),
+      deletedAt: serializer.fromJson<String?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'listId': serializer.toJson<String>(listId),
+      'mode': serializer.toJson<String>(mode),
+      'unit': serializer.toJson<String>(unit),
+      'every': serializer.toJson<int>(every),
+      'weekdays': serializer.toJson<int?>(weekdays),
+      'monthDay': serializer.toJson<int?>(monthDay),
+      'startDate': serializer.toJson<String>(startDate),
+      'endDate': serializer.toJson<String?>(endDate),
+      'title': serializer.toJson<String>(title),
+      'bodyMd': serializer.toJson<String?>(bodyMd),
+      'time': serializer.toJson<String?>(time),
+      'durationMin': serializer.toJson<int?>(durationMin),
+      'reminderMin': serializer.toJson<int?>(reminderMin),
+      'assigneeId': serializer.toJson<String?>(assigneeId),
+      'turnWithId': serializer.toJson<String?>(turnWithId),
+      'replacesId': serializer.toJson<String?>(replacesId),
+      'replacesFrom': serializer.toJson<String?>(replacesFrom),
+      'error': serializer.toJson<String?>(error),
+      'createdBy': serializer.toJson<String>(createdBy),
+      'createdAt': serializer.toJson<String?>(createdAt),
+      'updatedAt': serializer.toJson<String?>(updatedAt),
+      'deletedAt': serializer.toJson<String?>(deletedAt),
+    };
+  }
+
+  RepeatRow copyWith({
+    String? id,
+    String? listId,
+    String? mode,
+    String? unit,
+    int? every,
+    Value<int?> weekdays = const Value.absent(),
+    Value<int?> monthDay = const Value.absent(),
+    String? startDate,
+    Value<String?> endDate = const Value.absent(),
+    String? title,
+    Value<String?> bodyMd = const Value.absent(),
+    Value<String?> time = const Value.absent(),
+    Value<int?> durationMin = const Value.absent(),
+    Value<int?> reminderMin = const Value.absent(),
+    Value<String?> assigneeId = const Value.absent(),
+    Value<String?> turnWithId = const Value.absent(),
+    Value<String?> replacesId = const Value.absent(),
+    Value<String?> replacesFrom = const Value.absent(),
+    Value<String?> error = const Value.absent(),
+    String? createdBy,
+    Value<String?> createdAt = const Value.absent(),
+    Value<String?> updatedAt = const Value.absent(),
+    Value<String?> deletedAt = const Value.absent(),
+  }) => RepeatRow(
+    id: id ?? this.id,
+    listId: listId ?? this.listId,
+    mode: mode ?? this.mode,
+    unit: unit ?? this.unit,
+    every: every ?? this.every,
+    weekdays: weekdays.present ? weekdays.value : this.weekdays,
+    monthDay: monthDay.present ? monthDay.value : this.monthDay,
+    startDate: startDate ?? this.startDate,
+    endDate: endDate.present ? endDate.value : this.endDate,
+    title: title ?? this.title,
+    bodyMd: bodyMd.present ? bodyMd.value : this.bodyMd,
+    time: time.present ? time.value : this.time,
+    durationMin: durationMin.present ? durationMin.value : this.durationMin,
+    reminderMin: reminderMin.present ? reminderMin.value : this.reminderMin,
+    assigneeId: assigneeId.present ? assigneeId.value : this.assigneeId,
+    turnWithId: turnWithId.present ? turnWithId.value : this.turnWithId,
+    replacesId: replacesId.present ? replacesId.value : this.replacesId,
+    replacesFrom: replacesFrom.present ? replacesFrom.value : this.replacesFrom,
+    error: error.present ? error.value : this.error,
+    createdBy: createdBy ?? this.createdBy,
+    createdAt: createdAt.present ? createdAt.value : this.createdAt,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  RepeatRow copyWithCompanion(RepeatsTableCompanion data) {
+    return RepeatRow(
+      id: data.id.present ? data.id.value : this.id,
+      listId: data.listId.present ? data.listId.value : this.listId,
+      mode: data.mode.present ? data.mode.value : this.mode,
+      unit: data.unit.present ? data.unit.value : this.unit,
+      every: data.every.present ? data.every.value : this.every,
+      weekdays: data.weekdays.present ? data.weekdays.value : this.weekdays,
+      monthDay: data.monthDay.present ? data.monthDay.value : this.monthDay,
+      startDate: data.startDate.present ? data.startDate.value : this.startDate,
+      endDate: data.endDate.present ? data.endDate.value : this.endDate,
+      title: data.title.present ? data.title.value : this.title,
+      bodyMd: data.bodyMd.present ? data.bodyMd.value : this.bodyMd,
+      time: data.time.present ? data.time.value : this.time,
+      durationMin: data.durationMin.present
+          ? data.durationMin.value
+          : this.durationMin,
+      reminderMin: data.reminderMin.present
+          ? data.reminderMin.value
+          : this.reminderMin,
+      assigneeId: data.assigneeId.present
+          ? data.assigneeId.value
+          : this.assigneeId,
+      turnWithId: data.turnWithId.present
+          ? data.turnWithId.value
+          : this.turnWithId,
+      replacesId: data.replacesId.present
+          ? data.replacesId.value
+          : this.replacesId,
+      replacesFrom: data.replacesFrom.present
+          ? data.replacesFrom.value
+          : this.replacesFrom,
+      error: data.error.present ? data.error.value : this.error,
+      createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RepeatRow(')
+          ..write('id: $id, ')
+          ..write('listId: $listId, ')
+          ..write('mode: $mode, ')
+          ..write('unit: $unit, ')
+          ..write('every: $every, ')
+          ..write('weekdays: $weekdays, ')
+          ..write('monthDay: $monthDay, ')
+          ..write('startDate: $startDate, ')
+          ..write('endDate: $endDate, ')
+          ..write('title: $title, ')
+          ..write('bodyMd: $bodyMd, ')
+          ..write('time: $time, ')
+          ..write('durationMin: $durationMin, ')
+          ..write('reminderMin: $reminderMin, ')
+          ..write('assigneeId: $assigneeId, ')
+          ..write('turnWithId: $turnWithId, ')
+          ..write('replacesId: $replacesId, ')
+          ..write('replacesFrom: $replacesFrom, ')
+          ..write('error: $error, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+    id,
+    listId,
+    mode,
+    unit,
+    every,
+    weekdays,
+    monthDay,
+    startDate,
+    endDate,
+    title,
+    bodyMd,
+    time,
+    durationMin,
+    reminderMin,
+    assigneeId,
+    turnWithId,
+    replacesId,
+    replacesFrom,
+    error,
+    createdBy,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  ]);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RepeatRow &&
+          other.id == this.id &&
+          other.listId == this.listId &&
+          other.mode == this.mode &&
+          other.unit == this.unit &&
+          other.every == this.every &&
+          other.weekdays == this.weekdays &&
+          other.monthDay == this.monthDay &&
+          other.startDate == this.startDate &&
+          other.endDate == this.endDate &&
+          other.title == this.title &&
+          other.bodyMd == this.bodyMd &&
+          other.time == this.time &&
+          other.durationMin == this.durationMin &&
+          other.reminderMin == this.reminderMin &&
+          other.assigneeId == this.assigneeId &&
+          other.turnWithId == this.turnWithId &&
+          other.replacesId == this.replacesId &&
+          other.replacesFrom == this.replacesFrom &&
+          other.error == this.error &&
+          other.createdBy == this.createdBy &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class RepeatsTableCompanion extends UpdateCompanion<RepeatRow> {
+  final Value<String> id;
+  final Value<String> listId;
+  final Value<String> mode;
+  final Value<String> unit;
+  final Value<int> every;
+  final Value<int?> weekdays;
+  final Value<int?> monthDay;
+  final Value<String> startDate;
+  final Value<String?> endDate;
+  final Value<String> title;
+  final Value<String?> bodyMd;
+  final Value<String?> time;
+  final Value<int?> durationMin;
+  final Value<int?> reminderMin;
+  final Value<String?> assigneeId;
+  final Value<String?> turnWithId;
+  final Value<String?> replacesId;
+  final Value<String?> replacesFrom;
+  final Value<String?> error;
+  final Value<String> createdBy;
+  final Value<String?> createdAt;
+  final Value<String?> updatedAt;
+  final Value<String?> deletedAt;
+  final Value<int> rowid;
+  const RepeatsTableCompanion({
+    this.id = const Value.absent(),
+    this.listId = const Value.absent(),
+    this.mode = const Value.absent(),
+    this.unit = const Value.absent(),
+    this.every = const Value.absent(),
+    this.weekdays = const Value.absent(),
+    this.monthDay = const Value.absent(),
+    this.startDate = const Value.absent(),
+    this.endDate = const Value.absent(),
+    this.title = const Value.absent(),
+    this.bodyMd = const Value.absent(),
+    this.time = const Value.absent(),
+    this.durationMin = const Value.absent(),
+    this.reminderMin = const Value.absent(),
+    this.assigneeId = const Value.absent(),
+    this.turnWithId = const Value.absent(),
+    this.replacesId = const Value.absent(),
+    this.replacesFrom = const Value.absent(),
+    this.error = const Value.absent(),
+    this.createdBy = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RepeatsTableCompanion.insert({
+    required String id,
+    required String listId,
+    required String mode,
+    required String unit,
+    required int every,
+    this.weekdays = const Value.absent(),
+    this.monthDay = const Value.absent(),
+    required String startDate,
+    this.endDate = const Value.absent(),
+    required String title,
+    this.bodyMd = const Value.absent(),
+    this.time = const Value.absent(),
+    this.durationMin = const Value.absent(),
+    this.reminderMin = const Value.absent(),
+    this.assigneeId = const Value.absent(),
+    this.turnWithId = const Value.absent(),
+    this.replacesId = const Value.absent(),
+    this.replacesFrom = const Value.absent(),
+    this.error = const Value.absent(),
+    required String createdBy,
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       listId = Value(listId),
+       mode = Value(mode),
+       unit = Value(unit),
+       every = Value(every),
+       startDate = Value(startDate),
+       title = Value(title),
+       createdBy = Value(createdBy);
+  static Insertable<RepeatRow> custom({
+    Expression<String>? id,
+    Expression<String>? listId,
+    Expression<String>? mode,
+    Expression<String>? unit,
+    Expression<int>? every,
+    Expression<int>? weekdays,
+    Expression<int>? monthDay,
+    Expression<String>? startDate,
+    Expression<String>? endDate,
+    Expression<String>? title,
+    Expression<String>? bodyMd,
+    Expression<String>? time,
+    Expression<int>? durationMin,
+    Expression<int>? reminderMin,
+    Expression<String>? assigneeId,
+    Expression<String>? turnWithId,
+    Expression<String>? replacesId,
+    Expression<String>? replacesFrom,
+    Expression<String>? error,
+    Expression<String>? createdBy,
+    Expression<String>? createdAt,
+    Expression<String>? updatedAt,
+    Expression<String>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (listId != null) 'list_id': listId,
+      if (mode != null) 'mode': mode,
+      if (unit != null) 'unit': unit,
+      if (every != null) 'every': every,
+      if (weekdays != null) 'weekdays': weekdays,
+      if (monthDay != null) 'month_day': monthDay,
+      if (startDate != null) 'start_date': startDate,
+      if (endDate != null) 'end_date': endDate,
+      if (title != null) 'title': title,
+      if (bodyMd != null) 'body_md': bodyMd,
+      if (time != null) 'time': time,
+      if (durationMin != null) 'duration_min': durationMin,
+      if (reminderMin != null) 'reminder_min': reminderMin,
+      if (assigneeId != null) 'assignee_id': assigneeId,
+      if (turnWithId != null) 'turn_with_id': turnWithId,
+      if (replacesId != null) 'replaces_id': replacesId,
+      if (replacesFrom != null) 'replaces_from': replacesFrom,
+      if (error != null) 'error': error,
+      if (createdBy != null) 'created_by': createdBy,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RepeatsTableCompanion copyWith({
+    Value<String>? id,
+    Value<String>? listId,
+    Value<String>? mode,
+    Value<String>? unit,
+    Value<int>? every,
+    Value<int?>? weekdays,
+    Value<int?>? monthDay,
+    Value<String>? startDate,
+    Value<String?>? endDate,
+    Value<String>? title,
+    Value<String?>? bodyMd,
+    Value<String?>? time,
+    Value<int?>? durationMin,
+    Value<int?>? reminderMin,
+    Value<String?>? assigneeId,
+    Value<String?>? turnWithId,
+    Value<String?>? replacesId,
+    Value<String?>? replacesFrom,
+    Value<String?>? error,
+    Value<String>? createdBy,
+    Value<String?>? createdAt,
+    Value<String?>? updatedAt,
+    Value<String?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return RepeatsTableCompanion(
+      id: id ?? this.id,
+      listId: listId ?? this.listId,
+      mode: mode ?? this.mode,
+      unit: unit ?? this.unit,
+      every: every ?? this.every,
+      weekdays: weekdays ?? this.weekdays,
+      monthDay: monthDay ?? this.monthDay,
+      startDate: startDate ?? this.startDate,
+      endDate: endDate ?? this.endDate,
+      title: title ?? this.title,
+      bodyMd: bodyMd ?? this.bodyMd,
+      time: time ?? this.time,
+      durationMin: durationMin ?? this.durationMin,
+      reminderMin: reminderMin ?? this.reminderMin,
+      assigneeId: assigneeId ?? this.assigneeId,
+      turnWithId: turnWithId ?? this.turnWithId,
+      replacesId: replacesId ?? this.replacesId,
+      replacesFrom: replacesFrom ?? this.replacesFrom,
+      error: error ?? this.error,
+      createdBy: createdBy ?? this.createdBy,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (listId.present) {
+      map['list_id'] = Variable<String>(listId.value);
+    }
+    if (mode.present) {
+      map['mode'] = Variable<String>(mode.value);
+    }
+    if (unit.present) {
+      map['unit'] = Variable<String>(unit.value);
+    }
+    if (every.present) {
+      map['every'] = Variable<int>(every.value);
+    }
+    if (weekdays.present) {
+      map['weekdays'] = Variable<int>(weekdays.value);
+    }
+    if (monthDay.present) {
+      map['month_day'] = Variable<int>(monthDay.value);
+    }
+    if (startDate.present) {
+      map['start_date'] = Variable<String>(startDate.value);
+    }
+    if (endDate.present) {
+      map['end_date'] = Variable<String>(endDate.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (bodyMd.present) {
+      map['body_md'] = Variable<String>(bodyMd.value);
+    }
+    if (time.present) {
+      map['time'] = Variable<String>(time.value);
+    }
+    if (durationMin.present) {
+      map['duration_min'] = Variable<int>(durationMin.value);
+    }
+    if (reminderMin.present) {
+      map['reminder_min'] = Variable<int>(reminderMin.value);
+    }
+    if (assigneeId.present) {
+      map['assignee_id'] = Variable<String>(assigneeId.value);
+    }
+    if (turnWithId.present) {
+      map['turn_with_id'] = Variable<String>(turnWithId.value);
+    }
+    if (replacesId.present) {
+      map['replaces_id'] = Variable<String>(replacesId.value);
+    }
+    if (replacesFrom.present) {
+      map['replaces_from'] = Variable<String>(replacesFrom.value);
+    }
+    if (error.present) {
+      map['error'] = Variable<String>(error.value);
+    }
+    if (createdBy.present) {
+      map['created_by'] = Variable<String>(createdBy.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<String>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<String>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<String>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RepeatsTableCompanion(')
+          ..write('id: $id, ')
+          ..write('listId: $listId, ')
+          ..write('mode: $mode, ')
+          ..write('unit: $unit, ')
+          ..write('every: $every, ')
+          ..write('weekdays: $weekdays, ')
+          ..write('monthDay: $monthDay, ')
+          ..write('startDate: $startDate, ')
+          ..write('endDate: $endDate, ')
+          ..write('title: $title, ')
+          ..write('bodyMd: $bodyMd, ')
+          ..write('time: $time, ')
+          ..write('durationMin: $durationMin, ')
+          ..write('reminderMin: $reminderMin, ')
+          ..write('assigneeId: $assigneeId, ')
+          ..write('turnWithId: $turnWithId, ')
+          ..write('replacesId: $replacesId, ')
+          ..write('replacesFrom: $replacesFrom, ')
+          ..write('error: $error, ')
+          ..write('createdBy: $createdBy, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $TasksTableTable extends TasksTable
     with TableInfo<$TasksTableTable, TaskRow> {
   @override
@@ -4392,6 +6551,28 @@ class $TasksTableTable extends TasksTable
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _repeatIdMeta = const VerificationMeta(
+    'repeatId',
+  );
+  @override
+  late final GeneratedColumn<String> repeatId = GeneratedColumn<String>(
+    'repeat_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _repeatDateMeta = const VerificationMeta(
+    'repeatDate',
+  );
+  @override
+  late final GeneratedColumn<String> repeatDate = GeneratedColumn<String>(
+    'repeat_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -4440,6 +6621,8 @@ class $TasksTableTable extends TasksTable
     createdBy,
     noteId,
     sortKey,
+    repeatId,
+    repeatDate,
     createdAt,
     updatedAt,
     deletedAt,
@@ -4545,6 +6728,18 @@ class $TasksTableTable extends TasksTable
         sortKey.isAcceptableOrUnknown(data['sort_key']!, _sortKeyMeta),
       );
     }
+    if (data.containsKey('repeat_id')) {
+      context.handle(
+        _repeatIdMeta,
+        repeatId.isAcceptableOrUnknown(data['repeat_id']!, _repeatIdMeta),
+      );
+    }
+    if (data.containsKey('repeat_date')) {
+      context.handle(
+        _repeatDateMeta,
+        repeatDate.isAcceptableOrUnknown(data['repeat_date']!, _repeatDateMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -4624,6 +6819,14 @@ class $TasksTableTable extends TasksTable
         DriftSqlType.string,
         data['${effectivePrefix}sort_key'],
       ),
+      repeatId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}repeat_id'],
+      ),
+      repeatDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}repeat_date'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}created_at'],
@@ -4659,6 +6862,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
   final String createdBy;
   final String? noteId;
   final String? sortKey;
+  final String? repeatId;
+  final String? repeatDate;
   final String? createdAt;
   final String? updatedAt;
   final String? deletedAt;
@@ -4676,6 +6881,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     required this.createdBy,
     this.noteId,
     this.sortKey,
+    this.repeatId,
+    this.repeatDate,
     this.createdAt,
     this.updatedAt,
     this.deletedAt,
@@ -4713,6 +6920,12 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     }
     if (!nullToAbsent || sortKey != null) {
       map['sort_key'] = Variable<String>(sortKey);
+    }
+    if (!nullToAbsent || repeatId != null) {
+      map['repeat_id'] = Variable<String>(repeatId);
+    }
+    if (!nullToAbsent || repeatDate != null) {
+      map['repeat_date'] = Variable<String>(repeatDate);
     }
     if (!nullToAbsent || createdAt != null) {
       map['created_at'] = Variable<String>(createdAt);
@@ -4755,6 +6968,12 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       sortKey: sortKey == null && nullToAbsent
           ? const Value.absent()
           : Value(sortKey),
+      repeatId: repeatId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(repeatId),
+      repeatDate: repeatDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(repeatDate),
       createdAt: createdAt == null && nullToAbsent
           ? const Value.absent()
           : Value(createdAt),
@@ -4786,6 +7005,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       createdBy: serializer.fromJson<String>(json['createdBy']),
       noteId: serializer.fromJson<String?>(json['noteId']),
       sortKey: serializer.fromJson<String?>(json['sortKey']),
+      repeatId: serializer.fromJson<String?>(json['repeatId']),
+      repeatDate: serializer.fromJson<String?>(json['repeatDate']),
       createdAt: serializer.fromJson<String?>(json['createdAt']),
       updatedAt: serializer.fromJson<String?>(json['updatedAt']),
       deletedAt: serializer.fromJson<String?>(json['deletedAt']),
@@ -4808,6 +7029,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       'createdBy': serializer.toJson<String>(createdBy),
       'noteId': serializer.toJson<String?>(noteId),
       'sortKey': serializer.toJson<String?>(sortKey),
+      'repeatId': serializer.toJson<String?>(repeatId),
+      'repeatDate': serializer.toJson<String?>(repeatDate),
       'createdAt': serializer.toJson<String?>(createdAt),
       'updatedAt': serializer.toJson<String?>(updatedAt),
       'deletedAt': serializer.toJson<String?>(deletedAt),
@@ -4828,6 +7051,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     String? createdBy,
     Value<String?> noteId = const Value.absent(),
     Value<String?> sortKey = const Value.absent(),
+    Value<String?> repeatId = const Value.absent(),
+    Value<String?> repeatDate = const Value.absent(),
     Value<String?> createdAt = const Value.absent(),
     Value<String?> updatedAt = const Value.absent(),
     Value<String?> deletedAt = const Value.absent(),
@@ -4845,6 +7070,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     createdBy: createdBy ?? this.createdBy,
     noteId: noteId.present ? noteId.value : this.noteId,
     sortKey: sortKey.present ? sortKey.value : this.sortKey,
+    repeatId: repeatId.present ? repeatId.value : this.repeatId,
+    repeatDate: repeatDate.present ? repeatDate.value : this.repeatDate,
     createdAt: createdAt.present ? createdAt.value : this.createdAt,
     updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -4870,6 +7097,10 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
       createdBy: data.createdBy.present ? data.createdBy.value : this.createdBy,
       noteId: data.noteId.present ? data.noteId.value : this.noteId,
       sortKey: data.sortKey.present ? data.sortKey.value : this.sortKey,
+      repeatId: data.repeatId.present ? data.repeatId.value : this.repeatId,
+      repeatDate: data.repeatDate.present
+          ? data.repeatDate.value
+          : this.repeatDate,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -4892,6 +7123,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
           ..write('createdBy: $createdBy, ')
           ..write('noteId: $noteId, ')
           ..write('sortKey: $sortKey, ')
+          ..write('repeatId: $repeatId, ')
+          ..write('repeatDate: $repeatDate, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -4914,6 +7147,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
     createdBy,
     noteId,
     sortKey,
+    repeatId,
+    repeatDate,
     createdAt,
     updatedAt,
     deletedAt,
@@ -4935,6 +7170,8 @@ class TaskRow extends DataClass implements Insertable<TaskRow> {
           other.createdBy == this.createdBy &&
           other.noteId == this.noteId &&
           other.sortKey == this.sortKey &&
+          other.repeatId == this.repeatId &&
+          other.repeatDate == this.repeatDate &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -4954,6 +7191,8 @@ class TasksTableCompanion extends UpdateCompanion<TaskRow> {
   final Value<String> createdBy;
   final Value<String?> noteId;
   final Value<String?> sortKey;
+  final Value<String?> repeatId;
+  final Value<String?> repeatDate;
   final Value<String?> createdAt;
   final Value<String?> updatedAt;
   final Value<String?> deletedAt;
@@ -4972,6 +7211,8 @@ class TasksTableCompanion extends UpdateCompanion<TaskRow> {
     this.createdBy = const Value.absent(),
     this.noteId = const Value.absent(),
     this.sortKey = const Value.absent(),
+    this.repeatId = const Value.absent(),
+    this.repeatDate = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -4991,6 +7232,8 @@ class TasksTableCompanion extends UpdateCompanion<TaskRow> {
     required String createdBy,
     this.noteId = const Value.absent(),
     this.sortKey = const Value.absent(),
+    this.repeatId = const Value.absent(),
+    this.repeatDate = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -5013,6 +7256,8 @@ class TasksTableCompanion extends UpdateCompanion<TaskRow> {
     Expression<String>? createdBy,
     Expression<String>? noteId,
     Expression<String>? sortKey,
+    Expression<String>? repeatId,
+    Expression<String>? repeatDate,
     Expression<String>? createdAt,
     Expression<String>? updatedAt,
     Expression<String>? deletedAt,
@@ -5032,6 +7277,8 @@ class TasksTableCompanion extends UpdateCompanion<TaskRow> {
       if (createdBy != null) 'created_by': createdBy,
       if (noteId != null) 'note_id': noteId,
       if (sortKey != null) 'sort_key': sortKey,
+      if (repeatId != null) 'repeat_id': repeatId,
+      if (repeatDate != null) 'repeat_date': repeatDate,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -5053,6 +7300,8 @@ class TasksTableCompanion extends UpdateCompanion<TaskRow> {
     Value<String>? createdBy,
     Value<String?>? noteId,
     Value<String?>? sortKey,
+    Value<String?>? repeatId,
+    Value<String?>? repeatDate,
     Value<String?>? createdAt,
     Value<String?>? updatedAt,
     Value<String?>? deletedAt,
@@ -5072,6 +7321,8 @@ class TasksTableCompanion extends UpdateCompanion<TaskRow> {
       createdBy: createdBy ?? this.createdBy,
       noteId: noteId ?? this.noteId,
       sortKey: sortKey ?? this.sortKey,
+      repeatId: repeatId ?? this.repeatId,
+      repeatDate: repeatDate ?? this.repeatDate,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -5121,6 +7372,12 @@ class TasksTableCompanion extends UpdateCompanion<TaskRow> {
     if (sortKey.present) {
       map['sort_key'] = Variable<String>(sortKey.value);
     }
+    if (repeatId.present) {
+      map['repeat_id'] = Variable<String>(repeatId.value);
+    }
+    if (repeatDate.present) {
+      map['repeat_date'] = Variable<String>(repeatDate.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<String>(createdAt.value);
     }
@@ -5152,6 +7409,8 @@ class TasksTableCompanion extends UpdateCompanion<TaskRow> {
           ..write('createdBy: $createdBy, ')
           ..write('noteId: $noteId, ')
           ..write('sortKey: $sortKey, ')
+          ..write('repeatId: $repeatId, ')
+          ..write('repeatDate: $repeatDate, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -5983,6 +8242,11 @@ class UserSettingsTableCompanion extends UpdateCompanion<UserSettingsRow> {
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
+  late final $AppleStatusTableTable appleStatusTable = $AppleStatusTableTable(
+    this,
+  );
+  late final $AppleTaskEventsTableTable appleTaskEventsTable =
+      $AppleTaskEventsTableTable(this);
   late final $CalendarsTableTable calendarsTable = $CalendarsTableTable(this);
   late final $CalendarEventsTableTable calendarEventsTable =
       $CalendarEventsTableTable(this);
@@ -5998,6 +8262,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $NoteLinksTableTable noteLinksTable = $NoteLinksTableTable(this);
   late final $NoteTagsTableTable noteTagsTable = $NoteTagsTableTable(this);
   late final $ProfilesTableTable profilesTable = $ProfilesTableTable(this);
+  late final $RepeatsTableTable repeatsTable = $RepeatsTableTable(this);
   late final $TasksTableTable tasksTable = $TasksTableTable(this);
   late final $TaskEventsTableTable taskEventsTable = $TaskEventsTableTable(
     this,
@@ -6009,6 +8274,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
+    appleStatusTable,
+    appleTaskEventsTable,
     calendarsTable,
     calendarEventsTable,
     googleStatusTable,
@@ -6019,17 +8286,520 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     noteLinksTable,
     noteTagsTable,
     profilesTable,
+    repeatsTable,
     tasksTable,
     taskEventsTable,
     userSettingsTable,
   ];
 }
 
+typedef $$AppleStatusTableTableCreateCompanionBuilder =
+    AppleStatusTableCompanion Function({
+      required String id,
+      required String userId,
+      required String status,
+      Value<String?> lastSyncedAt,
+      Value<String?> error,
+      Value<int> rowid,
+    });
+typedef $$AppleStatusTableTableUpdateCompanionBuilder =
+    AppleStatusTableCompanion Function({
+      Value<String> id,
+      Value<String> userId,
+      Value<String> status,
+      Value<String?> lastSyncedAt,
+      Value<String?> error,
+      Value<int> rowid,
+    });
+
+class $$AppleStatusTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AppleStatusTableTable> {
+  $$AppleStatusTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastSyncedAt => $composableBuilder(
+    column: $table.lastSyncedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get error => $composableBuilder(
+    column: $table.error,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AppleStatusTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AppleStatusTableTable> {
+  $$AppleStatusTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastSyncedAt => $composableBuilder(
+    column: $table.lastSyncedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get error => $composableBuilder(
+    column: $table.error,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AppleStatusTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AppleStatusTableTable> {
+  $$AppleStatusTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get lastSyncedAt => $composableBuilder(
+    column: $table.lastSyncedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get error =>
+      $composableBuilder(column: $table.error, builder: (column) => column);
+}
+
+class $$AppleStatusTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AppleStatusTableTable,
+          AppleStatusRow,
+          $$AppleStatusTableTableFilterComposer,
+          $$AppleStatusTableTableOrderingComposer,
+          $$AppleStatusTableTableAnnotationComposer,
+          $$AppleStatusTableTableCreateCompanionBuilder,
+          $$AppleStatusTableTableUpdateCompanionBuilder,
+          (
+            AppleStatusRow,
+            BaseReferences<
+              _$AppDatabase,
+              $AppleStatusTableTable,
+              AppleStatusRow
+            >,
+          ),
+          AppleStatusRow,
+          PrefetchHooks Function()
+        > {
+  $$AppleStatusTableTableTableManager(
+    _$AppDatabase db,
+    $AppleStatusTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AppleStatusTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AppleStatusTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AppleStatusTableTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> userId = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String?> lastSyncedAt = const Value.absent(),
+                Value<String?> error = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AppleStatusTableCompanion(
+                id: id,
+                userId: userId,
+                status: status,
+                lastSyncedAt: lastSyncedAt,
+                error: error,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String userId,
+                required String status,
+                Value<String?> lastSyncedAt = const Value.absent(),
+                Value<String?> error = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AppleStatusTableCompanion.insert(
+                id: id,
+                userId: userId,
+                status: status,
+                lastSyncedAt: lastSyncedAt,
+                error: error,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AppleStatusTableTable, AppleStatusRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $AppleStatusTableTable,
+                    AppleStatusRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AppleStatusTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AppleStatusTableTable,
+      AppleStatusRow,
+      $$AppleStatusTableTableFilterComposer,
+      $$AppleStatusTableTableOrderingComposer,
+      $$AppleStatusTableTableAnnotationComposer,
+      $$AppleStatusTableTableCreateCompanionBuilder,
+      $$AppleStatusTableTableUpdateCompanionBuilder,
+      (
+        AppleStatusRow,
+        BaseReferences<_$AppDatabase, $AppleStatusTableTable, AppleStatusRow>,
+      ),
+      AppleStatusRow,
+      PrefetchHooks Function()
+    >;
+typedef $$AppleTaskEventsTableTableCreateCompanionBuilder =
+    AppleTaskEventsTableCompanion Function({
+      required String id,
+      required String taskId,
+      required String userId,
+      required String href,
+      Value<String?> etag,
+      required String status,
+      Value<String?> error,
+      Value<String?> updatedAt,
+      Value<int> rowid,
+    });
+typedef $$AppleTaskEventsTableTableUpdateCompanionBuilder =
+    AppleTaskEventsTableCompanion Function({
+      Value<String> id,
+      Value<String> taskId,
+      Value<String> userId,
+      Value<String> href,
+      Value<String?> etag,
+      Value<String> status,
+      Value<String?> error,
+      Value<String?> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$AppleTaskEventsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $AppleTaskEventsTableTable> {
+  $$AppleTaskEventsTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get href => $composableBuilder(
+    column: $table.href,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get etag => $composableBuilder(
+    column: $table.etag,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get error => $composableBuilder(
+    column: $table.error,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AppleTaskEventsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $AppleTaskEventsTableTable> {
+  $$AppleTaskEventsTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get userId => $composableBuilder(
+    column: $table.userId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get href => $composableBuilder(
+    column: $table.href,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get etag => $composableBuilder(
+    column: $table.etag,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get error => $composableBuilder(
+    column: $table.error,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AppleTaskEventsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AppleTaskEventsTableTable> {
+  $$AppleTaskEventsTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get taskId =>
+      $composableBuilder(column: $table.taskId, builder: (column) => column);
+
+  GeneratedColumn<String> get userId =>
+      $composableBuilder(column: $table.userId, builder: (column) => column);
+
+  GeneratedColumn<String> get href =>
+      $composableBuilder(column: $table.href, builder: (column) => column);
+
+  GeneratedColumn<String> get etag =>
+      $composableBuilder(column: $table.etag, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get error =>
+      $composableBuilder(column: $table.error, builder: (column) => column);
+
+  GeneratedColumn<String> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$AppleTaskEventsTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AppleTaskEventsTableTable,
+          AppleTaskEventRow,
+          $$AppleTaskEventsTableTableFilterComposer,
+          $$AppleTaskEventsTableTableOrderingComposer,
+          $$AppleTaskEventsTableTableAnnotationComposer,
+          $$AppleTaskEventsTableTableCreateCompanionBuilder,
+          $$AppleTaskEventsTableTableUpdateCompanionBuilder,
+          (
+            AppleTaskEventRow,
+            BaseReferences<
+              _$AppDatabase,
+              $AppleTaskEventsTableTable,
+              AppleTaskEventRow
+            >,
+          ),
+          AppleTaskEventRow,
+          PrefetchHooks Function()
+        > {
+  $$AppleTaskEventsTableTableTableManager(
+    _$AppDatabase db,
+    $AppleTaskEventsTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AppleTaskEventsTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AppleTaskEventsTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$AppleTaskEventsTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> taskId = const Value.absent(),
+                Value<String> userId = const Value.absent(),
+                Value<String> href = const Value.absent(),
+                Value<String?> etag = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<String?> error = const Value.absent(),
+                Value<String?> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AppleTaskEventsTableCompanion(
+                id: id,
+                taskId: taskId,
+                userId: userId,
+                href: href,
+                etag: etag,
+                status: status,
+                error: error,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String taskId,
+                required String userId,
+                required String href,
+                Value<String?> etag = const Value.absent(),
+                required String status,
+                Value<String?> error = const Value.absent(),
+                Value<String?> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AppleTaskEventsTableCompanion.insert(
+                id: id,
+                taskId: taskId,
+                userId: userId,
+                href: href,
+                etag: etag,
+                status: status,
+                error: error,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AppleTaskEventsTableTable, AppleTaskEventRow>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $AppleTaskEventsTableTable,
+                    AppleTaskEventRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AppleTaskEventsTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AppleTaskEventsTableTable,
+      AppleTaskEventRow,
+      $$AppleTaskEventsTableTableFilterComposer,
+      $$AppleTaskEventsTableTableOrderingComposer,
+      $$AppleTaskEventsTableTableAnnotationComposer,
+      $$AppleTaskEventsTableTableCreateCompanionBuilder,
+      $$AppleTaskEventsTableTableUpdateCompanionBuilder,
+      (
+        AppleTaskEventRow,
+        BaseReferences<
+          _$AppDatabase,
+          $AppleTaskEventsTableTable,
+          AppleTaskEventRow
+        >,
+      ),
+      AppleTaskEventRow,
+      PrefetchHooks Function()
+    >;
 typedef $$CalendarsTableTableCreateCompanionBuilder =
     CalendarsTableCompanion Function({
       required String id,
       required String userId,
       required String googleCalendarId,
+      Value<String?> provider,
       required String name,
       Value<String?> color,
       required bool shown,
@@ -6043,6 +8813,7 @@ typedef $$CalendarsTableTableUpdateCompanionBuilder =
       Value<String> id,
       Value<String> userId,
       Value<String> googleCalendarId,
+      Value<String?> provider,
       Value<String> name,
       Value<String?> color,
       Value<bool> shown,
@@ -6073,6 +8844,11 @@ class $$CalendarsTableTableFilterComposer
 
   ColumnFilters<String> get googleCalendarId => $composableBuilder(
     column: $table.googleCalendarId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get provider => $composableBuilder(
+    column: $table.provider,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6131,6 +8907,11 @@ class $$CalendarsTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get provider => $composableBuilder(
+    column: $table.provider,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get name => $composableBuilder(
     column: $table.name,
     builder: (column) => ColumnOrderings(column),
@@ -6181,6 +8962,9 @@ class $$CalendarsTableTableAnnotationComposer
     column: $table.googleCalendarId,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get provider =>
+      $composableBuilder(column: $table.provider, builder: (column) => column);
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
@@ -6239,6 +9023,7 @@ class $$CalendarsTableTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<String> userId = const Value.absent(),
                 Value<String> googleCalendarId = const Value.absent(),
+                Value<String?> provider = const Value.absent(),
                 Value<String> name = const Value.absent(),
                 Value<String?> color = const Value.absent(),
                 Value<bool> shown = const Value.absent(),
@@ -6250,6 +9035,7 @@ class $$CalendarsTableTableTableManager
                 id: id,
                 userId: userId,
                 googleCalendarId: googleCalendarId,
+                provider: provider,
                 name: name,
                 color: color,
                 shown: shown,
@@ -6263,6 +9049,7 @@ class $$CalendarsTableTableTableManager
                 required String id,
                 required String userId,
                 required String googleCalendarId,
+                Value<String?> provider = const Value.absent(),
                 required String name,
                 Value<String?> color = const Value.absent(),
                 required bool shown,
@@ -6274,6 +9061,7 @@ class $$CalendarsTableTableTableManager
                 id: id,
                 userId: userId,
                 googleCalendarId: googleCalendarId,
+                provider: provider,
                 name: name,
                 color: color,
                 shown: shown,
@@ -8410,6 +11198,566 @@ typedef $$ProfilesTableTableProcessedTableManager =
       ProfileRow,
       PrefetchHooks Function()
     >;
+typedef $$RepeatsTableTableCreateCompanionBuilder =
+    RepeatsTableCompanion Function({
+      required String id,
+      required String listId,
+      required String mode,
+      required String unit,
+      required int every,
+      Value<int?> weekdays,
+      Value<int?> monthDay,
+      required String startDate,
+      Value<String?> endDate,
+      required String title,
+      Value<String?> bodyMd,
+      Value<String?> time,
+      Value<int?> durationMin,
+      Value<int?> reminderMin,
+      Value<String?> assigneeId,
+      Value<String?> turnWithId,
+      Value<String?> replacesId,
+      Value<String?> replacesFrom,
+      Value<String?> error,
+      required String createdBy,
+      Value<String?> createdAt,
+      Value<String?> updatedAt,
+      Value<String?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$RepeatsTableTableUpdateCompanionBuilder =
+    RepeatsTableCompanion Function({
+      Value<String> id,
+      Value<String> listId,
+      Value<String> mode,
+      Value<String> unit,
+      Value<int> every,
+      Value<int?> weekdays,
+      Value<int?> monthDay,
+      Value<String> startDate,
+      Value<String?> endDate,
+      Value<String> title,
+      Value<String?> bodyMd,
+      Value<String?> time,
+      Value<int?> durationMin,
+      Value<int?> reminderMin,
+      Value<String?> assigneeId,
+      Value<String?> turnWithId,
+      Value<String?> replacesId,
+      Value<String?> replacesFrom,
+      Value<String?> error,
+      Value<String> createdBy,
+      Value<String?> createdAt,
+      Value<String?> updatedAt,
+      Value<String?> deletedAt,
+      Value<int> rowid,
+    });
+
+class $$RepeatsTableTableFilterComposer
+    extends Composer<_$AppDatabase, $RepeatsTableTable> {
+  $$RepeatsTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get listId => $composableBuilder(
+    column: $table.listId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mode => $composableBuilder(
+    column: $table.mode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit => $composableBuilder(
+    column: $table.unit,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get every => $composableBuilder(
+    column: $table.every,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get weekdays => $composableBuilder(
+    column: $table.weekdays,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get monthDay => $composableBuilder(
+    column: $table.monthDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get endDate => $composableBuilder(
+    column: $table.endDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bodyMd => $composableBuilder(
+    column: $table.bodyMd,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get time => $composableBuilder(
+    column: $table.time,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get durationMin => $composableBuilder(
+    column: $table.durationMin,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reminderMin => $composableBuilder(
+    column: $table.reminderMin,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get assigneeId => $composableBuilder(
+    column: $table.assigneeId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get turnWithId => $composableBuilder(
+    column: $table.turnWithId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get replacesId => $composableBuilder(
+    column: $table.replacesId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get replacesFrom => $composableBuilder(
+    column: $table.replacesFrom,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get error => $composableBuilder(
+    column: $table.error,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$RepeatsTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $RepeatsTableTable> {
+  $$RepeatsTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get listId => $composableBuilder(
+    column: $table.listId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mode => $composableBuilder(
+    column: $table.mode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit => $composableBuilder(
+    column: $table.unit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get every => $composableBuilder(
+    column: $table.every,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get weekdays => $composableBuilder(
+    column: $table.weekdays,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get monthDay => $composableBuilder(
+    column: $table.monthDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get endDate => $composableBuilder(
+    column: $table.endDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bodyMd => $composableBuilder(
+    column: $table.bodyMd,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get time => $composableBuilder(
+    column: $table.time,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get durationMin => $composableBuilder(
+    column: $table.durationMin,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reminderMin => $composableBuilder(
+    column: $table.reminderMin,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get assigneeId => $composableBuilder(
+    column: $table.assigneeId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get turnWithId => $composableBuilder(
+    column: $table.turnWithId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get replacesId => $composableBuilder(
+    column: $table.replacesId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get replacesFrom => $composableBuilder(
+    column: $table.replacesFrom,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get error => $composableBuilder(
+    column: $table.error,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdBy => $composableBuilder(
+    column: $table.createdBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$RepeatsTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RepeatsTableTable> {
+  $$RepeatsTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get listId =>
+      $composableBuilder(column: $table.listId, builder: (column) => column);
+
+  GeneratedColumn<String> get mode =>
+      $composableBuilder(column: $table.mode, builder: (column) => column);
+
+  GeneratedColumn<String> get unit =>
+      $composableBuilder(column: $table.unit, builder: (column) => column);
+
+  GeneratedColumn<int> get every =>
+      $composableBuilder(column: $table.every, builder: (column) => column);
+
+  GeneratedColumn<int> get weekdays =>
+      $composableBuilder(column: $table.weekdays, builder: (column) => column);
+
+  GeneratedColumn<int> get monthDay =>
+      $composableBuilder(column: $table.monthDay, builder: (column) => column);
+
+  GeneratedColumn<String> get startDate =>
+      $composableBuilder(column: $table.startDate, builder: (column) => column);
+
+  GeneratedColumn<String> get endDate =>
+      $composableBuilder(column: $table.endDate, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get bodyMd =>
+      $composableBuilder(column: $table.bodyMd, builder: (column) => column);
+
+  GeneratedColumn<String> get time =>
+      $composableBuilder(column: $table.time, builder: (column) => column);
+
+  GeneratedColumn<int> get durationMin => $composableBuilder(
+    column: $table.durationMin,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get reminderMin => $composableBuilder(
+    column: $table.reminderMin,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get assigneeId => $composableBuilder(
+    column: $table.assigneeId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get turnWithId => $composableBuilder(
+    column: $table.turnWithId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get replacesId => $composableBuilder(
+    column: $table.replacesId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get replacesFrom => $composableBuilder(
+    column: $table.replacesFrom,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get error =>
+      $composableBuilder(column: $table.error, builder: (column) => column);
+
+  GeneratedColumn<String> get createdBy =>
+      $composableBuilder(column: $table.createdBy, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$RepeatsTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RepeatsTableTable,
+          RepeatRow,
+          $$RepeatsTableTableFilterComposer,
+          $$RepeatsTableTableOrderingComposer,
+          $$RepeatsTableTableAnnotationComposer,
+          $$RepeatsTableTableCreateCompanionBuilder,
+          $$RepeatsTableTableUpdateCompanionBuilder,
+          (
+            RepeatRow,
+            BaseReferences<_$AppDatabase, $RepeatsTableTable, RepeatRow>,
+          ),
+          RepeatRow,
+          PrefetchHooks Function()
+        > {
+  $$RepeatsTableTableTableManager(_$AppDatabase db, $RepeatsTableTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RepeatsTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RepeatsTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RepeatsTableTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> listId = const Value.absent(),
+                Value<String> mode = const Value.absent(),
+                Value<String> unit = const Value.absent(),
+                Value<int> every = const Value.absent(),
+                Value<int?> weekdays = const Value.absent(),
+                Value<int?> monthDay = const Value.absent(),
+                Value<String> startDate = const Value.absent(),
+                Value<String?> endDate = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String?> bodyMd = const Value.absent(),
+                Value<String?> time = const Value.absent(),
+                Value<int?> durationMin = const Value.absent(),
+                Value<int?> reminderMin = const Value.absent(),
+                Value<String?> assigneeId = const Value.absent(),
+                Value<String?> turnWithId = const Value.absent(),
+                Value<String?> replacesId = const Value.absent(),
+                Value<String?> replacesFrom = const Value.absent(),
+                Value<String?> error = const Value.absent(),
+                Value<String> createdBy = const Value.absent(),
+                Value<String?> createdAt = const Value.absent(),
+                Value<String?> updatedAt = const Value.absent(),
+                Value<String?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RepeatsTableCompanion(
+                id: id,
+                listId: listId,
+                mode: mode,
+                unit: unit,
+                every: every,
+                weekdays: weekdays,
+                monthDay: monthDay,
+                startDate: startDate,
+                endDate: endDate,
+                title: title,
+                bodyMd: bodyMd,
+                time: time,
+                durationMin: durationMin,
+                reminderMin: reminderMin,
+                assigneeId: assigneeId,
+                turnWithId: turnWithId,
+                replacesId: replacesId,
+                replacesFrom: replacesFrom,
+                error: error,
+                createdBy: createdBy,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String listId,
+                required String mode,
+                required String unit,
+                required int every,
+                Value<int?> weekdays = const Value.absent(),
+                Value<int?> monthDay = const Value.absent(),
+                required String startDate,
+                Value<String?> endDate = const Value.absent(),
+                required String title,
+                Value<String?> bodyMd = const Value.absent(),
+                Value<String?> time = const Value.absent(),
+                Value<int?> durationMin = const Value.absent(),
+                Value<int?> reminderMin = const Value.absent(),
+                Value<String?> assigneeId = const Value.absent(),
+                Value<String?> turnWithId = const Value.absent(),
+                Value<String?> replacesId = const Value.absent(),
+                Value<String?> replacesFrom = const Value.absent(),
+                Value<String?> error = const Value.absent(),
+                required String createdBy,
+                Value<String?> createdAt = const Value.absent(),
+                Value<String?> updatedAt = const Value.absent(),
+                Value<String?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RepeatsTableCompanion.insert(
+                id: id,
+                listId: listId,
+                mode: mode,
+                unit: unit,
+                every: every,
+                weekdays: weekdays,
+                monthDay: monthDay,
+                startDate: startDate,
+                endDate: endDate,
+                title: title,
+                bodyMd: bodyMd,
+                time: time,
+                durationMin: durationMin,
+                reminderMin: reminderMin,
+                assigneeId: assigneeId,
+                turnWithId: turnWithId,
+                replacesId: replacesId,
+                replacesFrom: replacesFrom,
+                error: error,
+                createdBy: createdBy,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$RepeatsTableTable, RepeatRow>(table),
+                  BaseReferences<_$AppDatabase, $RepeatsTableTable, RepeatRow>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RepeatsTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RepeatsTableTable,
+      RepeatRow,
+      $$RepeatsTableTableFilterComposer,
+      $$RepeatsTableTableOrderingComposer,
+      $$RepeatsTableTableAnnotationComposer,
+      $$RepeatsTableTableCreateCompanionBuilder,
+      $$RepeatsTableTableUpdateCompanionBuilder,
+      (RepeatRow, BaseReferences<_$AppDatabase, $RepeatsTableTable, RepeatRow>),
+      RepeatRow,
+      PrefetchHooks Function()
+    >;
 typedef $$TasksTableTableCreateCompanionBuilder = TasksTableCompanion Function({
   required String id,
   required String listId,
@@ -8424,6 +11772,8 @@ typedef $$TasksTableTableCreateCompanionBuilder = TasksTableCompanion Function({
   required String createdBy,
   Value<String?> noteId,
   Value<String?> sortKey,
+  Value<String?> repeatId,
+  Value<String?> repeatDate,
   Value<String?> createdAt,
   Value<String?> updatedAt,
   Value<String?> deletedAt,
@@ -8443,6 +11793,8 @@ typedef $$TasksTableTableUpdateCompanionBuilder = TasksTableCompanion Function({
   Value<String> createdBy,
   Value<String?> noteId,
   Value<String?> sortKey,
+  Value<String?> repeatId,
+  Value<String?> repeatDate,
   Value<String?> createdAt,
   Value<String?> updatedAt,
   Value<String?> deletedAt,
@@ -8520,6 +11872,16 @@ class $$TasksTableTableFilterComposer
 
   ColumnFilters<String> get sortKey => $composableBuilder(
     column: $table.sortKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get repeatId => $composableBuilder(
+    column: $table.repeatId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get repeatDate => $composableBuilder(
+    column: $table.repeatDate,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -8613,6 +11975,16 @@ class $$TasksTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get repeatId => $composableBuilder(
+    column: $table.repeatId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get repeatDate => $composableBuilder(
+    column: $table.repeatDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -8683,6 +12055,14 @@ class $$TasksTableTableAnnotationComposer
   GeneratedColumn<String> get sortKey =>
       $composableBuilder(column: $table.sortKey, builder: (column) => column);
 
+  GeneratedColumn<String> get repeatId =>
+      $composableBuilder(column: $table.repeatId, builder: (column) => column);
+
+  GeneratedColumn<String> get repeatDate => $composableBuilder(
+    column: $table.repeatDate,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -8734,6 +12114,8 @@ class $$TasksTableTableTableManager
                 Value<String> createdBy = const Value.absent(),
                 Value<String?> noteId = const Value.absent(),
                 Value<String?> sortKey = const Value.absent(),
+                Value<String?> repeatId = const Value.absent(),
+                Value<String?> repeatDate = const Value.absent(),
                 Value<String?> createdAt = const Value.absent(),
                 Value<String?> updatedAt = const Value.absent(),
                 Value<String?> deletedAt = const Value.absent(),
@@ -8752,6 +12134,8 @@ class $$TasksTableTableTableManager
                 createdBy: createdBy,
                 noteId: noteId,
                 sortKey: sortKey,
+                repeatId: repeatId,
+                repeatDate: repeatDate,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -8772,6 +12156,8 @@ class $$TasksTableTableTableManager
                 required String createdBy,
                 Value<String?> noteId = const Value.absent(),
                 Value<String?> sortKey = const Value.absent(),
+                Value<String?> repeatId = const Value.absent(),
+                Value<String?> repeatDate = const Value.absent(),
                 Value<String?> createdAt = const Value.absent(),
                 Value<String?> updatedAt = const Value.absent(),
                 Value<String?> deletedAt = const Value.absent(),
@@ -8790,6 +12176,8 @@ class $$TasksTableTableTableManager
                 createdBy: createdBy,
                 noteId: noteId,
                 sortKey: sortKey,
+                repeatId: repeatId,
+                repeatDate: repeatDate,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -9299,6 +12687,10 @@ typedef $$UserSettingsTableTableProcessedTableManager =
 class $AppDatabaseManager {
   final _$AppDatabase _db;
   $AppDatabaseManager(this._db);
+  $$AppleStatusTableTableTableManager get appleStatusTable =>
+      $$AppleStatusTableTableTableManager(_db, _db.appleStatusTable);
+  $$AppleTaskEventsTableTableTableManager get appleTaskEventsTable =>
+      $$AppleTaskEventsTableTableTableManager(_db, _db.appleTaskEventsTable);
   $$CalendarsTableTableTableManager get calendarsTable =>
       $$CalendarsTableTableTableManager(_db, _db.calendarsTable);
   $$CalendarEventsTableTableTableManager get calendarEventsTable =>
@@ -9319,6 +12711,8 @@ class $AppDatabaseManager {
       $$NoteTagsTableTableTableManager(_db, _db.noteTagsTable);
   $$ProfilesTableTableTableManager get profilesTable =>
       $$ProfilesTableTableTableManager(_db, _db.profilesTable);
+  $$RepeatsTableTableTableManager get repeatsTable =>
+      $$RepeatsTableTableTableManager(_db, _db.repeatsTable);
   $$TasksTableTableTableManager get tasksTable =>
       $$TasksTableTableTableManager(_db, _db.tasksTable);
   $$TaskEventsTableTableTableManager get taskEventsTable =>

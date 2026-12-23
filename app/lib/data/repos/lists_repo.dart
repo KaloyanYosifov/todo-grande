@@ -85,9 +85,36 @@ class ListsRepo {
 
   /// Deletes the list with its tasks and notes, as the server does. The
   /// tasks and notes go first, while the user is still a member of the list.
-  Future<void> delete(String id) => db.transaction(() async {
-    await (db.delete(db.tasksTable)..where((t) => t.listId.equals(id))).go();
-    await (db.delete(db.notesTable)..where((n) => n.listId.equals(id))).go();
-    await (db.delete(db.listsTable)..where((l) => l.id.equals(id))).go();
-  });
+  /// One upload takes 200 rows, so the deletes go in parts of 100 with the
+  /// list in the last part. A second delete continues an interrupted one.
+  Future<void> delete(String id) async {
+    final tasks =
+        await (db.selectOnly(db.tasksTable)
+              ..addColumns([db.tasksTable.id])
+              ..where(db.tasksTable.listId.equals(id)))
+            .map((r) => r.read(db.tasksTable.id)!)
+            .get();
+    final notes =
+        await (db.selectOnly(db.notesTable)
+              ..addColumns([db.notesTable.id])
+              ..where(db.notesTable.listId.equals(id)))
+            .map((r) => r.read(db.notesTable.id)!)
+            .get();
+    // Null is the list row, so the list goes in the last part.
+    final rows = [...tasks, ...notes, null];
+    for (var i = 0; i < rows.length; i += 100) {
+      final part = rows.skip(i).take(100).toSet();
+      await db.transaction(() async {
+        await (db.delete(
+          db.tasksTable,
+        )..where((r) => r.id.isIn(tasks.where(part.contains)))).go();
+        await (db.delete(
+          db.notesTable,
+        )..where((r) => r.id.isIn(notes.where(part.contains)))).go();
+        if (part.contains(null)) {
+          await (db.delete(db.listsTable)..where((l) => l.id.equals(id))).go();
+        }
+      });
+    }
+  }
 }

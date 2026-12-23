@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/KaloyanYosifov/todo-grande/api/internal/google"
+	"github.com/KaloyanYosifov/todo-grande/api/internal/repeats"
 )
 
 const (
@@ -50,18 +51,7 @@ func (p *Poller) now() time.Time {
 
 // Run calls RunOnce every interval until ctx ends.
 func (p *Poller) Run(ctx context.Context, every time.Duration) {
-	t := time.NewTicker(every)
-	defer t.Stop()
-	for {
-		if err := p.RunOnce(ctx); err != nil && ctx.Err() == nil {
-			p.Logger.Error("google poll", "error", err)
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-	}
+	runEvery(ctx, every, p.Logger, "google poll", p.RunOnce)
 }
 
 // RunOnce polls each user with Google status ok, one user at a time.
@@ -123,7 +113,7 @@ func (p *Poller) pollUser(ctx context.Context, userID string) error {
 	rows, err := p.Pool.Query(ctx,
 		`SELECT c.id::text, c.google_calendar_id, c.shown, c.is_app_calendar, COALESCE(k.sync_token, '')
 		 FROM calendars c LEFT JOIN calendar_cursors k ON k.calendar_id = c.id
-		 WHERE c.user_id = $1 ORDER BY c.is_app_calendar DESC, c.google_calendar_id`, userID)
+		 WHERE c.user_id = $1 AND c.provider = 'google' ORDER BY c.is_app_calendar DESC, c.google_calendar_id`, userID)
 	if err != nil {
 		return fmt.Errorf("load calendars: %w", err)
 	}
@@ -150,13 +140,15 @@ func (p *Poller) pollUser(ctx context.Context, userID string) error {
 
 // dropCalendar deletes the events and the cursor of a hidden calendar.
 func (p *Poller) dropCalendar(ctx context.Context, calendarID string) error {
-	return pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `DELETE FROM calendar_events WHERE calendar_id = $1`, calendarID); err != nil {
-			return err
-		}
-		_, err := tx.Exec(ctx, `DELETE FROM calendar_cursors WHERE calendar_id = $1`, calendarID)
+	return pgx.BeginFunc(ctx, p.Pool, func(tx pgx.Tx) error { return dropEvents(ctx, tx, calendarID) })
+}
+
+func dropEvents(ctx context.Context, tx pgx.Tx, calendarID string) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM calendar_events WHERE calendar_id = $1`, calendarID); err != nil {
 		return err
-	})
+	}
+	_, err := tx.Exec(ctx, `DELETE FROM calendar_cursors WHERE calendar_id = $1`, calendarID)
+	return err
 }
 
 func (p *Poller) pollCalendar(ctx context.Context, client *google.Client, userID string, loc *time.Location, c pollCalendar) error {
@@ -245,6 +237,23 @@ func storeCalendarEvents(ctx context.Context, tx pgx.Tx, userID, calendarID stri
 	return nil
 }
 
+// updateTask writes the title and the time of a changed event to the task.
+func updateTask(ctx context.Context, tx pgx.Tx, taskID, title string, start, end time.Time, allDay bool,
+	loc *time.Location, updated time.Time) error {
+	if allDay {
+		_, err := tx.Exec(ctx,
+			`UPDATE tasks SET title = $2, date = $3, time = NULL, updated_at = $4 WHERE id = $1`,
+			taskID, title, start.Format(time.DateOnly), updated)
+		return err
+	}
+	local := start.In(loc)
+	duration := int(end.Sub(start).Minutes())
+	_, err := tx.Exec(ctx,
+		`UPDATE tasks SET title = $2, date = $3, time = $4::time, duration_min = $5, updated_at = $6 WHERE id = $1`,
+		taskID, title, local.Format(time.DateOnly), local.Format("15:04"), max(duration, 1), updated)
+	return err
+}
+
 // applyTaskEvent brings a change of a task event in the user's app calendar
 // back to the task. The newer change wins.
 func applyTaskEvent(ctx context.Context, tx pgx.Tx, userID string, loc *time.Location, ev google.Event) error {
@@ -270,6 +279,11 @@ func applyTaskEvent(ctx context.Context, tx pgx.Tx, userID string, loc *time.Loc
 		return err
 	}
 
+	// The lock waits for an upload of the task, so the checks below see it.
+	if _, err := tx.Exec(ctx, `SELECT 1 FROM tasks WHERE id = $1 FOR UPDATE`, taskID); err != nil {
+		return fmt.Errorf("lock task: %w", err)
+	}
+
 	if ev.Status == "cancelled" {
 		// The push removes the event of a user who is no longer a target,
 		// so that delete does not clear the date.
@@ -283,6 +297,21 @@ func applyTaskEvent(ctx context.Context, tx pgx.Tx, userID string, loc *time.Loc
 				return err
 			}
 			if !slices.Contains(targets, userID) {
+				_, err := tx.Exec(ctx, `DELETE FROM task_events WHERE task_id = $1 AND user_id = $2`, taskID, userID)
+				return err
+			}
+			if task.Date != nil && !ev.Updated.IsZero() && task.UpdatedAt.After(ev.Updated) {
+				// The app change is newer than the delete. The push makes the event again.
+				if _, err := tx.Exec(ctx, `DELETE FROM task_events WHERE task_id = $1 AND user_id = $2`, taskID, userID); err != nil {
+					return err
+				}
+				return enqueue()
+			}
+			// The delete of an open repeat task skips its date.
+			if task.RepeatID != nil && !task.Done && !task.Deleted {
+				if err := repeats.SkipTask(ctx, tx, taskID); err != nil {
+					return err
+				}
 				_, err := tx.Exec(ctx, `DELETE FROM task_events WHERE task_id = $1 AND user_id = $2`, taskID, userID)
 				return err
 			}
@@ -303,10 +332,6 @@ func applyTaskEvent(ctx context.Context, tx pgx.Tx, userID string, loc *time.Loc
 		return nil
 	}
 
-	// The lock waits for an upload of the task, so the check below sees it.
-	if _, err := tx.Exec(ctx, `SELECT 1 FROM tasks WHERE id = $1 FOR UPDATE`, taskID); err != nil {
-		return fmt.Errorf("lock task: %w", err)
-	}
 	task, err := loadTask(ctx, tx, taskID)
 	if err != nil || task == nil || task.Deleted {
 		return err
@@ -319,18 +344,7 @@ func applyTaskEvent(ctx context.Context, tx pgx.Tx, userID string, loc *time.Loc
 	if err != nil {
 		return nil
 	}
-	if allDay {
-		_, err = tx.Exec(ctx,
-			`UPDATE tasks SET title = $2, date = $3, time = NULL, updated_at = $4 WHERE id = $1`,
-			taskID, ev.Summary, start.Format(time.DateOnly), ev.Updated)
-	} else {
-		local := start.In(loc)
-		duration := int(end.Sub(start).Minutes())
-		_, err = tx.Exec(ctx,
-			`UPDATE tasks SET title = $2, date = $3, time = $4::time, duration_min = $5, updated_at = $6 WHERE id = $1`,
-			taskID, ev.Summary, local.Format(time.DateOnly), local.Format("15:04"), max(duration, 1), ev.Updated)
-	}
-	if err != nil {
+	if err := updateTask(ctx, tx, taskID, ev.Summary, start, end, allDay, loc, ev.Updated); err != nil {
 		return fmt.Errorf("update task from Google: %w", err)
 	}
 	if _, err := tx.Exec(ctx,

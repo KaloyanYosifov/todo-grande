@@ -133,9 +133,8 @@ class _WhenPickerState extends State<_WhenPicker> {
   Widget _shortcut(String label, DateTime day) => TgButton(
     TgButtonProps(
       label: label,
-      variant: day == _day
-          ? TgButtonVariant.primary
-          : TgButtonVariant.secondary,
+      variant: TgButtonVariant.chip,
+      selected: day == _day,
       onPressed: () => setState(() => _day = day),
     ),
   );
@@ -144,62 +143,64 @@ class _WhenPickerState extends State<_WhenPicker> {
     final hour = _hour;
     final minute = _minute;
     if (hour == null || minute == null) {
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: TgButton(
-          TgButtonProps(
-            label: '+ Add time',
-            variant: TgButtonVariant.text,
-            onPressed: _addTime,
-          ),
+      return TgFormRow(
+        TgFormRowProps(
+          label: 'Time',
+          icon: Icons.schedule,
+          semanticsLabel: 'Add time',
+          onTap: _addTime,
+          child: const Text('+ Add time'),
         ),
       );
     }
     final minutes = {for (var m = 0; m < 60; m += 5) m, minute}.toList()
       ..sort();
-    return Row(
-      children: [
-        const Icon(Icons.schedule, size: 20),
-        const SizedBox(width: 12),
-        TgSelect(
-          key: const ValueKey('when-hour'),
-          TgSelectProps(
-            semanticsLabel: 'Hour',
-            expand: false,
-            options: [for (var h = 0; h < 24; h++) twoDigits(h)],
-            selected: hour,
-            onSelect: (h) => setState(() => _hour = h),
-          ),
-        ),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 6),
-          child: Text(':'),
-        ),
-        TgSelect(
-          key: const ValueKey('when-minute'),
-          TgSelectProps(
-            semanticsLabel: 'Minute',
-            expand: false,
-            options: [for (final m in minutes) twoDigits(m)],
-            selected: minutes.indexOf(minute),
-            onSelect: (i) => setState(() => _minute = minutes[i]),
-          ),
-        ),
-        const Spacer(),
-        Flexible(
-          child: TgButton(
-            TgButtonProps(
-              label: 'No time',
-              semanticsLabel: 'Remove time',
-              variant: TgButtonVariant.text,
-              onPressed: () => setState(() {
-                _hour = null;
-                _minute = null;
-              }),
+    return TgFormRow(
+      TgFormRowProps(
+        label: 'Time',
+        icon: Icons.schedule,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            TgSelect(
+              key: const ValueKey('when-hour'),
+              TgSelectProps(
+                semanticsLabel: 'Hour',
+                expand: false,
+                options: [for (var h = 0; h < 24; h++) twoDigits(h)],
+                selected: hour,
+                onSelect: (h) => setState(() => _hour = h),
+              ),
             ),
-          ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4),
+              child: Text(':'),
+            ),
+            TgSelect(
+              key: const ValueKey('when-minute'),
+              TgSelectProps(
+                semanticsLabel: 'Minute',
+                expand: false,
+                options: [for (final m in minutes) twoDigits(m)],
+                selected: minutes.indexOf(minute),
+                onSelect: (i) => setState(() => _minute = minutes[i]),
+              ),
+            ),
+            const SizedBox(width: 8),
+            TgButton(
+              TgButtonProps(
+                label: '×',
+                semanticsLabel: 'Remove time',
+                variant: TgButtonVariant.round,
+                onPressed: () => setState(() {
+                  _hour = null;
+                  _minute = null;
+                }),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 
@@ -213,22 +214,28 @@ class _WhenPickerState extends State<_WhenPicker> {
       child: TgSheet(
         TgSheetProps(
           title: describeWhen(_result().date, _result().time, widget.now),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _shortcut('Today', today),
-                    _shortcut('Tomorrow', addDays(today, 1)),
-                    _shortcut('Next week', addDays(today, 7)),
-                  ],
-                ),
-                Localizations.override(
+          onClose: () => Navigator.of(context).pop(),
+          tags: [
+            _shortcut('Today', today),
+            _shortcut('Tomorrow', addDays(today, 1)),
+            _shortcut('Next week', addDays(today, 7)),
+          ],
+          startAction: TgButton(
+            TgButtonProps(
+              label: 'No date',
+              semanticsLabel: 'Remove date',
+              variant: TgButtonVariant.text,
+              onPressed: () =>
+                  Navigator.of(context).pop(const When(null, null)),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Localizations.override(
                   context: context,
                   delegates: [_WeekStartDelegate(widget.weekStart)],
                   child: CalendarDatePicker(
@@ -244,20 +251,11 @@ class _WhenPickerState extends State<_WhenPicker> {
                         setState(() => _day = DateTime(d.year, d.month, d.day)),
                   ),
                 ),
-                _time(),
-              ],
-            ),
+              ),
+              TgGroup(TgGroupProps(title: '', children: [_time()])),
+            ],
           ),
           actions: [
-            TgButton(
-              TgButtonProps(
-                label: 'No date',
-                semanticsLabel: 'Remove date',
-                variant: TgButtonVariant.text,
-                onPressed: () =>
-                    Navigator.of(context).pop(const When(null, null)),
-              ),
-            ),
             TgButton(
               TgButtonProps(
                 label: 'Cancel',

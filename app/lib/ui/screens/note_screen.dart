@@ -20,7 +20,6 @@ import '../widgets/note_editor.dart';
 import '../widgets/note_view.dart';
 import '../widgets/sheet_dialog.dart';
 import '../widgets/watch.dart';
-import 'task_sheet.dart' show confirm;
 
 /// One note: the view with live task lines, the editor, the conflict alert
 /// and the backlinks.
@@ -142,14 +141,14 @@ class _NoteScreenState extends State<NoteScreen> {
       context.go(Routes.note(target.id));
       return;
     }
-    if (!await confirm(
+    final create = await ask<bool>(
       context,
-      'No note "$title" yet.',
-      action: 'Create note',
-      semanticsLabel: 'Create note',
-    )) {
-      return;
-    }
+      icon: Icons.note_add_outlined,
+      question: 'No note "$title" yet.',
+      text: 'Do you want to create it?',
+      answers: const [Answer('Create note', true)],
+    );
+    if (create == null) return;
     final id = await s.notes.create(listId: from.listId, title: title);
     if (mounted) context.go(Routes.note(id));
   }
@@ -177,7 +176,7 @@ class _NoteScreenState extends State<NoteScreen> {
           TgSheetProps(
             title: 'Compare',
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

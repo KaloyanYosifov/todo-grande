@@ -11,6 +11,8 @@ part 'app_database.g.dart';
 /// upload queue.
 @DriftDatabase(
   tables: [
+    AppleStatusTable,
+    AppleTaskEventsTable,
     CalendarsTable,
     CalendarEventsTable,
     GoogleStatusTable,
@@ -21,6 +23,7 @@ part 'app_database.g.dart';
     NoteLinksTable,
     NoteTagsTable,
     ProfilesTable,
+    RepeatsTable,
     TasksTable,
     TaskEventsTable,
     UserSettingsTable,

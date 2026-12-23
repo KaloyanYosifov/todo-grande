@@ -1,0 +1,261 @@
+{
+  "description": "Date cases of a repeat rule. The Go and the Dart tests both read this file. In fixed, dates are the first later dates of the rule, and all means that the rule has no more dates. In after, result is date plus the wait.",
+  "fixed": [
+    {
+      "name": "each day",
+      "rule": {
+        "mode": "fixed",
+        "unit": "day",
+        "every": 1,
+        "start_date": "2026-12-22"
+      },
+      "dates": [
+        "2026-12-23",
+        "2026-12-24",
+        "2026-12-25"
+      ]
+    },
+    {
+      "name": "each third day",
+      "rule": {
+        "mode": "fixed",
+        "unit": "day",
+        "every": 3,
+        "start_date": "2026-12-22"
+      },
+      "dates": [
+        "2026-12-25",
+        "2026-12-28",
+        "2026-12-31"
+      ]
+    },
+    {
+      "name": "each day over a clock change",
+      "rule": {
+        "mode": "fixed",
+        "unit": "day",
+        "every": 1,
+        "start_date": "2027-03-27"
+      },
+      "dates": [
+        "2027-03-28",
+        "2027-03-29",
+        "2027-03-30"
+      ]
+    },
+    {
+      "name": "each Tuesday",
+      "rule": {
+        "mode": "fixed",
+        "unit": "week",
+        "every": 1,
+        "weekdays": 2,
+        "start_date": "2026-12-22"
+      },
+      "dates": [
+        "2026-12-29",
+        "2027-01-05",
+        "2027-01-12"
+      ]
+    },
+    {
+      "name": "each second Tuesday",
+      "rule": {
+        "mode": "fixed",
+        "unit": "week",
+        "every": 2,
+        "weekdays": 2,
+        "start_date": "2026-12-22"
+      },
+      "dates": [
+        "2027-01-05",
+        "2027-01-19",
+        "2027-02-02"
+      ]
+    },
+    {
+      "name": "Monday and Thursday",
+      "rule": {
+        "mode": "fixed",
+        "unit": "week",
+        "every": 1,
+        "weekdays": 9,
+        "start_date": "2026-12-24"
+      },
+      "dates": [
+        "2026-12-28",
+        "2026-12-31",
+        "2027-01-04"
+      ]
+    },
+    {
+      "name": "Monday and Thursday, each second week",
+      "rule": {
+        "mode": "fixed",
+        "unit": "week",
+        "every": 2,
+        "weekdays": 9,
+        "start_date": "2026-12-24"
+      },
+      "dates": [
+        "2027-01-04",
+        "2027-01-07",
+        "2027-01-18"
+      ]
+    },
+    {
+      "name": "the first date is not in the rule",
+      "rule": {
+        "mode": "fixed",
+        "unit": "week",
+        "every": 1,
+        "weekdays": 32,
+        "start_date": "2026-12-22"
+      },
+      "dates": [
+        "2026-12-26",
+        "2027-01-02",
+        "2027-01-09"
+      ]
+    },
+    {
+      "name": "Monday to Friday",
+      "rule": {
+        "mode": "fixed",
+        "unit": "week",
+        "every": 1,
+        "weekdays": 31,
+        "start_date": "2026-12-25"
+      },
+      "dates": [
+        "2026-12-28",
+        "2026-12-29",
+        "2026-12-30"
+      ]
+    },
+    {
+      "name": "the 31st",
+      "rule": {
+        "mode": "fixed",
+        "unit": "month",
+        "every": 1,
+        "month_day": 31,
+        "start_date": "2027-01-31"
+      },
+      "dates": [
+        "2027-02-28",
+        "2027-03-31",
+        "2027-04-30"
+      ]
+    },
+    {
+      "name": "the 31st from a short month",
+      "rule": {
+        "mode": "fixed",
+        "unit": "month",
+        "every": 1,
+        "month_day": 31,
+        "start_date": "2027-02-28"
+      },
+      "dates": [
+        "2027-03-31",
+        "2027-04-30",
+        "2027-05-31"
+      ]
+    },
+    {
+      "name": "the 31st in a leap year",
+      "rule": {
+        "mode": "fixed",
+        "unit": "month",
+        "every": 1,
+        "month_day": 31,
+        "start_date": "2028-01-31"
+      },
+      "dates": [
+        "2028-02-29",
+        "2028-03-31",
+        "2028-04-30"
+      ]
+    },
+    {
+      "name": "each third month",
+      "rule": {
+        "mode": "fixed",
+        "unit": "month",
+        "every": 3,
+        "month_day": 15,
+        "start_date": "2026-12-15"
+      },
+      "dates": [
+        "2027-03-15",
+        "2027-06-15",
+        "2027-09-15"
+      ]
+    },
+    {
+      "name": "29 February",
+      "rule": {
+        "mode": "fixed",
+        "unit": "year",
+        "every": 1,
+        "month_day": 29,
+        "start_date": "2028-02-29"
+      },
+      "dates": [
+        "2029-02-28",
+        "2030-02-28",
+        "2031-02-28",
+        "2032-02-29"
+      ]
+    },
+    {
+      "name": "an end date",
+      "rule": {
+        "mode": "fixed",
+        "unit": "week",
+        "every": 1,
+        "weekdays": 2,
+        "start_date": "2026-12-22",
+        "end_date": "2027-01-05"
+      },
+      "dates": [
+        "2026-12-29",
+        "2027-01-05"
+      ],
+      "all": true
+    }
+  ],
+  "after": [
+    {
+      "date": "2026-12-22",
+      "unit": "month",
+      "every": 3,
+      "result": "2027-03-22"
+    },
+    {
+      "date": "2027-01-31",
+      "unit": "month",
+      "every": 1,
+      "result": "2027-02-28"
+    },
+    {
+      "date": "2028-02-29",
+      "unit": "year",
+      "every": 1,
+      "result": "2029-02-28"
+    },
+    {
+      "date": "2026-12-22",
+      "unit": "week",
+      "every": 2,
+      "result": "2027-01-05"
+    },
+    {
+      "date": "2026-12-31",
+      "unit": "day",
+      "every": 1,
+      "result": "2027-01-01"
+    }
+  ]
+}

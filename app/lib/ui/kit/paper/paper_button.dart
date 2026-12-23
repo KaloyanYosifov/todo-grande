@@ -39,6 +39,44 @@ Widget paperButton(BuildContext context, TgButtonProps p) {
       onPressed: p.onPressed,
       child: child,
     ),
+    TgButtonVariant.dangerSoft => FilledButton(
+      style: FilledButton.styleFrom(
+        backgroundColor: c.danger.withValues(alpha: 0.12),
+        foregroundColor: c.danger,
+      ),
+      onPressed: p.onPressed,
+      child: child,
+    ),
+    TgButtonVariant.dangerText => TextButton(
+      style: TextButton.styleFrom(
+        foregroundColor: c.danger,
+        padding: const EdgeInsets.symmetric(horizontal: KSpace.s2),
+      ),
+      onPressed: p.onPressed,
+      child: child,
+    ),
+    TgButtonVariant.chip => Material(
+      color: p.selected ? c.primary : c.fill,
+      borderRadius: BorderRadius.circular(KRadius.lg),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: p.onPressed,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: KSpace.s3,
+            vertical: KSpace.s2,
+          ),
+          child: Text(
+            p.label,
+            style: TextStyle(
+              fontSize: KTextSize.sm,
+              fontWeight: KWeight.medium,
+              color: p.selected ? c.primaryText : c.text,
+            ),
+          ),
+        ),
+      ),
+    ),
     TgButtonVariant.round => Material(
       color: c.surfaceRaised,
       shape: CircleBorder(side: BorderSide(color: c.border)),

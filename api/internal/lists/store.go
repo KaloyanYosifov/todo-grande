@@ -151,7 +151,7 @@ func (s *Store) RemoveMember(ctx context.Context, actorID, listID, targetID stri
 	var listDeleted bool
 	err = tx.QueryRow(ctx,
 		`SELECT m.role, l.deleted_at IS NOT NULL FROM list_members m JOIN lists l ON l.id = m.list_id
-		 WHERE m.list_id = $1 AND m.user_id = $2 FOR UPDATE OF l`, listID, actorID).Scan(&actorRole, &listDeleted)
+		 WHERE m.list_id = $1 AND m.user_id = $2 FOR NO KEY UPDATE OF l`, listID, actorID).Scan(&actorRole, &listDeleted)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -174,6 +174,30 @@ func (s *Store) RemoveMember(ctx context.Context, actorID, listID, targetID stri
 	}
 	if tag.RowsAffected() == 0 {
 		return ErrMemberNotFound
+	}
+	// The repeats change before the tasks, in the lock order of the repeat worker.
+	// Turns that name the user stop, and the open tasks of that repeat lose their assignee.
+	// Two statements, so that the second one sees the tasks of a worker that ran before the first one.
+	rows, err := tx.Query(ctx,
+		`UPDATE repeats SET assignee_id = NULL, turn_with_id = NULL, updated_at = now()
+		 WHERE list_id = $1 AND turn_with_id IS NOT NULL AND $2 IN (assignee_id, turn_with_id)
+		 RETURNING id::text`, listID, targetID)
+	if err != nil {
+		return fmt.Errorf("stop turns: %w", err)
+	}
+	stopped, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return fmt.Errorf("stop turns: %w", err)
+	}
+	if _, err := tx.Exec(ctx,
+		`UPDATE tasks SET assignee_id = NULL, updated_at = now()
+		 WHERE repeat_id = ANY($1::uuid[]) AND done_at IS NULL AND assignee_id IS NOT NULL`, stopped); err != nil {
+		return fmt.Errorf("clear turns: %w", err)
+	}
+	if _, err := tx.Exec(ctx,
+		`UPDATE repeats SET assignee_id = NULL, updated_at = now() WHERE list_id = $1 AND assignee_id = $2`,
+		listID, targetID); err != nil {
+		return fmt.Errorf("clear repeat assignee: %w", err)
 	}
 	if _, err := tx.Exec(ctx,
 		`UPDATE tasks SET assignee_id = NULL, updated_at = now() WHERE list_id = $1 AND assignee_id = $2`,

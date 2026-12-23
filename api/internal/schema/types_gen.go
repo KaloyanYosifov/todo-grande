@@ -9,6 +9,184 @@ import "reflect"
 import "time"
 import "unicode/utf8"
 
+type AppleStatus struct {
+	// Error corresponds to the JSON schema field "error".
+	Error AppleStatusError `json:"error,omitempty,omitzero"`
+
+	// ID corresponds to the JSON schema field "id".
+	ID string `json:"id"`
+
+	// LastSyncedAt corresponds to the JSON schema field "last_synced_at".
+	LastSyncedAt *time.Time `json:"last_synced_at,omitempty,omitzero"`
+
+	// Status corresponds to the JSON schema field "status".
+	Status AppleStatusStatus `json:"status"`
+
+	// UserID corresponds to the JSON schema field "user_id".
+	UserID string `json:"user_id"`
+}
+
+type AppleStatusError *string
+
+type AppleStatusStatus string
+
+const AppleStatusStatusError AppleStatusStatus = "error"
+const AppleStatusStatusNotConnected AppleStatusStatus = "not_connected"
+const AppleStatusStatusOk AppleStatusStatus = "ok"
+const AppleStatusStatusRevoked AppleStatusStatus = "revoked"
+
+var enumValues_AppleStatusStatus = []interface{}{
+	"not_connected",
+	"ok",
+	"revoked",
+	"error",
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *AppleStatusStatus) UnmarshalJSON(value []byte) error {
+	var v string
+	if err := json.Unmarshal(value, &v); err != nil {
+		return err
+	}
+	var ok bool
+	for _, expected := range enumValues_AppleStatusStatus {
+		if reflect.DeepEqual(v, expected) {
+			ok = true
+			break
+		}
+	}
+	if !ok {
+		return fmt.Errorf("invalid value (expected one of %#v): %#v", enumValues_AppleStatusStatus, v)
+	}
+	*j = AppleStatusStatus(v)
+	return nil
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *AppleStatus) UnmarshalJSON(value []byte) error {
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["id"]; raw != nil && !ok {
+		return fmt.Errorf("field id in AppleStatus: required")
+	}
+	if _, ok := raw["status"]; raw != nil && !ok {
+		return fmt.Errorf("field status in AppleStatus: required")
+	}
+	if _, ok := raw["user_id"]; raw != nil && !ok {
+		return fmt.Errorf("field user_id in AppleStatus: required")
+	}
+	type Plain AppleStatus
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	*j = AppleStatus(plain)
+	return nil
+}
+
+type AppleTaskEvent struct {
+	// Error corresponds to the JSON schema field "error".
+	Error AppleTaskEventError `json:"error,omitempty,omitzero"`
+
+	// Etag corresponds to the JSON schema field "etag".
+	Etag AppleTaskEventEtag `json:"etag,omitempty,omitzero"`
+
+	// Href corresponds to the JSON schema field "href".
+	Href string `json:"href"`
+
+	// ID corresponds to the JSON schema field "id".
+	ID string `json:"id"`
+
+	// Status corresponds to the JSON schema field "status".
+	Status AppleTaskEventStatus `json:"status"`
+
+	// TaskID corresponds to the JSON schema field "task_id".
+	TaskID string `json:"task_id"`
+
+	// Set by the server.
+	UpdatedAt *time.Time `json:"updated_at,omitempty,omitzero"`
+
+	// UserID corresponds to the JSON schema field "user_id".
+	UserID string `json:"user_id"`
+}
+
+type AppleTaskEventError *string
+
+type AppleTaskEventEtag *string
+
+type AppleTaskEventStatus string
+
+const AppleTaskEventStatusError AppleTaskEventStatus = "error"
+const AppleTaskEventStatusOk AppleTaskEventStatus = "ok"
+const AppleTaskEventStatusPending AppleTaskEventStatus = "pending"
+
+var enumValues_AppleTaskEventStatus = []interface{}{
+	"pending",
+	"ok",
+	"error",
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *AppleTaskEventStatus) UnmarshalJSON(value []byte) error {
+	var v string
+	if err := json.Unmarshal(value, &v); err != nil {
+		return err
+	}
+	var ok bool
+	for _, expected := range enumValues_AppleTaskEventStatus {
+		if reflect.DeepEqual(v, expected) {
+			ok = true
+			break
+		}
+	}
+	if !ok {
+		return fmt.Errorf("invalid value (expected one of %#v): %#v", enumValues_AppleTaskEventStatus, v)
+	}
+	*j = AppleTaskEventStatus(v)
+	return nil
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *AppleTaskEvent) UnmarshalJSON(value []byte) error {
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["href"]; raw != nil && !ok {
+		return fmt.Errorf("field href in AppleTaskEvent: required")
+	}
+	if _, ok := raw["id"]; raw != nil && !ok {
+		return fmt.Errorf("field id in AppleTaskEvent: required")
+	}
+	if _, ok := raw["status"]; raw != nil && !ok {
+		return fmt.Errorf("field status in AppleTaskEvent: required")
+	}
+	if _, ok := raw["task_id"]; raw != nil && !ok {
+		return fmt.Errorf("field task_id in AppleTaskEvent: required")
+	}
+	if _, ok := raw["user_id"]; raw != nil && !ok {
+		return fmt.Errorf("field user_id in AppleTaskEvent: required")
+	}
+	if _, ok := raw["updated_at"]; raw != nil && ok {
+		return fmt.Errorf("field updated_at in AppleTaskEvent: read only")
+	}
+	type Plain AppleTaskEvent
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if utf8.RuneCountInString(string(plain.Href)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "href", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Href)) > 2048 {
+		return fmt.Errorf("field %s length: must be <= %d", "href", 2048)
+	}
+	*j = AppleTaskEvent(plain)
+	return nil
+}
+
 type Calendar struct {
 	// Color corresponds to the JSON schema field "color".
 	Color CalendarColor `json:"color,omitempty,omitzero"`
@@ -27,6 +205,9 @@ type Calendar struct {
 
 	// Name corresponds to the JSON schema field "name".
 	Name string `json:"name"`
+
+	// Set by the server. No value means google.
+	Provider *CalendarProvider `json:"provider,omitempty,omitzero"`
 
 	// Shown corresponds to the JSON schema field "shown".
 	Shown bool `json:"shown"`
@@ -119,6 +300,36 @@ func (j *CalendarEvent) UnmarshalJSON(value []byte) error {
 	return nil
 }
 
+type CalendarProvider string
+
+const CalendarProviderApple CalendarProvider = "apple"
+const CalendarProviderGoogle CalendarProvider = "google"
+
+var enumValues_CalendarProvider = []interface{}{
+	"google",
+	"apple",
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *CalendarProvider) UnmarshalJSON(value []byte) error {
+	var v string
+	if err := json.Unmarshal(value, &v); err != nil {
+		return err
+	}
+	var ok bool
+	for _, expected := range enumValues_CalendarProvider {
+		if reflect.DeepEqual(v, expected) {
+			ok = true
+			break
+		}
+	}
+	if !ok {
+		return fmt.Errorf("invalid value (expected one of %#v): %#v", enumValues_CalendarProvider, v)
+	}
+	*j = CalendarProvider(v)
+	return nil
+}
+
 // UnmarshalJSON implements json.Unmarshaler.
 func (j *Calendar) UnmarshalJSON(value []byte) error {
 	var raw map[string]interface{}
@@ -145,6 +356,9 @@ func (j *Calendar) UnmarshalJSON(value []byte) error {
 	}
 	if _, ok := raw["created_at"]; raw != nil && ok {
 		return fmt.Errorf("field created_at in Calendar: read only")
+	}
+	if _, ok := raw["provider"]; raw != nil && ok {
+		return fmt.Errorf("field provider in Calendar: read only")
 	}
 	if _, ok := raw["updated_at"]; raw != nil && ok {
 		return fmt.Errorf("field updated_at in Calendar: read only")
@@ -659,6 +873,232 @@ func (j *Profile) UnmarshalJSON(value []byte) error {
 	return nil
 }
 
+type Repeat struct {
+	// AssigneeID corresponds to the JSON schema field "assignee_id".
+	AssigneeID RepeatAssigneeID `json:"assignee_id,omitempty,omitzero"`
+
+	// BodyMd corresponds to the JSON schema field "body_md".
+	BodyMd RepeatBodyMd `json:"body_md,omitempty,omitzero"`
+
+	// Set by the server.
+	CreatedAt *time.Time `json:"created_at,omitempty,omitzero"`
+
+	// CreatedBy corresponds to the JSON schema field "created_by".
+	CreatedBy string `json:"created_by"`
+
+	// DeletedAt corresponds to the JSON schema field "deleted_at".
+	DeletedAt *time.Time `json:"deleted_at,omitempty,omitzero"`
+
+	// DurationMin corresponds to the JSON schema field "duration_min".
+	DurationMin RepeatDurationMin `json:"duration_min,omitempty,omitzero"`
+
+	// EndDate corresponds to the JSON schema field "end_date".
+	EndDate *types.SerializableDate `json:"end_date,omitempty,omitzero"`
+
+	// Set by the server.
+	Error RepeatError `json:"error,omitempty,omitzero"`
+
+	// Every corresponds to the JSON schema field "every".
+	Every int `json:"every"`
+
+	// ID corresponds to the JSON schema field "id".
+	ID string `json:"id"`
+
+	// ListID corresponds to the JSON schema field "list_id".
+	ListID string `json:"list_id"`
+
+	// Mode corresponds to the JSON schema field "mode".
+	Mode RepeatMode `json:"mode"`
+
+	// Fixed months and years only. A month with fewer days uses its last day.
+	MonthDay RepeatMonthDay `json:"month_day,omitempty,omitzero"`
+
+	// ReminderMin corresponds to the JSON schema field "reminder_min".
+	ReminderMin RepeatReminderMin `json:"reminder_min,omitempty,omitzero"`
+
+	// The original date of the first task that this repeat takes over.
+	ReplacesFrom *types.SerializableDate `json:"replaces_from,omitempty,omitzero"`
+
+	// The repeat that this one replaces from replaces_from on. The server ends or
+	// stops it.
+	ReplacesID RepeatReplacesID `json:"replaces_id,omitempty,omitzero"`
+
+	// The date of the first task.
+	StartDate types.SerializableDate `json:"start_date"`
+
+	// Local wall-clock time, HH:MM or HH:MM:SS. JSON Schema format time needs a UTC
+	// offset, and PostgreSQL time has none.
+	Time RepeatTime `json:"time,omitempty,omitzero"`
+
+	// Title corresponds to the JSON schema field "title".
+	Title string `json:"title"`
+
+	// TurnWithID corresponds to the JSON schema field "turn_with_id".
+	TurnWithID RepeatTurnWithID `json:"turn_with_id,omitempty,omitzero"`
+
+	// Unit corresponds to the JSON schema field "unit".
+	Unit RepeatUnit `json:"unit"`
+
+	// Set by the server.
+	UpdatedAt *time.Time `json:"updated_at,omitempty,omitzero"`
+
+	// Fixed weeks only: the sum of 1 for Monday, 2 for Tuesday and so on to 64 for
+	// Sunday.
+	Weekdays RepeatWeekdays `json:"weekdays,omitempty,omitzero"`
+}
+
+type RepeatAssigneeID *string
+
+type RepeatBodyMd *string
+
+type RepeatDurationMin *int
+
+// Set by the server.
+type RepeatError *string
+
+type RepeatMode string
+
+const RepeatModeAfterDone RepeatMode = "after_done"
+const RepeatModeFixed RepeatMode = "fixed"
+
+var enumValues_RepeatMode = []interface{}{
+	"fixed",
+	"after_done",
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *RepeatMode) UnmarshalJSON(value []byte) error {
+	var v string
+	if err := json.Unmarshal(value, &v); err != nil {
+		return err
+	}
+	var ok bool
+	for _, expected := range enumValues_RepeatMode {
+		if reflect.DeepEqual(v, expected) {
+			ok = true
+			break
+		}
+	}
+	if !ok {
+		return fmt.Errorf("invalid value (expected one of %#v): %#v", enumValues_RepeatMode, v)
+	}
+	*j = RepeatMode(v)
+	return nil
+}
+
+// Fixed months and years only. A month with fewer days uses its last day.
+type RepeatMonthDay *int
+
+type RepeatReminderMin *int
+
+// The repeat that this one replaces from replaces_from on. The server ends or
+// stops it.
+type RepeatReplacesID *string
+
+// Local wall-clock time, HH:MM or HH:MM:SS. JSON Schema format time needs a UTC
+// offset, and PostgreSQL time has none.
+type RepeatTime *string
+
+type RepeatTurnWithID *string
+
+type RepeatUnit string
+
+const RepeatUnitDay RepeatUnit = "day"
+const RepeatUnitMonth RepeatUnit = "month"
+const RepeatUnitWeek RepeatUnit = "week"
+const RepeatUnitYear RepeatUnit = "year"
+
+var enumValues_RepeatUnit = []interface{}{
+	"day",
+	"week",
+	"month",
+	"year",
+}
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *RepeatUnit) UnmarshalJSON(value []byte) error {
+	var v string
+	if err := json.Unmarshal(value, &v); err != nil {
+		return err
+	}
+	var ok bool
+	for _, expected := range enumValues_RepeatUnit {
+		if reflect.DeepEqual(v, expected) {
+			ok = true
+			break
+		}
+	}
+	if !ok {
+		return fmt.Errorf("invalid value (expected one of %#v): %#v", enumValues_RepeatUnit, v)
+	}
+	*j = RepeatUnit(v)
+	return nil
+}
+
+// Fixed weeks only: the sum of 1 for Monday, 2 for Tuesday and so on to 64 for
+// Sunday.
+type RepeatWeekdays *int
+
+// UnmarshalJSON implements json.Unmarshaler.
+func (j *Repeat) UnmarshalJSON(value []byte) error {
+	var raw map[string]interface{}
+	if err := json.Unmarshal(value, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["created_by"]; raw != nil && !ok {
+		return fmt.Errorf("field created_by in Repeat: required")
+	}
+	if _, ok := raw["every"]; raw != nil && !ok {
+		return fmt.Errorf("field every in Repeat: required")
+	}
+	if _, ok := raw["id"]; raw != nil && !ok {
+		return fmt.Errorf("field id in Repeat: required")
+	}
+	if _, ok := raw["list_id"]; raw != nil && !ok {
+		return fmt.Errorf("field list_id in Repeat: required")
+	}
+	if _, ok := raw["mode"]; raw != nil && !ok {
+		return fmt.Errorf("field mode in Repeat: required")
+	}
+	if _, ok := raw["start_date"]; raw != nil && !ok {
+		return fmt.Errorf("field start_date in Repeat: required")
+	}
+	if _, ok := raw["title"]; raw != nil && !ok {
+		return fmt.Errorf("field title in Repeat: required")
+	}
+	if _, ok := raw["unit"]; raw != nil && !ok {
+		return fmt.Errorf("field unit in Repeat: required")
+	}
+	if _, ok := raw["created_at"]; raw != nil && ok {
+		return fmt.Errorf("field created_at in Repeat: read only")
+	}
+	if _, ok := raw["error"]; raw != nil && ok {
+		return fmt.Errorf("field error in Repeat: read only")
+	}
+	if _, ok := raw["updated_at"]; raw != nil && ok {
+		return fmt.Errorf("field updated_at in Repeat: read only")
+	}
+	type Plain Repeat
+	var plain Plain
+	if err := json.Unmarshal(value, &plain); err != nil {
+		return err
+	}
+	if 365 < plain.Every {
+		return fmt.Errorf("field %s: must be <= %v", "every", 365)
+	}
+	if 1 > plain.Every {
+		return fmt.Errorf("field %s: must be >= %v", "every", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Title)) < 1 {
+		return fmt.Errorf("field %s length: must be >= %d", "title", 1)
+	}
+	if utf8.RuneCountInString(string(plain.Title)) > 500 {
+		return fmt.Errorf("field %s length: must be <= %d", "title", 500)
+	}
+	*j = Repeat(plain)
+	return nil
+}
+
 type Task struct {
 	// AssigneeID corresponds to the JSON schema field "assignee_id".
 	AssigneeID TaskAssigneeID `json:"assignee_id,omitempty,omitzero"`
@@ -695,6 +1135,12 @@ type Task struct {
 
 	// ReminderMin corresponds to the JSON schema field "reminder_min".
 	ReminderMin TaskReminderMin `json:"reminder_min,omitempty,omitzero"`
+
+	// The original date of a repeat task. A move changes date, never repeat_date.
+	RepeatDate *types.SerializableDate `json:"repeat_date,omitempty,omitzero"`
+
+	// RepeatID corresponds to the JSON schema field "repeat_id".
+	RepeatID TaskRepeatID `json:"repeat_id,omitempty,omitzero"`
 
 	// SortKey corresponds to the JSON schema field "sort_key".
 	SortKey TaskSortKey `json:"sort_key,omitempty,omitzero"`
@@ -814,6 +1260,8 @@ type TaskNoteID *string
 
 type TaskReminderMin *int
 
+type TaskRepeatID *string
+
 type TaskSortKey *string
 
 // Local wall-clock time, HH:MM or HH:MM:SS. JSON Schema format time needs a UTC
@@ -912,6 +1360,7 @@ type UploadOpTable string
 const UploadOpTableCalendars UploadOpTable = "calendars"
 const UploadOpTableLists UploadOpTable = "lists"
 const UploadOpTableNotes UploadOpTable = "notes"
+const UploadOpTableRepeats UploadOpTable = "repeats"
 const UploadOpTableTasks UploadOpTable = "tasks"
 const UploadOpTableUserSettings UploadOpTable = "user_settings"
 
@@ -921,6 +1370,7 @@ var enumValues_UploadOpTable = []interface{}{
 	"notes",
 	"calendars",
 	"user_settings",
+	"repeats",
 }
 
 // UnmarshalJSON implements json.Unmarshaler.
@@ -1055,6 +1505,6 @@ func (j *UserSettings) UnmarshalJSON(value []byte) error {
 	return nil
 }
 
-const SchemaVersion = 1
+const SchemaVersion = 2
 
-const MinSupportedSchemaVersion = 1
+const MinSupportedSchemaVersion = 2

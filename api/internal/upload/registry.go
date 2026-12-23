@@ -51,6 +51,12 @@ func Registry() syncupload.Registry {
 				Mode:    syncupload.PatchOnly,
 				Scope:   syncupload.OwnerScope("user_id"),
 			},
+			"repeats": {
+				// The server sets error.
+				Columns: slices.DeleteFunc(syncupload.ColumnsOf(schema.Repeat{}), func(c string) bool { return c == "error" }),
+				Mode:    syncupload.ReadWrite,
+				Scope:   listScope(),
+			},
 			"user_settings": {
 				Columns: syncupload.ColumnsOf(schema.UserSettings{}),
 				Mode:    syncupload.PatchOnly,

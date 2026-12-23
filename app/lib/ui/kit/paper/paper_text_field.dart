@@ -28,7 +28,13 @@ Widget paperTextField(BuildContext context, TgTextFieldProps p) {
     autofocus: p.autofocus,
     maxLines: p.obscure ? 1 : p.maxLines,
     minLines: multiLine && !p.bare ? 6 : null,
-    style: p.bare ? TextStyle(fontSize: KTextSize.lg, color: c.text) : null,
+    style: p.bare
+        ? TextStyle(
+            fontSize: p.heading ? KTextSize.xl : KTextSize.lg,
+            fontWeight: p.heading ? KWeight.bold : null,
+            color: c.text,
+          )
+        : null,
     decoration: p.bare
         ? InputDecoration(
             border: InputBorder.none,

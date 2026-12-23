@@ -18,6 +18,10 @@ const (
 	DefaultGoogleAPIBase  = "https://www.googleapis.com"
 )
 
+// DefaultAppleCalDAVURL is the iCloud calendar server. The e2e stack points
+// the setting at Radicale.
+const DefaultAppleCalDAVURL = "https://caldav.icloud.com"
+
 type Config struct {
 	DatabaseURL       string
 	ListenAddr        string
@@ -30,7 +34,7 @@ type Config struct {
 	// AuthJWKSURL is where the api reads the public keys of the auth service.
 	AuthJWKSURL string
 
-	// SecretboxKey seals the Google refresh tokens.
+	// SecretboxKey seals the Google refresh tokens and the Apple passwords.
 	SecretboxKey []byte
 
 	GoogleClientID     string
@@ -40,6 +44,10 @@ type Config struct {
 	GoogleAPIBase      string
 	// GooglePollInterval is how often the poller reads the Google calendars.
 	GooglePollInterval time.Duration
+
+	AppleCalDAVURL string
+	// ApplePollInterval is how often the poller reads the Apple calendars.
+	ApplePollInterval time.Duration
 }
 
 // Load reads the configuration through getenv (os.Getenv in production).
@@ -66,6 +74,9 @@ func Load(getenv func(string) string) (*Config, error) {
 		GoogleTokenURL:     DefaultGoogleTokenURL,
 		GoogleAPIBase:      DefaultGoogleAPIBase,
 		GooglePollInterval: 3 * time.Minute,
+
+		AppleCalDAVURL:    DefaultAppleCalDAVURL,
+		ApplePollInterval: 3 * time.Minute,
 	}
 	if cfg.ListenAddr == "" {
 		cfg.ListenAddr = ":8080"
@@ -100,25 +111,34 @@ func Load(getenv func(string) string) (*Config, error) {
 		"GOOGLE_AUTH_URL":  &cfg.GoogleAuthURL,
 		"GOOGLE_TOKEN_URL": &cfg.GoogleTokenURL,
 		"GOOGLE_API_BASE":  &cfg.GoogleAPIBase,
+		"APPLE_CALDAV_URL": &cfg.AppleCalDAVURL,
 	} {
 		if v := strings.TrimSpace(getenv(name)); v != "" {
 			u, err := url.Parse(v)
 			if err != nil || u.Scheme == "" || u.Host == "" {
 				errs = append(errs, fmt.Errorf("%s: must be an absolute URL with a scheme and a host", name))
 			}
+			if name == "APPLE_CALDAV_URL" && err == nil && u.Scheme != "https" && strings.HasSuffix(u.Hostname(), ".icloud.com") {
+				errs = append(errs, fmt.Errorf("%s: iCloud needs https, because each request has the password", name))
+			}
 			*dst = strings.TrimRight(v, "/")
 		}
 	}
 
-	if v := strings.TrimSpace(getenv("GOOGLE_POLL_INTERVAL")); v != "" {
-		d, err := time.ParseDuration(v)
-		switch {
-		case err != nil:
-			errs = append(errs, fmt.Errorf("GOOGLE_POLL_INTERVAL: %w", err))
-		case d <= 0:
-			errs = append(errs, errors.New("GOOGLE_POLL_INTERVAL: must be greater than 0"))
-		default:
-			cfg.GooglePollInterval = d
+	for name, dst := range map[string]*time.Duration{
+		"GOOGLE_POLL_INTERVAL": &cfg.GooglePollInterval,
+		"APPLE_POLL_INTERVAL":  &cfg.ApplePollInterval,
+	} {
+		if v := strings.TrimSpace(getenv(name)); v != "" {
+			d, err := time.ParseDuration(v)
+			switch {
+			case err != nil:
+				errs = append(errs, fmt.Errorf("%s: %w", name, err))
+			case d <= 0:
+				errs = append(errs, fmt.Errorf("%s: must be greater than 0", name))
+			default:
+				*dst = d
+			}
 		}
 	}
 

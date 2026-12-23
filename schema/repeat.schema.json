@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "repeat.schema.json",
+  "title": "Repeat",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "list_id",
+    "mode",
+    "unit",
+    "every",
+    "start_date",
+    "title",
+    "created_by"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "list_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "fixed",
+        "after_done"
+      ]
+    },
+    "unit": {
+      "type": "string",
+      "enum": [
+        "day",
+        "week",
+        "month",
+        "year"
+      ]
+    },
+    "every": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 365
+    },
+    "weekdays": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 127,
+      "description": "Fixed weeks only: the sum of 1 for Monday, 2 for Tuesday and so on to 64 for Sunday."
+    },
+    "month_day": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 31,
+      "description": "Fixed months and years only. A month with fewer days uses its last day."
+    },
+    "start_date": {
+      "type": "string",
+      "format": "date",
+      "description": "The date of the first task."
+    },
+    "end_date": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    },
+    "body_md": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 0,
+      "maxLength": 20000
+    },
+    "time": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$",
+      "description": "Local wall-clock time, HH:MM or HH:MM:SS. JSON Schema format time needs a UTC offset, and PostgreSQL time has none."
+    },
+    "duration_min": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1,
+      "maximum": 1440
+    },
+    "reminder_min": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 40320
+    },
+    "assignee_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "turn_with_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid"
+    },
+    "replaces_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uuid",
+      "description": "The repeat that this one replaces from replaces_from on. The server ends or stops it."
+    },
+    "replaces_from": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date",
+      "description": "The original date of the first task that this repeat takes over."
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 0,
+      "maxLength": 2000,
+      "readOnly": true,
+      "description": "Set by the server."
+    },
+    "created_by": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "readOnly": true,
+      "description": "Set by the server."
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "readOnly": true,
+      "description": "Set by the server."
+    },
+    "deleted_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    }
+  }
+}
