@@ -3,9 +3,13 @@ DEV_ENV := deploy/compose/dev.env
 AUTH_ENV := deploy/compose/auth.env
 E2E_COMPOSE := docker compose -f $(COMPOSE_FILE) -f deploy/compose/docker-compose.e2e.yml
 IOS_SIMULATOR ?= iPhone 17e
+# The URLs for ios-device. The defaults are the production URLs.
+IOS_API_URL ?= https://todo.kyosifov.com
+IOS_POWERSYNC_URL ?= https://todo-sync.kyosifov.com
+IOS_AUTH_URL ?= https://auth.kyosifov.com
 E2E_DEFINES := --dart-define=API_URL=http://localhost:28080 --dart-define=POWERSYNC_URL=http://localhost:28081 --dart-define=AUTH_URL=http://localhost:27090
 
-.PHONY: vulncheck gosec security generate check-generated generate-app test-api test-app test stack-up stack-down e2e-stack-up e2e-stack-down e2e-web e2e-macos e2e-ios e2e-maestro
+.PHONY: vulncheck gosec security generate check-generated generate-app test-api test-app test stack-up stack-down ios-device e2e-stack-up e2e-stack-down e2e-web e2e-macos e2e-ios e2e-maestro
 
 generate:
 	npm --prefix schema ci --no-audit --no-fund --silent
@@ -49,6 +53,13 @@ stack-up: $(DEV_ENV) $(AUTH_ENV)
 
 stack-down: $(DEV_ENV) $(AUTH_ENV)
 	docker compose -f $(COMPOSE_FILE) down -v
+
+# Builds a release of the iOS app and installs it on a real device.
+ios-device:
+	@test -n "$(IOS_TEAM)" && test -n "$(IOS_DEVICE)" || { echo "Usage: make ios-device IOS_TEAM=<Apple team id> IOS_DEVICE=<name or id from 'xcrun devicectl list devices'>" >&2; exit 1; }
+	cd app && FLUTTER_XCODE_DEVELOPMENT_TEAM="$(IOS_TEAM)" flutter build ios --release \
+		--dart-define=API_URL="$(IOS_API_URL)" --dart-define=POWERSYNC_URL="$(IOS_POWERSYNC_URL)" --dart-define=AUTH_URL="$(IOS_AUTH_URL)"
+	xcrun devicectl device install app --device "$(IOS_DEVICE)" app/build/ios/iphoneos/Runner.app
 
 # The e2e stack has its own database. The suites delete its data, never the dev data.
 e2e-stack-up: $(DEV_ENV) $(AUTH_ENV)
