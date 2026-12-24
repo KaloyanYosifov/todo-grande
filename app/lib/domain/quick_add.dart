@@ -77,9 +77,7 @@ const _months = {
   'december': 12,
 };
 
-const _numbers = {
-  'a': 1,
-  'an': 1,
+const _hours = {
   'one': 1,
   'two': 2,
   'three': 3,
@@ -90,7 +88,11 @@ const _numbers = {
   'eight': 8,
   'nine': 9,
   'ten': 10,
+  'eleven': 11,
+  'twelve': 12,
 };
+
+const _numbers = {'a': 1, 'an': 1, ..._hours};
 
 const _units = {
   'm': 'minute',
@@ -133,7 +135,6 @@ int daysBetween(DateTime from, DateTime to) => DateTime.utc(
   to.day,
 ).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
 
-final _time = RegExp(r'^([01]?\d|2[0-3]):([0-5]\d)$');
 final _iso = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
 final _dayMonth = RegExp(r'^(\d{1,2})\.(\d{1,2})\.?$');
 final _minutes = RegExp(r'^(\d{1,5})(m|h)$');
@@ -300,6 +301,241 @@ _DatePhrase? _dayOfMonth(
   final date = _nextDate(today, month, int.parse(ordinal[1]!));
   if (date == null) return null;
   return (date: date, time: null, length: j - i + 1);
+}
+
+const _tens = {
+  'five': 5,
+  'ten': 10,
+  'fifteen': 15,
+  'twenty': 20,
+  'thirty': 30,
+  'forty': 40,
+  'fifty': 50,
+};
+
+enum _DayPart { am, pm, night }
+
+const _dayParts = {
+  'morning': _DayPart.am,
+  'afternoon': _DayPart.pm,
+  'evening': _DayPart.pm,
+  'night': _DayPart.night,
+};
+
+final _clockWord = RegExp(
+  r'^([01]?\d|2[0-3])(?::([0-5]\d))?(?:([ap])\.?m\.?)?[.,]?$',
+);
+final _amPm = RegExp(r'^([ap])\.?m\.?,?$');
+final _twoDigits = RegExp(r'^[0-5]\d$');
+final _oClock = RegExp(r"^o['’]?clock$");
+
+/// The hour from 0 to 23 of [hour] in [part] of the day.
+int _hour24(int hour, _DayPart? part) => switch (part) {
+  _DayPart.am => hour == 12 ? 0 : hour,
+  _DayPart.pm => hour < 12 ? hour + 12 : hour,
+  _DayPart.night when hour == 12 => 0,
+  _DayPart.night when hour >= 5 && hour < 12 => hour + 12,
+  _ => hour,
+};
+
+/// A day part from word [j] on, for example "in the evening" or "tonight".
+/// [today] is true for "tonight" and "this evening".
+({_DayPart part, bool today, int end})? _dayPart(List<String> words, int j) {
+  String? at(int k) => k < words.length ? words[k].toLowerCase() : null;
+  if (at(j) == 'tonight') {
+    return (part: _DayPart.night, today: true, end: j + 1);
+  }
+  if (at(j) == 'at' && at(j + 1) == 'night') {
+    return (part: _DayPart.night, today: false, end: j + 2);
+  }
+  final isThis = at(j) == 'this';
+  if (!isThis && !(at(j) == 'in' && at(j + 1) == 'the')) return null;
+  final k = isThis ? j + 1 : j + 2;
+  final part = _dayParts[at(k)];
+  return part == null ? null : (part: part, today: isThis, end: k + 1);
+}
+
+/// The minutes from word [j] on, as "30", "thirty" or "forty five".
+({int minutes, int end})? _spokenMinutes(List<String> words, int j) {
+  String? at(int k) => k < words.length ? words[k].toLowerCase() : null;
+  final word = at(j) ?? '';
+  if (_twoDigits.hasMatch(word)) return (minutes: int.parse(word), end: j + 1);
+  final tens = _tens[word];
+  if (tens == null) return null;
+  return tens >= 20 && at(j + 1) == 'five'
+      ? (minutes: tens + 5, end: j + 2)
+      : (minutes: tens, end: j + 1);
+}
+
+/// A time phrase. [today] is true for "tonight". [nextDay] is true for an
+/// hour after midnight that belongs to the night of the named day.
+/// [partStart] and [partEnd] are the words of a day part that comes after the
+/// date, as in "at 8 tomorrow evening".
+typedef _TimePhrase = ({
+  String time,
+  bool today,
+  bool nextDay,
+  int length,
+  int? partStart,
+  int? partEnd,
+});
+
+/// The time phrase that starts at word [i] of [words], or null: "18:00",
+/// "8 pm", "at eight in the evening" or "tonight at half past eight". A bare
+/// hour needs "at" and a phrase or an end of the text next to it, so that
+/// "look at 5 houses" stays a title. [afterDate] is true if a date phrase
+/// ends before word [i], and [first] if the title has no word yet.
+_TimePhrase? _timePhrase(
+  List<String> words,
+  int i,
+  DateTime now, {
+  required bool afterDate,
+  required bool first,
+}) {
+  String? at(int j) => j < words.length ? words[j].toLowerCase() : null;
+  final today = DateTime(now.year, now.month, now.day);
+  var j = i;
+  _DayPart? part;
+  var isToday = false;
+  // The part belongs to a named day, as in "tonight" or "friday night".
+  var ofDay = false;
+
+  // "tonight at", "in the evening at", or "evening at" after "tomorrow".
+  final lead = _dayPart(words, i);
+  if (lead != null) {
+    part = lead.part;
+    isToday = ofDay = lead.today;
+    j = lead.end;
+  } else if (afterDate && _dayParts[at(i)] != null) {
+    part = _dayParts[at(i)];
+    ofDay = true;
+    j = i + 1;
+  }
+  final hasAt = at(j) == 'at';
+  if (part != null && !hasAt) return null;
+  if (hasAt) j++;
+
+  if (hasAt && (at(j) == 'noon' || at(j) == 'midnight')) {
+    final midnight = at(j) == 'midnight';
+    final tail = _dayPart(words, j + 1);
+    final end = tail != null && tail.today ? tail.end : j + 1;
+    return (
+      time: midnight ? '00:00' : '12:00',
+      today: isToday || end > j + 1,
+      nextDay: midnight,
+      length: end - i,
+      partStart: null,
+      partEnd: null,
+    );
+  }
+
+  // The minutes that "half past", "quarter to" or "ten past" add.
+  int? shift;
+  if (hasAt) {
+    final k = at(j) == 'a' ? j + 1 : j;
+    final spoken = switch (at(k)) {
+      'half' => (minutes: 30, end: k + 1),
+      'quarter' => (minutes: 15, end: k + 1),
+      '5' => (minutes: 5, end: k + 1),
+      _ => _spokenMinutes(words, k),
+    };
+    final direction = spoken == null ? null : at(spoken.end);
+    if (direction == 'past') {
+      shift = spoken!.minutes;
+    } else if (direction == 'to' && at(k) != 'half') {
+      // "at 8 to 10" is a range of hours.
+      if (spoken!.minutes % 5 == 0) shift = -spoken.minutes;
+    }
+    if (shift != null) j = spoken!.end + 1;
+  }
+
+  final clock = _clockWord.firstMatch(at(j) ?? '');
+  final hour = clock == null ? _hours[at(j)] : int.parse(clock[1]!);
+  if (hour == null) return null;
+  j++;
+  var minute = shift ?? int.parse(clock?[2] ?? '0');
+  var clear = shift != null || clock?[2] != null;
+  if (hasAt && !clear) {
+    final spoken = _spokenMinutes(words, j);
+    if (spoken != null && !_units.containsKey(at(spoken.end))) {
+      minute = spoken.minutes;
+      clear = true;
+      j = spoken.end;
+    }
+  }
+  if (_oClock.hasMatch(at(j) ?? '')) {
+    clear = clear || hasAt;
+    j++;
+  }
+  var half = clock?[3];
+  if (half == null) {
+    half = _amPm.firstMatch(at(j) ?? '')?[1];
+    if (half != null) j++;
+  }
+  final tail = _dayPart(words, j);
+  if (tail != null && (clear || hasAt || half != null)) {
+    clear = true;
+    part = tail.part;
+    isToday = isToday || tail.today;
+    ofDay = ofDay || tail.today;
+    j = tail.end;
+  }
+
+  // "at 8 tomorrow evening": the date stays for the caller.
+  int? partStart, partEnd;
+  final dateLength = j < words.length && (clear || hasAt || half != null)
+      ? _datePhrase(words, j, now)?.length ??
+            _repeatPhrase(words, j, today)?.length
+      : null;
+  if (dateLength != null) {
+    final k = j + dateLength;
+    final word = _dayParts[at(k)];
+    final phrase = word == null
+        ? _dayPart(words, k)
+        : (part: word, today: false, end: k + 1);
+    if (phrase != null) {
+      part = phrase.part;
+      ofDay = true;
+      partStart = k;
+      partEnd = phrase.end;
+    }
+  }
+
+  final night = ofDay && part == _DayPart.night;
+  if (half != null) {
+    clear = true;
+    part = half == 'a' ? _DayPart.am : _DayPart.pm;
+  }
+  if (!clear && !hasAt) return null;
+  if (!clear && part == null && at(j) != null && dateLength == null) {
+    final next = at(j)!;
+    final phrase =
+        next == 'remind' ||
+        next.startsWith('#') ||
+        _minutesOf(next, 1, 1440) != null;
+    if (!phrase) {
+      final number = _number.hasMatch(next) || _hours.containsKey(next);
+      final range =
+          const {'of', 'past'}.contains(next) ||
+          (next == 'to' &&
+              (_clockWord.hasMatch(at(j + 1) ?? '') ||
+                  _hours.containsKey(at(j + 1))));
+      // "at 12 Main Street" is a place.
+      final name = words[j] != next && !(afterDate && first);
+      if (!(first || afterDate) || number || range || name) return null;
+    }
+  }
+
+  final minutes = (_hour24(hour, part) * 60 + minute) % 1440;
+  final h = minutes ~/ 60;
+  return (
+    time: '${twoDigits(h)}:${twoDigits(minutes % 60)}',
+    today: isToday,
+    nextDay: night && h < 5,
+    length: j - i,
+    partStart: partStart,
+    partEnd: partEnd,
+  );
 }
 
 const _repeatUnits = {
@@ -506,15 +742,29 @@ QuickAdd parseQuickAdd(
   _RepeatPhrase? repeatPhrase;
   final shown = day == null ? today : DateTime(day.year, day.month, day.day);
 
+  // The index of the first word after the last date or repeat phrase.
+  int? dateEnd;
+
+  // The words of a day part that a time phrase before it already used.
+  int? partStart, partEnd;
+  var nextDay = false;
+
   for (var i = 0; i < words.length; i++) {
     final word = words[i];
     final lower = word.toLowerCase();
+
+    if (i == partStart) {
+      if (!readDates) title.addAll(words.sublist(i, partEnd));
+      i = partEnd! - 1;
+      continue;
+    }
 
     // Before the date phrase, because "every monday" has a date word.
     if (readDates && repeatPhrase == null) {
       repeatPhrase = _repeatPhrase(words, i, shown);
       if (repeatPhrase != null) {
         i += repeatPhrase.length - 1;
+        dateEnd = i + 1;
         continue;
       }
     }
@@ -553,23 +803,26 @@ QuickAdd parseQuickAdd(
         title.addAll(words.sublist(i, i + phrase.length));
       }
       i += phrase.length - 1;
+      dateEnd = i + 1;
       continue;
     }
-    // "at" leaves the title only with a time that the parser reads.
-    if (lower == 'at' &&
-        time == null &&
-        i + 1 < words.length &&
-        _time.hasMatch(words[i + 1])) {
-      final t = _time.firstMatch(words[i + 1])!;
-      time = '${twoDigits(int.parse(t[1]!))}:${t[2]}';
-      if (!readDates) title.addAll(words.sublist(i, i + 2));
-      i++;
-      continue;
-    }
-    final t = _time.firstMatch(word);
-    if (time == null && t != null) {
-      time = '${twoDigits(int.parse(t[1]!))}:${t[2]}';
-      if (!readDates) title.add(word);
+    final clock = time == null
+        ? _timePhrase(
+            words,
+            i,
+            now,
+            afterDate: dateEnd == i,
+            first: title.isEmpty,
+          )
+        : null;
+    if (clock != null) {
+      time = clock.time;
+      if (repeatPhrase == null && clock.today) date ??= today;
+      nextDay = clock.nextDay;
+      partStart = clock.partStart;
+      partEnd = clock.partEnd;
+      if (!readDates) title.addAll(words.sublist(i, i + clock.length));
+      i += clock.length - 1;
       continue;
     }
     final minutes = _minutesOf(lower, 1, 1440);
@@ -584,6 +837,7 @@ QuickAdd parseQuickAdd(
     date = null;
     time = null;
   }
+  if (nextDay && date != null) date = addDays(date, 1);
   RepeatRule? repeat;
   final p = repeatPhrase;
   if (p != null) {

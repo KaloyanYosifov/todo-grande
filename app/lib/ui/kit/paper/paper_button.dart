@@ -78,8 +78,10 @@ Widget paperButton(BuildContext context, TgButtonProps p) {
       ),
     ),
     TgButtonVariant.round => Material(
-      color: c.surfaceRaised,
-      shape: CircleBorder(side: BorderSide(color: c.border)),
+      color: p.selected ? c.primary : c.surfaceRaised,
+      shape: CircleBorder(
+        side: BorderSide(color: p.selected ? c.primary : c.border),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: p.onPressed,
@@ -87,10 +89,16 @@ Widget paperButton(BuildContext context, TgButtonProps p) {
           width: 32,
           height: 32,
           child: Center(
-            child: Text(
-              p.label,
-              style: TextStyle(fontSize: KTextSize.lg, color: c.text),
-            ),
+            child: p.icon == null
+                ? Text(
+                    p.label,
+                    style: TextStyle(fontSize: KTextSize.lg, color: c.text),
+                  )
+                : Icon(
+                    p.icon,
+                    size: KTextSize.lg,
+                    color: p.selected ? c.primaryText : c.text,
+                  ),
           ),
         ),
       ),

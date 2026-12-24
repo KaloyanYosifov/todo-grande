@@ -11,6 +11,7 @@ import '../../data/repos/calendar_repo.dart';
 import '../../data/repos/lists_repo.dart';
 import '../../data/repos/repeats_repo.dart';
 import '../../data/repos/tasks_repo.dart';
+import '../../data/voice_input.dart';
 import '../../domain/quick_add.dart';
 import '../../domain/repeat.dart';
 import '../components/components.dart';
@@ -31,6 +32,30 @@ String _whenInText(String date, DateTime now) {
   final w = describeWhen(date, null, now);
   return w == 'Today' || w == 'Tomorrow' ? w.toLowerCase() : w;
 }
+
+String _voiceProblemText(VoiceProblem problem) => switch (problem) {
+  VoiceProblem.notAllowed =>
+    kIsWeb
+        ? 'Allow the microphone for this page in your browser, and try again.'
+        : 'Allow the microphone and speech recognition for Todo Grande in the '
+              'settings of your device, and try again.',
+  VoiceProblem.noMicrophone => 'Connect a microphone, and try again.',
+  VoiceProblem.dictationOff =>
+    kIsWeb
+        ? 'The speech service of this browser is off. For Safari, turn on '
+              'Siri or Dictation in the settings of your device.'
+        : 'Turn on Dictation for English in the keyboard settings of your '
+              'device, and try again.',
+  VoiceProblem.notSupported =>
+    'This browser has no speech recognition. Use Chrome, Edge or Safari.',
+  VoiceProblem.noService =>
+    'This browser cannot reach a speech service. In Brave, turn on "On-device '
+        'speech recognition" in the privacy settings, or use Chrome, Edge or '
+        'Safari.',
+  VoiceProblem.noSpeech => 'I heard no words. Try again.',
+  VoiceProblem.failed =>
+    'Speech recognition does not work now. Try again, or type the task.',
+};
 
 /// Today: a summary, quick add, and the overdue, today and done rows. With a
 /// [date], it shows the tasks and the events of that day.
@@ -66,6 +91,15 @@ class _TodayScreenState extends State<TodayScreen> {
   /// False after "Not a date", until the field is empty again.
   bool _readDates = true;
 
+  late VoiceInput _voice;
+
+  /// The text of the field after the last spoken words, or null when the
+  /// speech does not own the field.
+  String? _voiceText;
+
+  /// The last problem, with the text of the field at that time.
+  ({VoiceProblem kind, String text})? _voiceProblem;
+
   DateTime _today(AppServices s) {
     final now = s.now();
     return DateTime(now.year, now.month, now.day);
@@ -81,6 +115,7 @@ class _TodayScreenState extends State<TodayScreen> {
     super.didChangeDependencies();
     if (_tasks != null) return;
     final s = AppScope.of(context);
+    _voice = s.voice;
     _watchDay(s);
     _lists = s.lists.watchLists();
     final open = widget.openTaskId;
@@ -112,10 +147,18 @@ class _TodayScreenState extends State<TodayScreen> {
   @override
   void initState() {
     super.initState();
-    _quick.addListener(_resetReadDates);
+    _quick.addListener(_onQuickText);
   }
 
-  void _resetReadDates() {
+  void _onQuickText() {
+    // An edit or an Enter takes the field from the speech.
+    if (_voiceText != null && _voiceText != _quick.text) {
+      _voiceText = null;
+      unawaited(_voice.cancel());
+    }
+    if (_voiceProblem != null && _voiceProblem!.text != _quick.text) {
+      setState(() => _voiceProblem = null);
+    }
     if (_quick.text.trim().isEmpty && !_readDates) {
       setState(() => _readDates = true);
     }
@@ -124,9 +167,44 @@ class _TodayScreenState extends State<TodayScreen> {
   @override
   void dispose() {
     _midnight?.cancel();
+    // The next screen can already show the state of the speech, and it cannot
+    // rebuild during a dispose.
+    if (_voiceText != null) scheduleMicrotask(_voice.cancel);
     _quick.dispose();
     _quickFocus.dispose();
     super.dispose();
+  }
+
+  /// Starts the speech after the text of the field, or stops it.
+  void _toggleVoice(bool phone) {
+    if (_voice.state.value != VoiceState.off) {
+      unawaited(_voice.stop());
+      return;
+    }
+    setState(() => _voiceProblem = null);
+    // A phone needs the room of the keyboard. On a desktop, Enter then adds
+    // the task.
+    phone ? _quickFocus.unfocus() : _quickFocus.requestFocus();
+    final before = _quick.text.trim();
+    _voiceText = _quick.text;
+    unawaited(
+      _voice.start(
+        onWords: (words) {
+          if (!mounted || _voiceText == null) return;
+          final text = before.isEmpty ? words : '$before $words';
+          if (text == _quick.text) return;
+          _voiceText = text;
+          _quick.value = TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: text.length),
+          );
+        },
+        onProblem: (kind) {
+          if (!mounted || _voiceText == null) return;
+          setState(() => _voiceProblem = (kind: kind, text: _quick.text));
+        },
+      ),
+    );
   }
 
   void _goDay(DateTime day) {
@@ -158,7 +236,7 @@ class _TodayScreenState extends State<TodayScreen> {
     );
   }
 
-  Future<void> _add(List<ListRow> lists) async {
+  Future<void> _add(List<ListRow> lists, {bool keepFocus = true}) async {
     final text = _quick.text.trim();
     if (text.isEmpty) return;
     final s = AppScope.of(context);
@@ -178,7 +256,9 @@ class _TodayScreenState extends State<TodayScreen> {
     // The next task can follow at once. Flutter web closes the text connection
     // on Enter, and a focus while the old connection closes leaves the field
     // deaf to keys. So the web focuses again after the field lost the focus.
-    if (kIsWeb) {
+    if (!keepFocus) {
+      // The button changes no focus.
+    } else if (kIsWeb) {
       _quickFocus.unfocus();
       Future<void>.delayed(const Duration(milliseconds: 100), () {
         if (mounted) _quickFocus.requestFocus();
@@ -405,8 +485,27 @@ class _TodayScreenState extends State<TodayScreen> {
               child: field,
             ),
           ),
-          const Spacer(),
         ],
+        const SizedBox(width: 8),
+        TextFieldTapRegion(
+          child: ValueListenableBuilder(
+            valueListenable: _voice.state,
+            builder: (context, state, _) {
+              final on = state != VoiceState.off;
+              return TgButton(
+                TgButtonProps(
+                  label: 'Speak',
+                  semanticsLabel: on ? 'Stop listening' : 'Speak a task',
+                  variant: TgButtonVariant.round,
+                  icon: on ? Icons.stop : Icons.mic_none,
+                  selected: on,
+                  onPressed: () => _toggleVoice(phone),
+                ),
+              );
+            },
+          ),
+        ),
+        if (!phone) const Spacer(),
         const SizedBox(width: 8),
         TgMenuButton(
           TgMenuButtonProps(
@@ -428,10 +527,20 @@ class _TodayScreenState extends State<TodayScreen> {
           // A click on the preview keeps the focus in the field.
           TextFieldTapRegion(
             child: ListenableBuilder(
-              listenable: _quick,
+              listenable: Listenable.merge([_quick, _voice.state]),
               builder: (context, _) => _preview(lists),
             ),
           ),
+          if (_voiceProblem case final problem?)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: TgAlert(
+                TgAlertProps(
+                  message: _voiceProblemText(problem.kind),
+                  tone: TgTone.warning,
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -439,7 +548,18 @@ class _TodayScreenState extends State<TodayScreen> {
 
   /// The task that Enter creates, as one line under the field.
   Widget _preview(List<ListRow> lists) {
-    if (_quick.text.trim().isEmpty) return const SizedBox.shrink();
+    if (_quick.text.trim().isEmpty) {
+      final hint = switch (_voice.state.value) {
+        VoiceState.off => null,
+        VoiceState.starting => 'Wait. The microphone starts.',
+        VoiceState.listening => 'Listening. Say "Call mom tomorrow at 8 pm".',
+      };
+      if (hint == null) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(hint, style: Theme.of(context).textTheme.bodySmall),
+      );
+    }
     final s = AppScope.of(context);
     final q = _parse(lists);
     _shown = (
@@ -470,6 +590,15 @@ class _TodayScreenState extends State<TodayScreen> {
         spacing: 8,
         children: [
           Text(parts.join(' · '), style: Theme.of(context).textTheme.bodySmall),
+          if (q.title.isNotEmpty)
+            TgButton(
+              TgButtonProps(
+                label: 'Add',
+                semanticsLabel: 'Add this task',
+                variant: TgButtonVariant.text,
+                onPressed: () => _add(lists, keepFocus: false),
+              ),
+            ),
           if (q.date != null || q.time != null)
             TgButton(
               TgButtonProps(

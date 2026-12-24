@@ -213,6 +213,195 @@ void main() {
     expect(parse('Call today 9:00').date, '2026-12-06');
   });
 
+  test('spoken times', () {
+    const today = '2026-12-06';
+    checkRows([
+      ('Call mom at 8 pm', null, 'Call mom', today, '20:00'),
+      ('Call mom at 8pm', null, 'Call mom', today, '20:00'),
+      ('Call mom 8 p.m.', null, 'Call mom', today, '20:00'),
+      ('Call mom at 8:30 PM', null, 'Call mom', today, '20:30'),
+      ('Call mom at 8:30pm', null, 'Call mom', today, '20:30'),
+      ('Lunch at 12 pm', null, 'Lunch', today, '12:00'),
+      ('Lunch at noon', null, 'Lunch', today, '12:00'),
+      ('Bus at 12:15 am', null, 'Bus', '2026-12-07', '00:15'),
+      ('Call mom at eight in the evening', null, 'Call mom', today, '20:00'),
+      ('Call mom at 8:00 in the evening', null, 'Call mom', today, '20:00'),
+      ('Call mom at 20:00 in the evening', null, 'Call mom', today, '20:00'),
+      ('Tea at three in the afternoon', null, 'Tea', today, '15:00'),
+      ('Run at 7 in the morning', null, 'Run', '2026-12-07', '07:00'),
+      ('Call mom at 11 at night', null, 'Call mom', today, '23:00'),
+      ("Call mom at eight o'clock", null, 'Call mom', '2026-12-07', '08:00'),
+      ('Call mom at half past eight', null, 'Call mom', '2026-12-07', '08:30'),
+      ('Call at quarter past 6 pm', null, 'Call', today, '18:15'),
+      ('Call at quarter to 12 am', null, 'Call', today, '23:45'),
+      ('Call at a quarter to one pm', null, 'Call', today, '12:45'),
+    ]);
+  });
+
+  test('a spoken time next to a date', () {
+    checkRows([
+      ('Call mom tomorrow at 8', null, 'Call mom', '2026-12-07', '08:00'),
+      ('Call mom at 8 tomorrow', null, 'Call mom', '2026-12-07', '08:00'),
+      ('Tomorrow at eight call mom', null, 'call mom', '2026-12-07', '08:00'),
+      ('At 8 pm call mom', null, 'call mom', '2026-12-06', '20:00'),
+      (
+        'Call mom tomorrow evening at eight',
+        null,
+        'Call mom',
+        '2026-12-07',
+        '20:00',
+      ),
+      ('Call mom tonight at 8', null, 'Call mom', '2026-12-06', '20:00'),
+      ('Call mom at 8 tonight', null, 'Call mom', '2026-12-06', '20:00'),
+      ('Bus tonight at 12', null, 'Bus', '2026-12-07', '00:00'),
+      ('Call this evening at 7', null, 'Call', '2026-12-06', '19:00'),
+      ('Dinner fri at 7 pm 90m', null, 'Dinner', '2026-12-11', '19:00'),
+    ]);
+  });
+
+  test('words that are no spoken time stay in the title', () {
+    checkRows([
+      ('Look at 5 houses', null, 'Look at 5 houses', null, null),
+      ('Look at a house', null, 'Look at a house', null, null),
+      ('Call mom in the evening', null, 'Call mom in the evening', null, null),
+      ('Call mom tonight', null, 'Call mom tonight', null, null),
+      ('Movie evening at 8 pm', null, 'Movie evening', '2026-12-06', '20:00'),
+      ('Meet at 25', null, 'Meet at 25', null, null),
+      ('Meet at 13 pm', null, 'Meet', '2026-12-06', '13:00'),
+      ('I am at 8 am', null, 'I am', '2026-12-07', '08:00'),
+    ]);
+  });
+
+  test('a part of the day after the date', () {
+    checkRows([
+      ('Call at 8 tomorrow evening', null, 'Call', '2026-12-07', '20:00'),
+      ('Call at 8 on friday evening', null, 'Call', '2026-12-11', '20:00'),
+      ('Call at eight tomorrow night', null, 'Call', '2026-12-07', '20:00'),
+      ('Call at 8 pm tomorrow night', null, 'Call', '2026-12-07', '20:00'),
+      (
+        'Call at 8 tomorrow in the evening',
+        null,
+        'Call',
+        '2026-12-07',
+        '20:00',
+      ),
+      ('Movie tomorrow evening', null, 'Movie evening', '2026-12-07', null),
+    ]);
+    final q = parse('Gym at 8 every friday evening');
+    expect(q.title, 'Gym');
+    expect(q.date, '2026-12-11');
+    expect(q.time, '20:00');
+    final literal = parseQuickAdd(
+      'Call at 8 tomorrow evening',
+      now,
+      lists,
+      readDates: false,
+    );
+    expect(literal.title, 'Call at 8 tomorrow evening');
+  });
+
+  test('the hours after midnight belong to the night before', () {
+    checkRows([
+      ('Party tomorrow night at 12', null, 'Party', '2026-12-08', '00:00'),
+      ('Party at 12 tomorrow night', null, 'Party', '2026-12-08', '00:00'),
+      ('Party friday night at 1', null, 'Party', '2026-12-12', '01:00'),
+      ('Party tonight at 1 am', null, 'Party', '2026-12-07', '01:00'),
+      ('Party at midnight', null, 'Party', '2026-12-07', '00:00'),
+      ('Party tonight at midnight', null, 'Party', '2026-12-07', '00:00'),
+      ('Party friday at midnight', null, 'Party', '2026-12-12', '00:00'),
+      ('Bus tomorrow at 1 am', null, 'Bus', '2026-12-07', '01:00'),
+    ]);
+  });
+
+  test('spoken minutes', () {
+    checkRows([
+      ('Call tomorrow at 10 past 8', null, 'Call', '2026-12-07', '08:10'),
+      ('Call tomorrow at five to eight', null, 'Call', '2026-12-07', '07:55'),
+      ('Call tomorrow at eight thirty', null, 'Call', '2026-12-07', '08:30'),
+      ('Call tomorrow at 8 30 pm', null, 'Call', '2026-12-07', '20:30'),
+      (
+        'Call at eight forty five in the evening',
+        null,
+        'Call',
+        '2026-12-06',
+        '20:45',
+      ),
+      ('Call tomorrow at 8.', null, 'Call', '2026-12-07', '08:00'),
+      (
+        'Call tomorrow at 8, then dad',
+        null,
+        'Call then dad',
+        '2026-12-07',
+        '08:00',
+      ),
+    ]);
+  });
+
+  test('a number after a date is not always a time', () {
+    checkRows([
+      (
+        'Meet Ana tomorrow at one of the cafes',
+        null,
+        'Meet Ana at one of the cafes',
+        '2026-12-07',
+        null,
+      ),
+      (
+        'Lunch on friday at 12 Main Street',
+        null,
+        'Lunch at 12 Main Street',
+        '2026-12-11',
+        null,
+      ),
+      (
+        'At 10 Downing Street meet Bob',
+        null,
+        'At 10 Downing Street meet Bob',
+        null,
+        null,
+      ),
+      (
+        'Shift tomorrow at 8 to 10',
+        null,
+        'Shift at 8 to 10',
+        '2026-12-07',
+        null,
+      ),
+      (
+        'Call mom tomorrow at 8 about dinner',
+        null,
+        'Call mom about dinner',
+        '2026-12-07',
+        '08:00',
+      ),
+      ('Tomorrow at 8 Ivan comes', null, 'Ivan comes', '2026-12-07', '08:00'),
+    ]);
+  });
+
+  test('number words to twelve count days and weeks', () {
+    expect(parse('Pay in eleven days').date, '2026-12-17');
+    expect(parse('Filter every twelve weeks').repeat?.every, 12);
+  });
+
+  test('a repeat with a spoken time', () {
+    final q = parse('Take out the bins every Tuesday at eight in the evening');
+    expect(q.title, 'Take out the bins');
+    expect(q.date, '2026-12-08');
+    expect(q.time, '20:00');
+    expect(q.repeat?.weekdays, {2});
+  });
+
+  test('literal dates keep the spoken time in the title', () {
+    final q = parseQuickAdd(
+      'Tomorrow at eight in the evening call',
+      now,
+      lists,
+      readDates: false,
+    );
+    expect(q.title, 'Tomorrow at eight in the evening call');
+    expect(q.time, isNull);
+  });
+
   test('a time with no date goes to the shown day', () {
     final day = DateTime(2026, 12, 9);
     expect(parseQuickAdd('Gym 7:00', now, lists, day: day).date, '2026-12-09');

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:todo_grande/data/repos/calendar_repo.dart';
+import 'package:todo_grande/data/voice_input.dart';
 import 'package:todo_grande/domain/repeat.dart';
 
 import '../harness.dart';
@@ -370,6 +371,149 @@ void main() {
     final field = tester.widget<EditableText>(find.byType(EditableText).first);
     expect(field.focusNode.hasFocus, isTrue);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  group('voice', () {
+    Finder mic() => find.bySemanticsLabel('Speak a task');
+    String fieldText(WidgetTester tester) => tester
+        .widget<EditableText>(find.byType(EditableText).first)
+        .controller
+        .text;
+
+    Future<Harness> speak(WidgetTester tester, {double width = 390}) async {
+      final h = await Harness.create();
+      await h.pump(tester, width: width, height: 844);
+      await tester.tap(mic());
+      await tester.pumpAndSettle();
+      return h;
+    }
+
+    testWidgets('spoken words fill the field and Add creates the task', (
+      tester,
+    ) async {
+      final h = await speak(tester);
+      expect(find.textContaining('Listening'), findsOneWidget);
+      h.voice.words!('call mom');
+      h.voice.words!('call mom at 8 pm');
+      await tester.pumpAndSettle();
+      expect(fieldText(tester), 'call mom at 8 pm');
+      expect(
+        find.text('call mom · Today, 20:00 · reminder 15 min before'),
+        findsOneWidget,
+      );
+      expect(h.tasks.created, isEmpty);
+      await tester.tap(find.bySemanticsLabel('Add this task'));
+      await tester.pumpAndSettle();
+      expect(h.tasks.created.single.title, 'call mom');
+      expect(h.tasks.created.single.time, '20:00');
+      expect(h.voice.calls, ['start', 'cancel']);
+      expect(fieldText(tester), '');
+      expect(tester.testTextInput.isVisible, isFalse);
+    });
+
+    testWidgets('late words do not fill the field after Add', (tester) async {
+      final h = await speak(tester);
+      h.voice.words!('call mom');
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Add this task'));
+      await tester.pumpAndSettle();
+      h.voice.words!('call mom');
+      await tester.pumpAndSettle();
+      expect(fieldText(tester), '');
+    });
+
+    testWidgets('speech goes after the text of the field', (tester) async {
+      final h = await Harness.create();
+      await h.pump(tester);
+      await typeQuick(tester, 'Dentist ');
+      await tester.tap(mic());
+      await tester.pumpAndSettle();
+      h.voice.words!('tomorrow at 8');
+      await tester.pumpAndSettle();
+      expect(fieldText(tester), 'Dentist tomorrow at 8');
+    });
+
+    testWidgets('a key press ends the speech and keeps the edit', (
+      tester,
+    ) async {
+      final h = await speak(tester);
+      h.voice.words!('call mom');
+      await tester.pumpAndSettle();
+      await typeQuick(tester, 'call mum');
+      expect(h.voice.calls, ['start', 'cancel']);
+      h.voice.words!('call mom today');
+      await tester.pumpAndSettle();
+      expect(fieldText(tester), 'call mum');
+    });
+
+    testWidgets('a second tap stops and keeps the words', (tester) async {
+      final h = await speak(tester);
+      h.voice.words!('call mom');
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Stop listening'));
+      await tester.pumpAndSettle();
+      expect(h.voice.calls, ['start', 'stop']);
+      expect(fieldText(tester), 'call mom');
+      expect(mic(), findsOneWidget);
+      h.voice.words!('call mom at 8 pm');
+      await tester.pumpAndSettle();
+      expect(fieldText(tester), 'call mom at 8 pm');
+    });
+
+    testWidgets('the hint comes only when the microphone is on', (
+      tester,
+    ) async {
+      final h = await speak(tester);
+      h.voice.state.value = VoiceState.starting;
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Listening'), findsNothing);
+      expect(find.textContaining('microphone starts'), findsOneWidget);
+    });
+
+    testWidgets('the same words again keep the cursor', (tester) async {
+      final h = await speak(tester);
+      h.voice.words!('call mom');
+      await tester.pumpAndSettle();
+      final field = tester
+          .widget<EditableText>(find.byType(EditableText).first)
+          .controller;
+      field.selection = const TextSelection.collapsed(offset: 4);
+      h.voice.words!('call mom');
+      expect(field.selection.baseOffset, 4);
+    });
+
+    testWidgets('a change of the day ends the speech', (tester) async {
+      final h = await speak(tester, width: 1280);
+      await tester.tap(find.bySemanticsLabel('Previous day'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(h.voice.calls, ['start', 'cancel']);
+      expect(mic(), findsOneWidget);
+    });
+
+    testWidgets('a problem shows until the next text', (tester) async {
+      final h = await speak(tester);
+      h.voice.state.value = VoiceState.off;
+      h.voice.problem!(VoiceProblem.notAllowed);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Allow the microphone'), findsOneWidget);
+      await typeQuick(tester, 'Call mom');
+      expect(find.textContaining('Allow the microphone'), findsNothing);
+    });
+
+    testWidgets('the speech ends when the screen closes', (tester) async {
+      final h = await speak(tester, width: 1280);
+      await tester.tap(find.text('Notes').first);
+      await tester.pumpAndSettle();
+      expect(h.voice.calls, ['start', 'cancel']);
+    });
+
+    testWidgets('the bar fits a small phone', (tester) async {
+      final h = await speak(tester, width: 360);
+      h.voice.words!('take out the bins every tuesday at 8 pm');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  });
 
   group('repeats', () {
     final doneAt = DateTime(2026, 12, 6, 9).toUtc().toIso8601String();

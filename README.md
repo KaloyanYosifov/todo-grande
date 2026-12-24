@@ -59,6 +59,7 @@ Quick add reads a date, a time, a length, a reminder and a list from the text. T
 | `Dinner fri 19:00 #us` | "Dinner" in the list "Us" on Friday at 19:00, reminder 15 min before |
 | `remind 1h before Flight 16.12 08:30` | "Flight" on 16 December at 08:30, reminder 60 min before |
 | `Vitamins every day 18:00` | "Vitamins" each day at 18:00, from today |
+| `Take out the bins every tuesday at eight in the evening` | "Take out the bins" each Tuesday at 20:00 |
 | `Standup notes every weekday` | "Standup notes" from Monday to Friday |
 | `Gym every mon and thu 19:00` | "Gym" each Monday and Thursday at 19:00 |
 | `Clean the oven every 2 weeks` | "Clean the oven" each second week, on the weekday of today |
@@ -66,6 +67,10 @@ Quick add reads a date, a time, a length, a reminder and a list from the text. T
 | `Water filter every 3 months after done` | "Water filter" today, then 3 months after each time that you finish it |
 
 A time that is already past goes to tomorrow. A task with a time gets a reminder 15 minutes before, or at the time if it starts in less than 15 minutes. "Not a date" under the field keeps the date and time words in the title. A done task has no alarm in Google Calendar or Apple Calendar.
+
+A time can be `20:00`, `8 pm`, `at 8`, `at half past eight`, `at eight thirty`, `at noon`, `at midnight` or `tonight at 8`. An hour with no "pm" and no part of the day is on the 24-hour clock, so `at 8` is 08:00.
+
+The microphone next to the field turns English speech into text. The speech stops 3 seconds after the last word, and the task is saved only with "Add" or Enter. The device or the browser does the recognition: Apple devices can send the audio to Apple, and Chrome sends it to Google. Firefox has no speech recognition. Brave needs "On-device speech recognition" in its privacy settings.
 
 ## Repeats
 

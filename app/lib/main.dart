@@ -28,6 +28,7 @@ import 'data/sync/connector.dart';
 import 'data/sync/database.dart';
 import 'data/sync/sync_state.dart';
 import 'data/sync/upload_problems.dart';
+import 'data/voice_input.dart';
 import 'ui/kit/paper/paper_kit.dart';
 import 'ui/kit/paper/paper_theme.dart';
 import 'ui/kit/tg_kit_scope.dart';
@@ -127,6 +128,7 @@ Future<void> startApp(
     notesApi: NotesApi(auth),
     listsApi: ListsApi(auth),
     problems: problems,
+    voice: DeviceVoiceInput(),
     // The web app opens Google in the same tab. The callback comes back to it.
     openUrl: (url) => launchUrl(url, webOnlyWindowName: '_self'),
     userId: userId,

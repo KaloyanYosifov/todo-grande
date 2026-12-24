@@ -14,6 +14,7 @@ import '../data/repos/settings_repo.dart';
 import '../data/repos/tasks_repo.dart';
 import '../data/sync/sync_state.dart';
 import '../data/sync/upload_problems.dart';
+import '../data/voice_input.dart';
 import 'config.dart';
 
 /// The services of the app. Tests build it with fakes.
@@ -33,6 +34,7 @@ class AppServices {
     required this.notesApi,
     required this.listsApi,
     required this.problems,
+    required this.voice,
     required this.openUrl,
     required this.userId,
     DateTime Function()? now,
@@ -52,6 +54,7 @@ class AppServices {
   final NotesApi notesApi;
   final ListsApi listsApi;
   final ProblemStore problems;
+  final VoiceInput voice;
 
   /// Opens a URL: a new app on native, the same tab on the web.
   final Future<void> Function(Uri url) openUrl;

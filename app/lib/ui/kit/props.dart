@@ -37,7 +37,7 @@ class TgButtonProps {
     this.selected = false,
   });
 
-  /// Marks the chosen chip.
+  /// Marks the chosen chip, or a round button that is on.
   final bool selected;
   final String label;
   final VoidCallback? onPressed;

@@ -20,7 +20,11 @@ test('task lines, links and backlinks', async ({ page }) => {
 
   // The line is a task in Today. Ticking it there ticks the line.
   await open(page, '/today');
-  await tap(page.getByRole('checkbox', { name: 'Done: Buy tickets' }));
+  // The note page has a checkbox with the same name.
+  await expect(page.getByRole('textbox', { name: 'Add a task' })).toBeVisible();
+  const done = page.getByRole('checkbox', { name: 'Done: Buy tickets' });
+  await tap(done);
+  await expect(done).toBeChecked();
   await open(page, '/notes');
   await tap(button(page, 'Open Trip'));
   await expect(page.getByRole('checkbox', { name: 'Done: Buy tickets' })).toBeChecked();

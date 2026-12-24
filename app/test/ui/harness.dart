@@ -24,6 +24,7 @@ import 'package:todo_grande/data/repos/settings_repo.dart';
 import 'package:todo_grande/data/repos/tasks_repo.dart';
 import 'package:todo_grande/data/sync/sync_state.dart';
 import 'package:todo_grande/data/sync/upload_problems.dart';
+import 'package:todo_grande/data/voice_input.dart';
 import 'package:todo_grande/domain/quick_add.dart' show formatDate;
 import 'package:todo_grande/main.dart';
 import 'package:todo_grande/ui/kit/props.dart';
@@ -604,6 +605,39 @@ class FakeNotesApi extends Fake implements NotesApi {
   }) async => resolved.add((noteId, conflictId, keepMine));
 }
 
+/// Gives the words and the problems that a test calls.
+class FakeVoiceInput implements VoiceInput {
+  final calls = <String>[];
+  ValueChanged<String>? words;
+  ValueChanged<VoiceProblem>? problem;
+
+  @override
+  final ValueNotifier<VoiceState> state = ValueNotifier(VoiceState.off);
+
+  @override
+  Future<void> start({
+    required ValueChanged<String> onWords,
+    required ValueChanged<VoiceProblem> onProblem,
+  }) async {
+    calls.add('start');
+    words = onWords;
+    problem = onProblem;
+    state.value = VoiceState.listening;
+  }
+
+  @override
+  Future<void> stop() async {
+    calls.add('stop');
+    state.value = VoiceState.off;
+  }
+
+  @override
+  Future<void> cancel() async {
+    calls.add('cancel');
+    state.value = VoiceState.off;
+  }
+}
+
 /// The app with fake repositories, a fake sync state and a fixed clock.
 class Harness {
   Harness._(
@@ -656,6 +690,7 @@ class Harness {
     final notesApi = FakeNotesApi();
     final listsApi = FakeListsApi();
     final problems = FakeProblems();
+    final voice = FakeVoiceInput();
     final opened = <Uri>[];
     final sync = ValueNotifier(
       const SyncState('Synced just now · 0 pending', TgSyncKind.synced),
@@ -675,6 +710,7 @@ class Harness {
       notesApi: notesApi,
       listsApi: listsApi,
       problems: problems,
+      voice: voice,
       openUrl: (u) async => opened.add(u),
       userId: () => session.userId,
       now: now ?? () => testNow,
@@ -695,6 +731,7 @@ class Harness {
       ..repeats = repeats
       ..listsApi = listsApi
       ..problems = problems
+      ..voice = voice
       ..opened = opened;
   }
 
@@ -710,6 +747,7 @@ class Harness {
   late final FakeRepeatsRepo repeats;
   late final FakeListsApi listsApi;
   late final FakeProblems problems;
+  late final FakeVoiceInput voice;
   late final List<Uri> opened;
   final ValueNotifier<SyncState> sync;
   final List<http.Request> requests;

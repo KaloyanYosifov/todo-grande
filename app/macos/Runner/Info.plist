@@ -37,6 +37,10 @@
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Todo Grande listens when you tap the microphone, to add a task with your voice.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Todo Grande turns your speech into the text of a task.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 </dict>
