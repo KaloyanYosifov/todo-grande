@@ -68,6 +68,8 @@ Quick add reads a date, a time, a length, a reminder and a list from the text. T
 
 A time that is already past goes to tomorrow. A task with a time gets a reminder 15 minutes before, or at the time if it starts in less than 15 minutes. "Not a date" under the field keeps the date and time words in the title. A done task has no alarm in Google Calendar or Apple Calendar.
 
+A date can have digits or words, with or without a year, and with a comma or a period after it: `28 april`, `April 28th, 2027`, `the twenty eighth of April, two thousand and twenty seven`, `wednesday, 28 april`, `28.04.2027`, `28/4/2027` or `2027-04-28`. In `4/5/2027` the day comes first. It can also be `by friday`, `friday next week`, `this weekend`, `the end of the month`, `on the 28th` or `two weeks from now`. After "before" and "until", the date also stays in the title.
+
 A time can be `20:00`, `8 pm`, `at 8`, `at half past eight`, `at eight thirty`, `at noon`, `at midnight` or `tonight at 8`. An hour with no "pm" and no part of the day is on the 24-hour clock, so `at 8` is 08:00.
 
 The microphone next to the field turns English speech into text. The speech stops 3 seconds after the last word, and the task is saved only with "Add" or Enter. The device or the browser does the recognition: Apple devices can send the audio to Apple, and Chrome sends it to Google. Firefox has no speech recognition. Brave needs "On-device speech recognition" in its privacy settings.

@@ -206,6 +206,197 @@ void main() {
     ]);
   });
 
+  test('spoken days and years', () {
+    const rest =
+        'I would like to check scalable capital to remove the savings plan so '
+        'that it does not take the money from my bank account';
+    checkRows([
+      (
+        'On the 28th of April, two thousand and twenty seven, $rest.',
+        null,
+        '$rest.',
+        '2027-04-28',
+        null,
+      ),
+      (
+        'On the twenty eighth of April, two thousand and twenty seven, $rest',
+        null,
+        rest,
+        '2027-04-28',
+        null,
+      ),
+      ('Tax on the twenty-eighth of april', null, 'Tax', '2027-04-28', null),
+      ('Tax the first of may', null, 'Tax', '2027-05-01', null),
+      ('Tax on the thirtieth of june', null, 'Tax', '2027-06-30', null),
+      ('Tax on the 5th of may 2028', null, 'Tax', '2028-05-05', null),
+      (
+        'Tax on 5 may, 2028, then rest',
+        null,
+        'Tax then rest',
+        '2028-05-05',
+        null,
+      ),
+      ('Tax 5th may twenty twenty-eight', null, 'Tax', '2028-05-05', null),
+      ('Tax 5th may two thousand thirty', null, 'Tax', '2030-05-05', null),
+      ('Tax on the 29th of february 2028', null, 'Tax', '2028-02-29', null),
+      (
+        'Tax on Wednesday, the 28th of April, 2027, at eight in the evening',
+        null,
+        'Tax',
+        '2027-04-28',
+        '20:00',
+      ),
+      // Not a year.
+      (
+        'Pay on the 5th of may 2000 euros',
+        null,
+        'Pay 2000 euros',
+        '2027-05-05',
+        null,
+      ),
+      (
+        'Pay on the 5th of may, two men',
+        null,
+        'Pay two men',
+        '2027-05-05',
+        null,
+      ),
+      (
+        'See if the second may fail',
+        null,
+        'See if the second may fail',
+        null,
+        null,
+      ),
+      ('First of all call', null, 'First of all call', null, null),
+      (
+        'Tax on the 29th of february 2027',
+        null,
+        'Tax on the 29th of february 2027',
+        null,
+        null,
+      ),
+    ]);
+    final q = parse('Pay the rent every month on the twenty eighth');
+    expect((q.title, q.date), ('Pay the rent', '2026-12-28'));
+    expect(q.repeat?.monthDay, 28);
+  });
+
+  test('more forms of a date', () {
+    checkRows([
+      ('Tax on Apr. 28, 2027', null, 'Tax', '2027-04-28', null),
+      ('Tax on the 28th day of April', null, 'Tax', '2027-04-28', null),
+      ('Tax april the 28th in the year 2028', null, 'Tax', '2028-04-28', null),
+      ('Tax 28. april', null, 'Tax', '2027-04-28', null),
+      ("Tax april 28 '28", null, 'Tax', '2028-04-28', null),
+      ('Tax april 28,2028', null, 'Tax', '2028-04-28', null),
+      ('Tax 28-apr-2028', null, 'Tax', '2028-04-28', null),
+      ('Tax on the 5th of next month', null, 'Tax', '2027-01-05', null),
+      ('Tax next month on the 5th', null, 'Tax', '2027-01-05', null),
+      ('Tax the 29th of february', null, 'Tax', '2028-02-29', null),
+      ('Tax the week after next', null, 'Tax', '2026-12-20', null),
+      ('Tax in two weeks on friday', null, 'Tax', '2026-12-18', null),
+      ('Trip this weekend', null, 'Trip', '2026-12-06', null),
+      ('Trip next weekend', null, 'Trip', '2026-12-12', null),
+      ('May 5 call mom', null, 'call mom', '2027-05-05', null),
+      (
+        'Groceries for sunday lunch',
+        null,
+        'Groceries for lunch',
+        '2026-12-06',
+        null,
+      ),
+      (
+        'Cancel it before April 28th',
+        null,
+        'Cancel it before April 28th',
+        '2027-04-28',
+        null,
+      ),
+      ('Send it tomorrow by 5', null, 'Send it', '2026-12-07', '05:00'),
+      ('Stop by tomorrow', null, 'Stop by', '2026-12-07', null),
+    ]);
+  });
+
+  test('more repeat phrases', () {
+    for (final (text, title, date, time, words) in [
+      (
+        'Pay every other week',
+        'Pay',
+        '2026-12-06',
+        null,
+        'every 2 weeks on Sunday',
+      ),
+      (
+        'Pay every second friday',
+        'Pay',
+        '2026-12-11',
+        null,
+        'every 2 weeks on Friday',
+      ),
+      ('Gym each monday at 7 pm', 'Gym', '2026-12-07', '19:00', 'every Monday'),
+      (
+        'Pay on the 1st of every month',
+        'Pay',
+        '2027-01-01',
+        null,
+        'every month on the 1st',
+      ),
+      ('Pills every morning', 'Pills', '2026-12-06', null, 'every day'),
+      ('Pills every evening at 8', 'Pills', '2026-12-06', '20:00', 'every day'),
+      ('Pills at 8 every evening', 'Pills', '2026-12-06', '20:00', 'every day'),
+      ('Pay every twenty days', 'Pay', '2026-12-06', null, 'every 20 days'),
+    ]) {
+      final q = parse(text);
+      expect((q.title, q.date, q.time), (title, date, time), reason: text);
+      expect(q.repeat?.words(DateTime.parse(q.date!)), words, reason: text);
+    }
+  });
+
+  test('punctuation after a phrase', () {
+    checkRows([
+      ('Tomorrow, call mom', null, 'call mom', '2026-12-07', null),
+      ('Call mom on friday.', null, 'Call mom', '2026-12-11', null),
+      ('Next week, call mom', null, 'call mom', '2026-12-13', null),
+      ('In two days, call mom', null, 'call mom', '2026-12-08', null),
+      ('On 16.12, call mom', null, 'call mom', '2026-12-16', null),
+      ('Every day, call mom', null, 'call mom', '2026-12-06', null),
+      ('Every monday, call mom', null, 'call mom', '2026-12-07', null),
+      ('At noon, call mom', null, 'call mom', '2026-12-06', '12:00'),
+      ('Tomorrow, at eight, call mom', null, 'call mom', '2026-12-07', '08:00'),
+      ('Tonight, at eight, call mom', null, 'call mom', '2026-12-06', '20:00'),
+      (
+        'At 8 in the evening, call mom',
+        null,
+        'call mom',
+        '2026-12-06',
+        '20:00',
+      ),
+      ('Call at 8 p.m. tomorrow', null, 'Call', '2026-12-07', '20:00'),
+      ('Call at 8, tomorrow evening', null, 'Call', '2026-12-07', '20:00'),
+    ]);
+  });
+
+  test('a phrase does not continue after punctuation', () {
+    checkRows([
+      ('Check in, 5 minutes', null, 'Check in, 5 minutes', null, null),
+      (
+        'See what is next, week plan',
+        null,
+        'See what is next, week plan',
+        null,
+        null,
+      ),
+      (
+        'Tomorrow at eight, thirty people come',
+        null,
+        'thirty people come',
+        '2026-12-07',
+        '08:00',
+      ),
+    ]);
+  });
+
   test('a time with no date', () {
     expect(parse('Call 15:00').date, '2026-12-06');
     expect(parse('Call at 9:00').date, '2026-12-07');
