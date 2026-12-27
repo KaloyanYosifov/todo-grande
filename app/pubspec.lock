@@ -656,10 +656,10 @@ packages:
     dependency: "direct main"
     description:
       name: powersync
-      sha256: "7df3a581a4defe3883c293252693373bf50e9defd7f48eb796e85d3f914bf7c8"
+      sha256: "37dec8fea179cb06c2e64b02fec0f8192a549470767f1868b29e0402eae17295"
       url: "https://pub.dev"
     source: hosted
-    version: "2.6.3"
+    version: "2.6.5"
   powersync_flutter_libs:
     dependency: transitive
     description:
