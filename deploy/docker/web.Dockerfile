@@ -4,7 +4,7 @@
 # ghcr.io/cirruslabs/flutter has no 3.47.9 image, so this stage gets the SDK from
 # the release tag and checks the commit. The web output does not depend on the
 # platform, so the stage runs on the build platform and not under emulation.
-FROM --platform=$BUILDPLATFORM debian:trixie-slim@sha256:f6b08b09a05725f9431502d3b5714f5c4576e82c1a84fa1debe0c24a7e0c3ec4 AS web
+FROM --platform=$BUILDPLATFORM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS web
 ARG FLUTTER_VERSION=3.47.9
 ARG FLUTTER_COMMIT=c197ca5199e9ee5661e865596c9c07294dfab51c
 RUN apt-get update \
